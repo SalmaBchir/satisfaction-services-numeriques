@@ -2,7 +2,7 @@
  * Création du questionnaire « Satisfaction des utilisateurs d'Amazon France » (Google Forms).
  *
  * Script Google Apps Script : la fonction creerQuestionnaire() crée le formulaire (17 questions sur 5 pages),
- * le publie et crée la feuille Google Sheets qui reçoit les réponses (26 colonnes, horodateur compris).
+ * publie le questionnaire et crée la feuille Google Sheets qui reçoit les réponses (26 colonnes, horodateur compris).
  * Les liens du formulaire et de la feuille sont écrits dans le journal d'exécution.
  *
  * Partie 1 : contenu du questionnaire. Partie 2 : moteur de création.
@@ -10,9 +10,8 @@
  * ils ne changent plus après la diffusion du formulaire.
  */
 
-// =====================================================================================
 //  1. CONTENU DU QUESTIONNAIRE
-// =====================================================================================
+
 var TITRE = "Enquête – Satisfaction des utilisateurs d’Amazon France";
 var DESCRIPTION = "Bonjour, et merci de prendre quelques minutes pour répondre à cette enquête.\n\nElle porte sur votre satisfaction vis-à-vis d’Amazon France : le site amazon.fr et l’application Amazon. Durée : environ 4 minutes.\n\n• Enquête réservée aux personnes de 18 ans et plus qui vivent en France et qui ont déjà passé au moins une commande sur Amazon France.\n• Elle est réalisée dans le cadre d’un mini-projet universitaire (Programmation avancée avec Python) et elle est indépendante : Amazon n’en est ni l’organisateur ni le partenaire.\n• Elle est anonyme : aucun nom, e-mail ou numéro de téléphone n’est demandé. Merci de ne pas en écrire dans les commentaires.\n• Les réponses servent uniquement à ce projet, sous forme de statistiques et d’un jeu de données anonymisé.\n• Il n’y a pas de bonne ou de mauvaise réponse : seule votre expérience compte.\n\nEn envoyant le formulaire, vous acceptez de participer à l’enquête.";
 var MESSAGE_FIN = "Merci beaucoup pour votre participation ! Vos réponses sont enregistrées. Si vous le souhaitez, vous pouvez transmettre ce questionnaire à deux ou trois personnes de votre entourage qui vivent en France et utilisent Amazon.";
@@ -222,9 +221,8 @@ var PARTIES = [
   }
 ];
 
-// =====================================================================================
+
 //  2. MOTEUR DE CRÉATION
-// =====================================================================================
 
 /** Fonction à exécuter : crée le formulaire, la feuille des réponses, et affiche les liens. */
 function creerQuestionnaire() {
@@ -286,7 +284,7 @@ function creerQuestionnaire() {
   Logger.log('FEUILLE DES RÉPONSES : ' + urlFeuille);
 }
 
-/** Ajoute une question au formulaire selon son type (fonction privée : le « _ » la masque du menu Exécuter). */
+/** Ajoute une question au formulaire selon son type. */
 function ajouterQuestion_(form, q) {
   var item;
   if (q.type === 'choix') {
