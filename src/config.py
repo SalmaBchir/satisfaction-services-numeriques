@@ -37,7 +37,7 @@ COLUMNS = ['horodateur',
 
 # Rôles des variables
 CIBLE = "satisfaction_globale"
-SEUIL_SATISFAIT = 4          # satisfait = note >= 4 (seuil à confirmer lors de la modélisation, d'après la distribution observée)
+SEUIL_SATISFAIT = 4          # satisfait = note >= 4
 CRITERES = ['facilite_utilisation',
  'facilite_navigation',
  'temps_reponse',
@@ -115,7 +115,6 @@ ORDRES = {'zone_habitation': ['rural', 'ville_moyenne', 'grande_ville'],
 OBJECTIFS = {
     "total": 100,                 # objectif de réponses exploitables
     "minimum": 60,                # en dessous, le projet reste possible mais fragile
-    "premiere_livraison": 30,     # Validation 1
     "part_non_etudiants": 0.3,   # diversité : au moins 30 % de personnes qui ne sont pas étudiantes
     "part_min_par_formule": 0.25,  # abonnés Prime et non-abonnés : au moins 25 % chacun
 }
