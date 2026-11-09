@@ -1,0 +1,4 @@
+# Fins de ligne : les fichiers texte restent en LF dans le dépôt et en local (pas d'avertissement « LF will be replaced by CRLF »)
+* text=auto eol=lf
+# L'export brut de Google Sheets est conservé tel quel (aucune conversion de fins de ligne)
+data/raw/*.csv -text
