@@ -305,7 +305,6 @@ def suivi_collecte(df):
     lignes = [
         ("Réponses : objectif", obj["total"], n),
         ("Réponses : minimum", obj["minimum"], n),
-        ("Réponses : Validation 1", obj["premiere_livraison"], n),
         ("Part de non-étudiants (%)", round(obj["part_non_etudiants"] * 100), round(non_etudiants, 1)),
         ("Part du plus petit groupe (avec ou sans Prime) (%)", round(obj["part_min_par_formule"] * 100),
          round(plus_petit_groupe, 1)),
