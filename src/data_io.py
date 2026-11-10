@@ -115,6 +115,16 @@ def coordonnees_possibles(df):
     return trouvees
 
 
+def commentaires_a_relire(df):
+    """Commentaires libres à relire à la main : les réponses où au moins un des deux commentaires est rempli, avec le numéro
+    de leur ligne dans Google Sheets (la ligne 1 de la feuille est l'en-tête). La lecture sert à repérer un nom, une adresse
+    e-mail, un numéro de téléphone ou tout détail identifiant ; coordonnees_possibles() ne repère que les e-mails et les téléphones."""
+    c = df[C.TEXT_COLS].copy()               # pandas : ne garde que les deux colonnes de commentaires
+    c.index = c.index + 2                    # ligne 0 du tableau = ligne 2 de la feuille Google
+    c.index.name = "ligne_dans_Sheets"
+    return c.dropna(how="all")               # pandas : écarte les réponses sans aucun commentaire
+
+
 def incoherences_commandes(df):
     """Lignes où le nombre de commandes problématiques dépasse le nombre de commandes : impossible logiquement.
     Ces lignes sont traitées lors du nettoyage (correction, exclusion ou valeur manquante, avec justification)."""
