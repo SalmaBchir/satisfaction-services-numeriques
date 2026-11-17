@@ -12,3 +12,7 @@ Thumbs.db
 # Ã‰diteurs
 .vscode/
 .idea/
+
+# Données : à versionner seulement une fois anonymisées
+data/raw/*.csv
+data/processed/*.csv
