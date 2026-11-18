@@ -94,8 +94,9 @@ VARIABLES_QUANTITATIVES_DISCRETES = [
     "nombre_problemes_12_mois",
 ]
 
-# Variables quantitatives continues : grandeurs mesurées (l'âge est saisi en années entières,
-# mais c'est une mesure, pas un comptage ; la durée est une estimation en minutes)
+# Variables quantitatives continues : grandeurs mesurées.
+# L'âge représente une durée, même s'il est recueilli en années entières.
+# La durée d'une session représente un temps d'utilisation, exprimé en minutes.
 VARIABLES_QUANTITATIVES_CONTINUES = [
     "age",
     "duree_session_minutes",
@@ -132,11 +133,12 @@ VARIABLES_QUALITATIVES_NOMINALES = [
     "equipement_numerique",
 ]
 
-# Variables catégorielles ordinales : ordre défini pour l'analyse.
-# zone_residence : l'ordre rural < ville moyenne < grande ville est un CHOIX DE MODÉLISATION
-# (gradient d'urbanisation, 3 niveaux). Ces modalités décrivent aussi des types de territoires,
-# sans écart garanti entre deux niveaux : le notebook 05 prépare les deux encodages (ordinal 0, 1, 2 et one-hot) et le
-# notebook 06 les compare ; le choix retenu est justifié par ce résultat.
+# Variables catégorielles ordinales
+# zone_residence : l'ordre rural < ville moyenne < grande ville traduit un gradient d'urbanisation.
+# Les niveaux représentent des types de territoires distincts, sans garantir des écarts équivalents entre deux niveaux successifs.
+# La préparation des données prévoit donc deux encodages :
+# ordinal (0, 1, 2) et one-hot. Leur pertinence est ensuite évaluée lors de l'entraînement et de la comparaison des modèles
+# afin de retenir l'approche la plus adaptée.
 VARIABLES_QUALITATIVES_ORDINALES = [
     "zone_residence",
     "frequence_utilisation",
@@ -148,8 +150,10 @@ VARIABLES_TEXTUELLES = [
     "points_faibles",
 ]
 
-# Regroupement des variables quantitatives et ordinales à encoder en valeurs numériques
-VARIABLES_NUMERIQUES = (
+# Variables destinées à être représentées numériquement pour la modélisation.
+# Les variables de type Likert restent statistiquement qualitatives ordinales,
+# même lorsqu'elles sont représentées par des nombres.
+VARIABLES_A_ENCODER_NUMERIQUEMENT = (
     VARIABLES_QUANTITATIVES_DISCRETES
     + VARIABLES_QUANTITATIVES_CONTINUES
     + VARIABLES_ORDINALES_LIKERT
@@ -171,21 +175,20 @@ COLONNE_CIBLE = "satisfaction_globale"
 
 # Variables exclues du modèle :
 # - horodateur : métadonnée liée à la collecte ;
-# - intention_reutilisation : mesurée en même temps que la cible et très proche de la satisfaction
-#   (risque de quasi-redondance, voire de fuite de données). Elle est exclue pour que le modèle
-#   repose sur le profil, l'usage et l'évaluation du service ; elle reste analysée au notebook 04.
+# - intention_reutilisation : mesurée simultanément à la cible et susceptible d'être
+#   fortement liée à la satisfaction globale (risque de quasi-redondance ou de fuite de données).
+#   Elle est exclue des variables prédictives, mais conservée pour l'analyse descriptive.
 COLONNES_EXCLUES = [
     "horodateur",
     "intention_reutilisation",
 ]
 
 # Variables explicatives :
-# toutes les variables disponibles, sauf la cible, les variables exclues
-# et les commentaires textuels, qui seront analysés séparément.
-#
-# date_derniere_commande est conservée ici comme variable source.
-# Elle sera transformée en jours_depuis_derniere_commande avant son utilisation
-# effective dans le modèle.
+# toutes les variables disponibles,
+# sauf la cible, les variables exclues et les commentaires textuels, qui seront analysés séparément.
+# date_derniere_commande est conservée comme variable source.
+# Elle sera transformée en nombre de jours depuis la dernière commande,
+# calculé par rapport à la date de réponse au questionnaire (horodateur).
 COLONNES_EXPLICATIVES = [
     colonne
     for colonne in NOMS_COLONNES
@@ -274,17 +277,16 @@ ECHELLE_MAX = 5
 # 7. SEUILS ET OBJECTIFS DE LA COLLECTE
 # ----------------------------------------------------------------------------------------
 
-# Seuil utilisé UNIQUEMENT pour une classification binaire complémentaire (satisfait / non satisfait).
-# Objectif principal : prédire la note de 1 à 5, la cible reste COLONNE_CIBLE sur toute l'échelle.
-# satisfait = 1 si satisfaction_globale >= SEUIL_SATISFACTION, sinon 0 (distribution des notes observée au
-# notebook 04, forme de la cible décidée au notebook 06). La forme binaire se justifie d'abord par
-# l'objectif (savoir si l'utilisateur est satisfait ou non), pas seulement par la rareté des classes 1 et 2.
+# Seuil utilisé uniquement pour une classification binaire complémentaire (satisfait / non satisfait).
+# Objectif principal : prédire la note de satisfaction de 1 à 5 ; la cible reste COLONNE_CIBLE sur toute son échelle.
+# satisfait = 1 si satisfaction_globale >= SEUIL_SATISFACTION, sinon 0.
+# La distribution des notes est observée lors de l'analyse descriptive ; la forme de la cible est décidée lors de la modélisation.
+# La classification binaire répond à l'objectif de distinguer les utilisateurs satisfaits des non satisfaits.
 SEUIL_SATISFACTION = 4
 
 # Tranches d'âge utilisées pour la description de l'échantillon.
 # Intervalles : [18, 25), [25, 35), [35, 45), [45, 55), [55, 65), [65, 100).
 # Bornes basses incluses, bornes hautes exclues : pd.cut(..., right=False) obligatoire.
-# Sans cela, pandas utilise (a, b] et un répondant de 25 ans serait classé dans « 18 à 24 ans ».
 BORNES_TRANCHES_AGE = [
     18, 25, 35, 45, 55, 65, 100,
 ]
@@ -299,7 +301,6 @@ ETIQUETTES_TRANCHES_AGE = [
 ]
 
 # Objectifs de collecte : suivi de l'effectif et de la diversité de l'échantillon.
-# Ces proportions sont des objectifs de suivi, pas des conditions d'exclusion.
 OBJECTIFS_COLLECTE = {
     "nb_reponses_minimum": 100,
     "nb_reponses_cible": 200,
@@ -411,7 +412,7 @@ def _verifier():
     # chaque colonne doit appartenir à une seule famille.
     familles = [
         VARIABLES_TEMPORELLES,
-        VARIABLES_NUMERIQUES,
+        VARIABLES_A_ENCODER_NUMERIQUEMENT,
         VARIABLES_QUALITATIVES,
         VARIABLES_TEXTUELLES,
     ]
@@ -458,6 +459,10 @@ def _verifier():
         "Une variable textuelle figure parmi les variables explicatives."
     )
 
+    assert COLONNE_CIBLE in VARIABLES_ORDINALES_LIKERT, (
+        "La variable cible doit être une variable ordinale de type Likert (note de 1 à 5)."
+    )
+
     assert len(VARIABLES_GRILLE_EVALUATION) == 9, (
         "La grille d'évaluation doit contenir exactement 9 critères."
     )
@@ -494,6 +499,12 @@ def _verifier():
         "Une plage de valeurs est définie pour une colonne inconnue."
     )
 
+    familles_quantitatives = set(VARIABLES_QUANTITATIVES_DISCRETES) | set(VARIABLES_QUANTITATIVES_CONTINUES)
+    assert set(PLAGES_VALIDES) <= familles_quantitatives, (
+        "Une plage de valeurs est définie pour une variable qui n'est pas quantitative : "
+        f"{sorted(set(PLAGES_VALIDES) - familles_quantitatives)}"
+    )
+
     for colonne, (minimum, maximum) in PLAGES_VALIDES.items():
         assert minimum <= maximum, (
             f"Plage de valeurs invalide pour {colonne}."
@@ -509,7 +520,7 @@ def _verifier():
         "et ne pas dépasser son maximum."
     )
 
-    # Formats de dates : chaque format doit relire l'exemple qu'il décrit.
+    # Formats de dates : vérification de la compatibilité de chaque format avec un exemple.
     from datetime import datetime
 
     datetime.strptime("17/11/2026 14:32:10", FORMAT_HORODATEUR)
@@ -593,7 +604,7 @@ def _verifier():
     # Affichage du bilan de configuration
     print(
         f"OK : {NB_COLONNES_ATTENDU} colonnes | "
-        f"{len(VARIABLES_NUMERIQUES)} numériques | "
+        f"{len(VARIABLES_A_ENCODER_NUMERIQUEMENT)} numériques | "
         f"{len(VARIABLES_QUALITATIVES)} qualitatives | "
         f"{len(VARIABLES_TEMPORELLES)} temporelles | "
         f"{len(VARIABLES_TEXTUELLES)} textuelles"

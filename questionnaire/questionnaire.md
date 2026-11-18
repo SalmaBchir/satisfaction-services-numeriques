@@ -31,7 +31,7 @@ Nombre entier, en années (18 ou plus).
 - En emploi
 - Sans emploi, retraité(e) ou autre
 
-**3. Où habitez-vous ?** *(choix unique, obligatoire — variable `type_zone_residence`)*
+**3. Où habitez-vous ?** *(choix unique, obligatoire — variable `zone_residence`)*
 
 - Dans une grande ville ou son agglomération (plus de 100 000 habitants)
 - Dans une ville moyenne ou une petite ville
@@ -45,7 +45,7 @@ Nombre entier, en années (18 ou plus).
 
 *Toutes les questions suivantes portent sur Amazon France : le site amazon.fr et l’application Amazon.*
 
-**5. Êtes-vous abonné(e) à Amazon Prime ?** *(choix unique, obligatoire — variable `abonne_prime`)*
+**5. Êtes-vous abonné(e) à Amazon Prime ?** *(choix unique, obligatoire — variable `abonnement`)*
 
 - Oui, j’ai un abonnement Amazon Prime
 - Non, je n’ai pas d’abonnement Amazon Prime
@@ -105,9 +105,9 @@ Colonnes : 1, 2, 3, 4, 5 (1 = très mauvais · 2 = mauvais · 3 = moyen · 4 = b
 - Sécurité perçue (confiance dans le paiement et la protection des données) *(variable `securite_percue`)*
 - Accessibilité (lisibilité, aide à la navigation, compatibilité mobile) *(variable `accessibilite`)*
 - Fiabilité (peu de bugs ou d’erreurs) *(variable `fiabilite`)*
-- Qualité du service rendu (livraison, suivi, retours et remboursements) *(variable `qualite_service_global`)*
+- Qualité du service rendu (livraison, suivi, retours et remboursements) *(variable `qualite_service`)*
 
-**15. Si vous avez déjà contacté le service client d’Amazon (chat, téléphone ou e-mail), comment évaluez-vous sa qualité ?** *(échelle de 1 à 5, facultative — variable `note_service_client`)*
+**15. Si vous avez déjà contacté le service client d’Amazon (chat, téléphone ou e-mail), comment évaluez-vous sa qualité ?** *(échelle de 1 à 5, facultative — variable `note_assistance`)*
 
 Laissez vide si vous ne l’avez jamais contacté.
 
@@ -117,11 +117,11 @@ Laissez vide si vous ne l’avez jamais contacté.
 
 *Ces deux questions sont facultatives, mais elles nous aident beaucoup. Merci de n’écrire aucune information personnelle.*
 
-**16. Qu’appréciez-vous le plus sur Amazon France ?** *(réponse longue, facultative — variable `points_forts_amazon`)*
+**16. Qu’appréciez-vous le plus sur Amazon France ?** *(réponse longue, facultative — variable `points_forts`)*
 
 Une ou deux phrases, en français si possible.
 
-**17. Qu’est-ce qui vous gêne le plus, ou que faudrait-il améliorer en priorité ?** *(réponse longue, facultative — variable `points_faibles_amazon`)*
+**17. Qu’est-ce qui vous gêne le plus, ou que faudrait-il améliorer en priorité ?** *(réponse longue, facultative — variable `points_faibles`)*
 
 Une ou deux phrases, en français si possible.
 

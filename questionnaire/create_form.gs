@@ -6,7 +6,7 @@
  * Les liens du formulaire et de la feuille sont écrits dans le journal d'exécution.
  *
  * Partie 1 : contenu du questionnaire. Partie 2 : moteur de création.
- * L'ordre et le nombre des questions déterminent l'ordre des colonnes de l'export (voir COLONNES dans src/config.py) :
+ * L'ordre et le nombre des questions déterminent l'ordre des colonnes de l'export (voir NOMS_COLONNES dans src/config.py) :
  * ils ne changent plus après la diffusion du formulaire.
  */
 
@@ -41,7 +41,7 @@ var PARTIES = [
         choix: ["Étudiant(e)", "En emploi", "Sans emploi, retraité(e) ou autre"]
       },
       {
-        variable: "type_zone_residence",
+        variable: "zone_residence",
         type: "choix",
         titre: "Où habitez-vous ?",
         obligatoire: true,
@@ -65,7 +65,7 @@ var PARTIES = [
     aide: "Toutes les questions suivantes portent sur Amazon France : le site amazon.fr et l’application Amazon.",
     questions: [
       {
-        variable: "abonne_prime",
+        variable: "abonnement",
         type: "choix",
         titre: "Êtes-vous abonné(e) à Amazon Prime ?",
         obligatoire: true,
@@ -186,11 +186,11 @@ var PARTIES = [
           "securite_percue",
           "accessibilite",
           "fiabilite",
-          "qualite_service_global"
+          "qualite_service"
         ]
       },
       {
-        variable: "note_service_client",
+        variable: "note_assistance",
         type: "echelle",
         titre: "Si vous avez déjà contacté le service client d’Amazon (chat, téléphone ou e-mail), comment évaluez-vous sa qualité ?",
         aide: "Laissez vide si vous ne l’avez jamais contacté.",
@@ -204,14 +204,14 @@ var PARTIES = [
     aide: "Ces deux questions sont facultatives, mais elles nous aident beaucoup. Merci de n’écrire aucune information personnelle.",
     questions: [
       {
-        variable: "points_forts_amazon",
+        variable: "points_forts",
         type: "paragraphe",
         titre: "Qu’appréciez-vous le plus sur Amazon France ?",
         aide: "Une ou deux phrases, en français si possible.",
         obligatoire: false
       },
       {
-        variable: "points_faibles_amazon",
+        variable: "points_faibles",
         type: "paragraphe",
         titre: "Qu’est-ce qui vous gêne le plus, ou que faudrait-il améliorer en priorité ?",
         aide: "Une ou deux phrases, en français si possible.",
@@ -235,7 +235,7 @@ function creerQuestionnaire() {
   form.setProgressBar(true);
   form.setShuffleQuestions(false);
 
-  var variables = ['date_reponse'];       // ordre attendu des colonnes dans Google Sheets
+  var variables = ['horodateur'];       // ordre attendu des colonnes dans Google Sheets
   var nbQuestions = 0;
 
   PARTIES.forEach(function (partie, i) {
