@@ -12,8 +12,7 @@ Il réalise également des contrôles liés à la collecte :
 - cohérence des réponses avec les choix du questionnaire pour les variables
   catégorielles ;
 - diversité de l'échantillon selon l'abonnement et le statut professionnel ;
-- période couverte par la collecte ;
-- présence éventuelle de données personnelles dans les commentaires.
+- période couverte par la collecte.
 """
 
 import csv
@@ -31,13 +30,11 @@ from src.config import (
     FICHIER_REPONSES_BRUTES,
     FORMAT_DATE,
     FORMAT_HORODATEUR,
-    MOTIFS_DONNEES_PERSONNELLES,
     NB_COLONNES_ATTENDU,
     NOMS_COLONNES_DATAFRAME,
     OBJECTIFS_COLLECTE,
     SEPARATEUR_CSV,
     VARIABLES_GRILLE_EVALUATION,
-    VARIABLES_TEXTUELLES,
 )
 
 
@@ -367,37 +364,6 @@ def periode_collecte(reponses_converties):
     }
 
 
-def detecter_donnees_personnelles(reponses):
-    """Repère les données personnelles dans les commentaires libres.
-
-    Détecte notamment les adresses e-mail, les numéros de téléphone et les
-    liens à l'aide des expressions régulières de config.py.
-
-    Renvoie une liste de dictionnaires contenant l'index pandas de la réponse,
-    le nom de la colonne et le type de donnée détecté.
-
-    Le texte repéré n'est volontairement pas renvoyé afin de ne pas recopier
-    la donnée personnelle.
-
-    Cette détection est partielle : les noms et les adresses postales ne sont
-    pas nécessairement repérés. Les données détectées ne sont pas supprimées
-    ici ; leur masquage est réalisé dans nettoyage.py.
-    """
-    trouvailles = []
-
-    for colonne in VARIABLES_TEXTUELLES:
-        for ligne, texte in reponses[colonne].dropna().items():
-            for type_donnee, motif in MOTIFS_DONNEES_PERSONNELLES.items():
-                if re.search(motif, texte):
-                    trouvailles.append({
-                        "ligne": ligne,
-                        "colonne": colonne,
-                        "type": type_donnee,
-                    })
-
-    return trouvailles
-
-
 if __name__ == "__main__":
     # Test rapide : python -m src.collecte [chemin du fichier CSV]
     fichier = (
@@ -491,24 +457,6 @@ if __name__ == "__main__":
         f"({non_etudiants['part']:.0%}) | "
         f"Objectif : {non_etudiants['objectif']:.0%} "
         f"({'atteint' if non_etudiants['objectif_atteint'] else 'non atteint'})"
-    )
-
-    personnelles = detecter_donnees_personnelles(reponses_renommees)
-
-    print(
-        f"  Données personnelles repérées : {len(personnelles)}"
-    )
-
-    for trouvaille in personnelles:
-        print(
-            f"    - Ligne {trouvaille['ligne']}, "
-            f"colonne {trouvaille['colonne']} : "
-            f"{trouvaille['type']}"
-        )
-
-    print(
-        "    Pour retrouver la ligne dans le tableur : "
-        "index pandas + 2."
     )
 
     print(
