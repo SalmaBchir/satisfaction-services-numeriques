@@ -36,7 +36,7 @@ FICHIER_DICTIONNAIRE = DOSSIER_QUESTIONNAIRE / "dictionnaire_variables.csv"
 
 # Paramètres de lecture des fichiers CSV
 ENCODAGE_CSV = "utf-8-sig"  # Prend en charge les fichiers UTF-8 avec ou sans BOM.
-SEPARATEUR_CSV = ","        # Séparateur de colonnes.
+SEPARATEUR_CSV = ","        # Séparateur de colonnes du CSV.
 
 
 # ----------------------------------------------------------------------------------------
@@ -79,7 +79,7 @@ NB_COLONNES_ATTENDU = len(NOMS_COLONNES_DATAFRAME)
 
 
 # ----------------------------------------------------------------------------------------
-# 3. FAMILLES DE COLONNES
+# 3. FAMILLES DE COLONNES DU DATAFRAME
 # ----------------------------------------------------------------------------------------
 
 # Variables temporelles
@@ -256,7 +256,8 @@ ORDRE_ORDINAL = {
 # 6. FORMATS ET PLAGES DE VALEURS
 # ----------------------------------------------------------------------------------------
 
-# Formats des dates exportées par Google Sheets (France).
+# Formats des dates dans le CSV exporté par Google Sheets (France).
+# Elles sont lues comme du texte, puis converties en datetime dans le DataFrame.
 FORMAT_HORODATEUR = "%d/%m/%Y %H:%M:%S"  # Exemple : 17/11/2026 14:32:10
 FORMAT_DATE = "%d/%m/%Y"                 # Exemple : 17/11/2026
 
@@ -274,7 +275,7 @@ ECHELLE_MAX = 5
 
 
 # ----------------------------------------------------------------------------------------
-# 7. SEUILS ET OBJECTIFS DE LA COLLECTE
+# 7. SEUILS ET CRITÈRES DE LA COLLECTE
 # ----------------------------------------------------------------------------------------
 
 # Seuil utilisé uniquement pour une classification binaire complémentaire (satisfait / non satisfait).
@@ -300,10 +301,13 @@ ETIQUETTES_TRANCHES_AGE = [
     "65 ans et plus",
 ]
 
-# Objectifs de collecte : suivi de l'effectif et de la diversité de l'échantillon.
-OBJECTIFS_COLLECTE = {
-    "nb_reponses_minimum": 100,
-    "nb_reponses_cible": 200,
+# Critères de collecte définis avant la diffusion du questionnaire :
+# - taille de la collecte (nombre de réponses) : taille minimale à respecter
+#   et taille cible souhaitée ;
+# - proportions minimales pour la diversité de l'échantillon.
+CRITERES_COLLECTE = {
+    "taille_minimale_collecte": 100,
+    "taille_cible_collecte": 200,
     "part_minimale_par_groupe_abonnement": 0.25,
     "part_minimale_non_etudiants": 0.30,
 }
@@ -372,7 +376,7 @@ def _verifier_dictionnaire():
             f"config.py attend « {role_attendu} »."
         )
 
-        # Réponses et codes : « réponse → code / réponse → code » dans la colonne modalites.
+        # Réponses et codes : « réponse → code / réponse → code » dans la colonne modalites du dictionnaire (CSV).
         if variable in CODES_REPONSES:
             codes_dictionnaire = dict(
                 element.split(" → ")
@@ -382,7 +386,7 @@ def _verifier_dictionnaire():
                 f"Réponses ou codes différents pour {variable} entre le dictionnaire et config.py."
             )
 
-    # Plages de valeurs : « Nombre entre X et Y » dans la colonne modalites du dictionnaire.
+    # Plages de valeurs : « Nombre entre X et Y » dans la colonne modalites du dictionnaire (CSV).
     import re
 
     for ligne in lignes:
@@ -400,12 +404,12 @@ def _verifier_dictionnaire():
 def _verifier():
     """Vérifie la cohérence des paramètres définis dans ce module."""
 
-    # Vérification du nombre et de l'unicité des colonnes
+    # Vérification du nombre et de l'unicité des colonnes du DataFrame
     assert NB_COLONNES_ATTENDU == 26, (
-        f"26 colonnes attendues, {NB_COLONNES_ATTENDU} trouvées."
+        f"26 colonnes du DataFrame attendues, {NB_COLONNES_ATTENDU} définies dans NOMS_COLONNES_DATAFRAME."
     )
     assert len(set(NOMS_COLONNES_DATAFRAME)) == NB_COLONNES_ATTENDU, (
-        "Un nom de colonne apparaît plusieurs fois."
+        "Un nom de colonne du DataFrame apparaît plusieurs fois."
     )
 
     # Vérification des familles de variables :
@@ -496,7 +500,7 @@ def _verifier():
 
     # Vérification des plages de valeurs
     assert set(PLAGES_VALIDES) <= set(NOMS_COLONNES_DATAFRAME), (
-        "Une plage de valeurs est définie pour une colonne inconnue."
+        "Une plage de valeurs est définie pour une colonne inconnue du DataFrame."
     )
 
     familles_quantitatives = set(VARIABLES_QUANTITATIVES_DISCRETES) | set(VARIABLES_QUANTITATIVES_CONTINUES)
@@ -543,20 +547,20 @@ def _verifier():
         "La dernière borne doit dépasser l'âge maximum (borne haute exclue)."
     )
 
-    # Vérification des objectifs de collecte
-    assert OBJECTIFS_COLLECTE["nb_reponses_minimum"] > 0, (
-        "L'effectif minimum doit être strictement positif."
+    # Vérification des critères de collecte
+    assert CRITERES_COLLECTE["taille_minimale_collecte"] > 0, (
+        "La taille minimale de la collecte doit être strictement positive."
     )
-    assert OBJECTIFS_COLLECTE["nb_reponses_minimum"] <= OBJECTIFS_COLLECTE["nb_reponses_cible"], (
-        "L'effectif minimum ne peut pas dépasser l'effectif cible."
+    assert CRITERES_COLLECTE["taille_minimale_collecte"] <= CRITERES_COLLECTE["taille_cible_collecte"], (
+        "La taille minimale de la collecte ne peut pas dépasser la taille cible."
     )
 
     for cle in (
         "part_minimale_par_groupe_abonnement",
         "part_minimale_non_etudiants",
     ):
-        assert 0 <= OBJECTIFS_COLLECTE[cle] <= 1, (
-            f"L'objectif {cle} doit être compris entre 0 et 1."
+        assert 0 <= CRITERES_COLLECTE[cle] <= 1, (
+            f"Le critère {cle} doit être compris entre 0 et 1."
         )
 
     # Comparaison avec le dictionnaire des variables, s'il existe
@@ -603,7 +607,7 @@ def _verifier():
 
     # Affichage du bilan de configuration
     print(
-        f"OK : {NB_COLONNES_ATTENDU} colonnes | "
+        f"OK : {NB_COLONNES_ATTENDU} colonnes du DataFrame | "
         f"{len(VARIABLES_A_ENCODER_NUMERIQUEMENT)} numériques | "
         f"{len(VARIABLES_QUALITATIVES)} qualitatives | "
         f"{len(VARIABLES_TEMPORELLES)} temporelles | "
