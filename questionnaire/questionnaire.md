@@ -25,13 +25,13 @@
 
 Nombre entier, en années (18 ou plus).
 
-**2. Quelle est votre situation actuelle ?** *(choix unique, obligatoire — variable `statut`)*
+**2. Quelle est votre situation actuelle ?** *(choix unique, obligatoire — variable `statut_professionnel`)*
 
 - Étudiant(e)
 - En emploi
 - Sans emploi, retraité(e) ou autre
 
-**3. Où habitez-vous ?** *(choix unique, obligatoire — variable `zone_habitation`)*
+**3. Où habitez-vous ?** *(choix unique, obligatoire — variable `type_zone_residence`)*
 
 - Dans une grande ville ou son agglomération (plus de 100 000 habitants)
 - Dans une ville moyenne ou une petite ville
@@ -60,7 +60,7 @@ Nombre entier, en années (18 ou plus).
 
 ## Partie 3 sur 5 – Votre usage d’Amazon France
 
-**8. Avec quel appareil utilisez-vous le plus souvent Amazon France ?** *(choix unique, obligatoire — variable `appareil_principal`)*
+**8. Avec quel appareil utilisez-vous le plus souvent Amazon France ?** *(choix unique, obligatoire — variable `equipement_numerique`)*
 
 - Principalement un smartphone
 - Principalement un ordinateur
@@ -73,15 +73,15 @@ Nombre entier, en années (18 ou plus).
 - Environ une fois par mois
 - Quelques fois par an
 
-**10. Combien de commandes avez-vous passées sur Amazon France au cours des 12 derniers mois ?** *(nombre entre 0 et 300, obligatoire — variable `nb_commandes_12m`)*
+**10. Combien de commandes avez-vous passées sur Amazon France au cours des 12 derniers mois ?** *(nombre entre 0 et 300, obligatoire — variable `nombre_commandes_12_mois`)*
 
 Estimation, en nombre entier. Écrivez 0 si vous n’avez rien commandé.
 
-**11. En moyenne, combien de minutes dure une visite sur Amazon France (site ou application) ?** *(nombre entre 1 et 600, obligatoire — variable `duree_session_min`)*
+**11. En moyenne, combien de minutes dure une visite sur Amazon France (site ou application) ?** *(nombre entre 1 et 600, obligatoire — variable `duree_session_minutes`)*
 
 Estimation approximative, en nombre entier (exemple : 15).
 
-**12. Parmi ces commandes, combien ont posé un problème (retard important, colis perdu ou abîmé, produit non conforme, remboursement difficile) ?** *(nombre entre 0 et 300, obligatoire — variable `nb_problemes_12m`)*
+**12. Parmi ces commandes, combien ont posé un problème (retard important, colis perdu ou abîmé, produit non conforme, remboursement difficile) ?** *(nombre entre 0 et 300, obligatoire — variable `nombre_problemes_12_mois`)*
 
 Nombre entier, qui ne peut pas dépasser votre nombre de commandes. Écrivez 0 si aucune commande n’a posé de problème.
 
@@ -105,9 +105,9 @@ Colonnes : 1, 2, 3, 4, 5 (1 = très mauvais · 2 = mauvais · 3 = moyen · 4 = b
 - Sécurité perçue (confiance dans le paiement et la protection des données) *(variable `securite_percue`)*
 - Accessibilité (lisibilité, aide à la navigation, compatibilité mobile) *(variable `accessibilite`)*
 - Fiabilité (peu de bugs ou d’erreurs) *(variable `fiabilite`)*
-- Qualité du service rendu (livraison, suivi, retours et remboursements) *(variable `qualite_service`)*
+- Qualité du service rendu (livraison, suivi, retours et remboursements) *(variable `qualite_service_global`)*
 
-**15. Si vous avez déjà contacté le service client d’Amazon (chat, téléphone ou e-mail), comment évaluez-vous sa qualité ?** *(échelle de 1 à 5, facultative — variable `assistance_support`)*
+**15. Si vous avez déjà contacté le service client d’Amazon (chat, téléphone ou e-mail), comment évaluez-vous sa qualité ?** *(échelle de 1 à 5, facultative — variable `note_service_client`)*
 
 Laissez vide si vous ne l’avez jamais contacté.
 
@@ -117,11 +117,11 @@ Laissez vide si vous ne l’avez jamais contacté.
 
 *Ces deux questions sont facultatives, mais elles nous aident beaucoup. Merci de n’écrire aucune information personnelle.*
 
-**16. Qu’appréciez-vous le plus sur Amazon France ?** *(réponse longue, facultative — variable `points_forts`)*
+**16. Qu’appréciez-vous le plus sur Amazon France ?** *(réponse longue, facultative — variable `points_forts_amazon`)*
 
 Une ou deux phrases, en français si possible.
 
-**17. Qu’est-ce qui vous gêne le plus, ou que faudrait-il améliorer en priorité ?** *(réponse longue, facultative — variable `points_faibles`)*
+**17. Qu’est-ce qui vous gêne le plus, ou que faudrait-il améliorer en priorité ?** *(réponse longue, facultative — variable `points_faibles_amazon`)*
 
 Une ou deux phrases, en français si possible.
 

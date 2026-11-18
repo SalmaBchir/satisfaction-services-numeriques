@@ -6,7 +6,7 @@
  * Les liens du formulaire et de la feuille sont écrits dans le journal d'exécution.
  *
  * Partie 1 : contenu du questionnaire. Partie 2 : moteur de création.
- * L'ordre et le nombre des questions déterminent l'ordre des colonnes de l'export (voir COLUMNS dans src/config.py) :
+ * L'ordre et le nombre des questions déterminent l'ordre des colonnes de l'export (voir COLONNES dans src/config.py) :
  * ils ne changent plus après la diffusion du formulaire.
  */
 
@@ -34,14 +34,14 @@ var PARTIES = [
         aide_validation: "Indiquez votre âge en années, entre 18 et 99."
       },
       {
-        variable: "statut",
+        variable: "statut_professionnel",
         type: "choix",
         titre: "Quelle est votre situation actuelle ?",
         obligatoire: true,
         choix: ["Étudiant(e)", "En emploi", "Sans emploi, retraité(e) ou autre"]
       },
       {
-        variable: "zone_habitation",
+        variable: "type_zone_residence",
         type: "choix",
         titre: "Où habitez-vous ?",
         obligatoire: true,
@@ -95,7 +95,7 @@ var PARTIES = [
     aide: "",
     questions: [
       {
-        variable: "appareil_principal",
+        variable: "equipement_numerique",
         type: "choix",
         titre: "Avec quel appareil utilisez-vous le plus souvent Amazon France ?",
         obligatoire: true,
@@ -118,7 +118,7 @@ var PARTIES = [
         ]
       },
       {
-        variable: "nb_commandes_12m",
+        variable: "nombre_commandes_12_mois",
         type: "nombre",
         titre: "Combien de commandes avez-vous passées sur Amazon France au cours des 12 derniers mois ?",
         aide: "Estimation, en nombre entier. Écrivez 0 si vous n’avez rien commandé.",
@@ -128,7 +128,7 @@ var PARTIES = [
         aide_validation: "Indiquez un nombre entier entre 0 et 300."
       },
       {
-        variable: "duree_session_min",
+        variable: "duree_session_minutes",
         type: "nombre",
         titre: "En moyenne, combien de minutes dure une visite sur Amazon France (site ou application) ?",
         aide: "Estimation approximative, en nombre entier (exemple : 15).",
@@ -138,7 +138,7 @@ var PARTIES = [
         aide_validation: "Indiquez un nombre de minutes entre 1 et 600."
       },
       {
-        variable: "nb_problemes_12m",
+        variable: "nombre_problemes_12_mois",
         type: "nombre",
         titre: "Parmi ces commandes, combien ont posé un problème (retard important, colis perdu ou abîmé, produit non conforme, remboursement difficile) ?",
         aide: "Nombre entier, qui ne peut pas dépasser votre nombre de commandes. Écrivez 0 si aucune commande n’a posé de problème.",
@@ -186,11 +186,11 @@ var PARTIES = [
           "securite_percue",
           "accessibilite",
           "fiabilite",
-          "qualite_service"
+          "qualite_service_global"
         ]
       },
       {
-        variable: "assistance_support",
+        variable: "note_service_client",
         type: "echelle",
         titre: "Si vous avez déjà contacté le service client d’Amazon (chat, téléphone ou e-mail), comment évaluez-vous sa qualité ?",
         aide: "Laissez vide si vous ne l’avez jamais contacté.",
@@ -204,14 +204,14 @@ var PARTIES = [
     aide: "Ces deux questions sont facultatives, mais elles nous aident beaucoup. Merci de n’écrire aucune information personnelle.",
     questions: [
       {
-        variable: "points_forts",
+        variable: "points_forts_amazon",
         type: "paragraphe",
         titre: "Qu’appréciez-vous le plus sur Amazon France ?",
         aide: "Une ou deux phrases, en français si possible.",
         obligatoire: false
       },
       {
-        variable: "points_faibles",
+        variable: "points_faibles_amazon",
         type: "paragraphe",
         titre: "Qu’est-ce qui vous gêne le plus, ou que faudrait-il améliorer en priorité ?",
         aide: "Une ou deux phrases, en français si possible.",
@@ -235,7 +235,7 @@ function creerQuestionnaire() {
   form.setProgressBar(true);
   form.setShuffleQuestions(false);
 
-  var variables = ['horodateur'];         // ordre attendu des colonnes dans Google Sheets
+  var variables = ['date_reponse'];       // ordre attendu des colonnes dans Google Sheets
   var nbQuestions = 0;
 
   PARTIES.forEach(function (partie, i) {
