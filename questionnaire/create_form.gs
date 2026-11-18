@@ -6,7 +6,7 @@
  * Les liens du formulaire et de la feuille sont écrits dans le journal d'exécution.
  *
  * Partie 1 : contenu du questionnaire. Partie 2 : moteur de création.
- * L'ordre et le nombre des questions déterminent l'ordre des colonnes de l'export (voir NOMS_COLONNES dans src/config.py) :
+ * L'ordre et le nombre des questions déterminent l'ordre des colonnes de l'export (voir NOMS_COLONNES_DATAFRAME dans src/config.py) :
  * ils ne changent plus après la diffusion du formulaire.
  */
 

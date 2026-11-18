@@ -40,13 +40,13 @@ SEPARATEUR_CSV = ","        # Séparateur de colonnes.
 
 
 # ----------------------------------------------------------------------------------------
-# 2. NOMS DES 26 COLONNES DU FICHIER CSV
+# 2. NOMS DES 26 COLONNES DU DATAFRAME
 # ----------------------------------------------------------------------------------------
 
-# Google Forms utilise les intitulés des questions comme noms de colonnes.
-# Ils sont remplacés par des noms courts et standardisés.
+# Les en-têtes du CSV reprennent les intitulés des questions du questionnaire.
+# Après vérification de ces en-têtes, le DataFrame utilise les noms courts ci-dessous.
 
-NOMS_COLONNES = [
+NOMS_COLONNES_DATAFRAME = [
     "horodateur",               # 1  Ajouté automatiquement par Google Forms
     "age",                      # 2
     "statut_professionnel",     # 3
@@ -75,7 +75,7 @@ NOMS_COLONNES = [
     "points_faibles",           # 26  Texte libre facultatif
 ]
 
-NB_COLONNES_ATTENDU = len(NOMS_COLONNES)
+NB_COLONNES_ATTENDU = len(NOMS_COLONNES_DATAFRAME)
 
 
 # ----------------------------------------------------------------------------------------
@@ -191,7 +191,7 @@ COLONNES_EXCLUES = [
 # calculé par rapport à la date de réponse au questionnaire (horodateur).
 COLONNES_EXPLICATIVES = [
     colonne
-    for colonne in NOMS_COLONNES
+    for colonne in NOMS_COLONNES_DATAFRAME
     if colonne != COLONNE_CIBLE
     and colonne not in COLONNES_EXCLUES
     and colonne not in VARIABLES_TEXTUELLES
@@ -199,10 +199,10 @@ COLONNES_EXPLICATIVES = [
 
 
 # ----------------------------------------------------------------------------------------
-# 5. REMPLACEMENT DES RÉPONSES DU QUESTIONNAIRE PAR DES CODES SIMPLIFIÉS
+# 5. CORRESPONDANCE DES RÉPONSES ET DES CODES DES VARIABLES CATÉGORIELLES
 # ----------------------------------------------------------------------------------------
 
-# Correspondance entre les réponses originales du questionnaire et leurs codes.
+# Réponses attendues pour les variables catégorielles et codes associés.
 CODES_REPONSES = {
     "statut_professionnel": {
         "Étudiant(e)": "etudiant",
@@ -316,7 +316,7 @@ OBJECTIFS_COLLECTE = {
 # Expressions régulières destinées à repérer certains formats de données personnelles.
 # Elles ne garantissent pas la détection de toutes les données personnelles.
 MOTIFS_DONNEES_PERSONNELLES = {
-    "e-mail": r"[\w.+-]+@[\w-]+\.[\w.-]+",
+    "e-mail": r"[\w.+-]+@[\w-]+\.[\w\.-]+",
     "téléphone": r"(?<!\d)(?:\+33|0033|0)[\s.-]?[1-9](?:[\s.-]?\d{2}){4}(?!\d)",
     "lien web": r"(?:https?://|www\.)\S+",
 }
@@ -334,10 +334,10 @@ def _verifier_dictionnaire():
         lignes = list(csv.DictReader(fichier))
 
     variables = [ligne["variable"] for ligne in lignes]
-    assert variables == NOMS_COLONNES, (
-        "NOMS_COLONNES ne correspond pas au dictionnaire des variables :\n"
+    assert variables == NOMS_COLONNES_DATAFRAME, (
+        "NOMS_COLONNES_DATAFRAME ne correspond pas au dictionnaire des variables :\n"
         f"  dictionnaire : {variables}\n"
-        f"  config.py    : {NOMS_COLONNES}"
+        f"  config.py    : {NOMS_COLONNES_DATAFRAME}"
     )
 
     # Nature : début du texte attendu dans le dictionnaire, selon la famille définie ici.
@@ -404,7 +404,7 @@ def _verifier():
     assert NB_COLONNES_ATTENDU == 26, (
         f"26 colonnes attendues, {NB_COLONNES_ATTENDU} trouvées."
     )
-    assert len(set(NOMS_COLONNES)) == NB_COLONNES_ATTENDU, (
+    assert len(set(NOMS_COLONNES_DATAFRAME)) == NB_COLONNES_ATTENDU, (
         "Un nom de colonne apparaît plusieurs fois."
     )
 
@@ -427,19 +427,19 @@ def _verifier():
         "Une colonne appartient à plusieurs familles de variables."
     )
 
-    assert set(toutes_les_colonnes) == set(NOMS_COLONNES), (
+    assert set(toutes_les_colonnes) == set(NOMS_COLONNES_DATAFRAME), (
         f"Colonnes non classées : "
-        f"{sorted(set(NOMS_COLONNES) - set(toutes_les_colonnes))} ; "
+        f"{sorted(set(NOMS_COLONNES_DATAFRAME) - set(toutes_les_colonnes))} ; "
         f"colonnes inconnues : "
-        f"{sorted(set(toutes_les_colonnes) - set(NOMS_COLONNES))}"
+        f"{sorted(set(toutes_les_colonnes) - set(NOMS_COLONNES_DATAFRAME))}"
     )
 
     # Vérification des rôles des variables
-    assert COLONNE_CIBLE in NOMS_COLONNES, (
+    assert COLONNE_CIBLE in NOMS_COLONNES_DATAFRAME, (
         "La variable cible n'existe pas dans la liste des colonnes."
     )
 
-    assert all(colonne in NOMS_COLONNES for colonne in COLONNES_EXCLUES), (
+    assert all(colonne in NOMS_COLONNES_DATAFRAME for colonne in COLONNES_EXCLUES), (
         "Une variable exclue n'existe pas dans la liste des colonnes."
     )
 
@@ -467,7 +467,7 @@ def _verifier():
         "La grille d'évaluation doit contenir exactement 9 critères."
     )
 
-    assert set(VARIABLES_GRILLE_EVALUATION) <= set(NOMS_COLONNES), (
+    assert set(VARIABLES_GRILLE_EVALUATION) <= set(NOMS_COLONNES_DATAFRAME), (
         "Un critère de la grille d'évaluation est inconnu."
     )
 
@@ -495,7 +495,7 @@ def _verifier():
         )
 
     # Vérification des plages de valeurs
-    assert set(PLAGES_VALIDES) <= set(NOMS_COLONNES), (
+    assert set(PLAGES_VALIDES) <= set(NOMS_COLONNES_DATAFRAME), (
         "Une plage de valeurs est définie pour une colonne inconnue."
     )
 
@@ -585,7 +585,7 @@ def _verifier():
             ["12345678", "3 commandes en 2025", "100 000 habitants", "06123456789012"],
         ),
         "lien web": (
-            ["www.amazon.fr", "https://amazon.fr/x", "http://exemple.com"],
+            ["www.amazon.fr", r"https://amazon.fr/x", r"http://exemple.com"],
             ["amazon", "le site amazon.fr", "www"],
         ),
     }
