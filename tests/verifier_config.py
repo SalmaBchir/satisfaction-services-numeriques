@@ -1,5 +1,5 @@
 """
-verifier_config.py : vérifie la la cohérence interne de src/config.py.
+verifier_config.py : vérifie la cohérence de src/config.py.
 
 """
 

@@ -170,7 +170,7 @@ def verifier_noms_colonnes_csv(reponses):
 
 
 def renommer_colonnes_dataframe(reponses):
-    """Renvoie une copie du DataFrame dont les colonnes sont renommés avec les noms courts définis dans config.py.
+    """Renvoie une copie du DataFrame dont les colonnes sont renommées avec les noms courts définis dans config.py.
     """
     verifier_noms_colonnes_csv(reponses)
 
@@ -246,7 +246,7 @@ def bilan_taille_collecte(reponses):
 
 
 def convertir_reponses_en_codes(reponses, variable):
-    """Convertit les réponses en codes définis dans config.py.
+    """Convertit les réponses de la colonne indiquée du DataFrame en codes définis dans config.py.
     """
     table = {
         _normaliser_texte(texte): code
