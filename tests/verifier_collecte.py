@@ -20,7 +20,7 @@ import src.collecte as collecte  # noqa: E402
 from src.collecte import (  # noqa: E402
     bilan_diversite,
     bilan_taille_collecte,
-    charger_reponses_brutes,
+    charger_soumissions_brutes,
     convertir_dates,
     convertir_reponses_en_codes,
     detecter_ecarts_choix_questionnaire,
@@ -53,7 +53,7 @@ def libelle(variable, code):
 
 
 def ligne_valide(numero):
-    """Une réponse valide, sous forme de dictionnaire {variable: texte tel qu'exporté dans le CSV}."""
+    """Une soumission valide, sous forme de dictionnaire {variable: texte tel qu'exporté dans le CSV}."""
     horodateur = datetime(2026, 11, 10, 9, 0, 0) + timedelta(hours=numero)
     valeurs = {
         "horodateur": horodateur.strftime(FORMAT_HORODATEUR),
@@ -89,9 +89,9 @@ def ecrire_csv(chemin, lignes, intitules=None, encodage=ENCODAGE_CSV):
             ecrivain.writerow(ligne)
 
 
-def valeurs_de(reponse):
-    """Les 26 valeurs d'une réponse, dans l'ordre des colonnes du CSV."""
-    return [reponse[nom] for nom in NOMS_COLONNES_DATAFRAME]
+def valeurs_de(soumission):
+    """Les 26 valeurs d'une soumission, dans l'ordre des colonnes du CSV."""
+    return [soumission[nom] for nom in NOMS_COLONNES_DATAFRAME]
 
 
 def dataframe_renomme(nombre=3, **remplacements):
@@ -100,12 +100,12 @@ def dataframe_renomme(nombre=3, **remplacements):
     remplacements : {variable: liste de valeurs} remplace la colonne indiquée du DataFrame.
     """
     lignes = [ligne_valide(numero) for numero in range(nombre)]
-    reponses = pd.DataFrame(lignes, columns=NOMS_COLONNES_DATAFRAME).replace("", pd.NA)
+    soumissions = pd.DataFrame(lignes, columns=NOMS_COLONNES_DATAFRAME).replace("", pd.NA)
 
     for variable, valeurs in remplacements.items():
-        reponses[variable] = pd.Series(valeurs, dtype=object, index=reponses.index)
+        soumissions[variable] = pd.Series(valeurs, dtype=object, index=soumissions.index)
 
-    return reponses
+    return soumissions
 
 
 def exiger_erreur(fonction, type_erreur, morceau_message, explication):
@@ -120,11 +120,11 @@ def exiger_erreur(fonction, type_erreur, morceau_message, explication):
     raise AssertionError(f"{explication} : aucune erreur levée.")
 
 
-def exiger_dataframe_inchange(fonction, reponses, explication):
-    """Vérifie que fonction(reponses) ne modifie pas le DataFrame reçu."""
-    avant = reponses.copy(deep=True)
-    resultat = fonction(reponses)
-    assert reponses.equals(avant), f"{explication} : le DataFrame reçu a été modifié."
+def exiger_dataframe_inchange(fonction, soumissions, explication):
+    """Vérifie que fonction(soumissions) ne modifie pas le DataFrame reçu."""
+    avant = soumissions.copy(deep=True)
+    resultat = fonction(soumissions)
+    assert soumissions.equals(avant), f"{explication} : le DataFrame reçu a été modifié."
     return resultat
 
 
@@ -136,37 +136,37 @@ def verifier_chargement(dossier):
     """Chargement du CSV dans un DataFrame : cas valide puis anomalies introduites volontairement."""
     lignes = [valeurs_de(ligne_valide(numero)) for numero in range(3)]
 
-    # Cas valide : 3 réponses, 26 colonnes, tout en texte.
+    # Cas valide : 3 soumissions, 26 colonnes, tout en texte.
     chemin = dossier / "valide.csv"
     ecrire_csv(chemin, lignes)
-    reponses = charger_reponses_brutes(chemin)
-    assert reponses.shape == (3, NB_COLONNES_ATTENDU), f"Dimensions du DataFrame : {reponses.shape}."
-    assert all(pd.api.types.is_string_dtype(type_) for type_ in reponses.dtypes), (
+    soumissions = charger_soumissions_brutes(chemin)
+    assert soumissions.shape == (3, NB_COLONNES_ATTENDU), f"Dimensions du DataFrame : {soumissions.shape}."
+    assert all(pd.api.types.is_string_dtype(type_) for type_ in soumissions.dtypes), (
         "Toutes les colonnes du DataFrame devraient être lues comme du texte."
     )
 
     # Fichier CSV absent.
     exiger_erreur(
-        lambda: charger_reponses_brutes(dossier / "absent.csv"),
+        lambda: charger_soumissions_brutes(dossier / "absent.csv"),
         FileNotFoundError, "Fichier introuvable", "CSV absent",
     )
 
     # Fichier CSV vide (aucun en-tête).
     vide = dossier / "vide.csv"
     vide.write_bytes(b"")
-    exiger_erreur(lambda: charger_reponses_brutes(vide), ValueError, "vide", "CSV vide")
+    exiger_erreur(lambda: charger_soumissions_brutes(vide), ValueError, "vide", "CSV vide")
 
-    # CSV avec les en-têtes mais sans aucune réponse.
-    sans_reponse = dossier / "sans_reponse.csv"
-    ecrire_csv(sans_reponse, [])
-    exiger_erreur(lambda: charger_reponses_brutes(sans_reponse), ValueError, "aucune réponse", "CSV sans réponse")
+    # CSV avec les en-têtes mais sans aucune soumission.
+    sans_soumission = dossier / "sans_soumission.csv"
+    ecrire_csv(sans_soumission, [])
+    exiger_erreur(lambda: charger_soumissions_brutes(sans_soumission), ValueError, "aucune soumission", "CSV sans soumission")
 
-    # CSV dont les seules lignes de réponse sont entièrement vides.
+    # CSV dont les seules lignes de soumission sont entièrement vides.
     que_des_vides = dossier / "que_des_vides.csv"
     ecrire_csv(que_des_vides, [[""] * NB_COLONNES_ATTENDU] * 2)
     exiger_erreur(
-        lambda: charger_reponses_brutes(que_des_vides), ValueError, "aucune réponse",
-        "CSV dont les lignes de réponse sont toutes vides",
+        lambda: charger_soumissions_brutes(que_des_vides), ValueError, "aucune soumission",
+        "CSV dont les lignes de soumission sont toutes vides",
     )
 
     # Une colonne en moins, une colonne en trop.
@@ -175,7 +175,7 @@ def verifier_chargement(dossier):
         intitules = noms_colonnes_csv_attendus()[:nombre] + ["Colonne ajoutée"] * (nombre - NB_COLONNES_ATTENDU)
         ecrire_csv(chemin_anormal, [valeurs_de(ligne_valide(0))[:nombre] + [""] * (nombre - NB_COLONNES_ATTENDU)], intitules)
         exiger_erreur(
-            lambda: charger_reponses_brutes(chemin_anormal), ValueError,
+            lambda: charger_soumissions_brutes(chemin_anormal), ValueError,
             f"{NB_COLONNES_ATTENDU} colonnes attendues, {nombre} trouvées", f"CSV avec une {description}",
         )
 
@@ -186,37 +186,37 @@ def verifier_chargement(dossier):
     particulieres[0][NOMS_COLONNES_DATAFRAME.index("note_assistance")] = ""
     chemin_particulier = dossier / "na_null_vide.csv"
     ecrire_csv(chemin_particulier, particulieres)
-    reponses = charger_reponses_brutes(chemin_particulier)
-    assert reponses.iloc[0, NOMS_COLONNES_DATAFRAME.index("points_forts")] == "NA", (
+    soumissions = charger_soumissions_brutes(chemin_particulier)
+    assert soumissions.iloc[0, NOMS_COLONNES_DATAFRAME.index("points_forts")] == "NA", (
         "Le texte « NA » du CSV doit rester une valeur ordinaire dans le DataFrame."
     )
-    assert reponses.iloc[0, NOMS_COLONNES_DATAFRAME.index("points_faibles")] == "null", (
+    assert soumissions.iloc[0, NOMS_COLONNES_DATAFRAME.index("points_faibles")] == "null", (
         "Le texte « null » du CSV doit rester une valeur ordinaire dans le DataFrame."
     )
-    assert pd.isna(reponses.iloc[0, NOMS_COLONNES_DATAFRAME.index("note_assistance")]), (
+    assert pd.isna(soumissions.iloc[0, NOMS_COLONNES_DATAFRAME.index("note_assistance")]), (
         "Une cellule vide du CSV doit devenir une valeur manquante dans le DataFrame."
     )
 
-    # Ligne entièrement vide au milieu des réponses : supprimée, index renumérotés.
+    # Ligne entièrement vide au milieu des soumissions : supprimée, index renumérotés.
     avec_ligne_vide = dossier / "ligne_vide.csv"
     ecrire_csv(avec_ligne_vide, [lignes[0], [""] * NB_COLONNES_ATTENDU, lignes[1]])
-    reponses = charger_reponses_brutes(avec_ligne_vide)
-    assert reponses.shape[0] == 2 and list(reponses.index) == [0, 1], (
-        f"Une ligne entièrement vide du CSV devrait être supprimée du DataFrame : {reponses.shape[0]} lignes, "
-        f"index {list(reponses.index)}."
+    soumissions = charger_soumissions_brutes(avec_ligne_vide)
+    assert soumissions.shape[0] == 2 and list(soumissions.index) == [0, 1], (
+        f"Une ligne entièrement vide du CSV devrait être supprimée du DataFrame : {soumissions.shape[0]} lignes, "
+        f"index {list(soumissions.index)}."
     )
 
     # Encodage : UTF-8 avec BOM (export habituel) et sans BOM, accents conservés.
     for encodage in ("utf-8-sig", "utf-8"):
         chemin_encodage = dossier / f"{encodage}.csv"
         ecrire_csv(chemin_encodage, lignes, encodage=encodage)
-        reponses = charger_reponses_brutes(chemin_encodage)
-        assert list(reponses.columns) == noms_colonnes_csv_attendus(), (
+        soumissions = charger_soumissions_brutes(chemin_encodage)
+        assert list(soumissions.columns) == noms_colonnes_csv_attendus(), (
             f"CSV encodé en {encodage} : les en-têtes du DataFrame diffèrent de ceux du questionnaire "
             "(BOM ou accents mal lus)."
         )
 
-    print("OK : chargement du CSV (absent, vide, sans réponse, 25 ou 27 colonnes, NA et null, ligne vide, BOM).")
+    print("OK : chargement du CSV (absent, vide, sans soumission, 25 ou 27 colonnes, NA et null, ligne vide, BOM).")
 
 
 # ----------------------------------------------------------------------------------------
@@ -241,8 +241,8 @@ def verifier_en_tetes(dossier):
     # Cas valide : aucune erreur.
     chemin = dossier / "entetes_valides.csv"
     ecrire_csv(chemin, lignes)
-    reponses = charger_reponses_brutes(chemin)
-    verifier_noms_colonnes_csv(reponses)
+    soumissions = charger_soumissions_brutes(chemin)
+    verifier_noms_colonnes_csv(soumissions)
 
     # Différences typographiques tolérées : apostrophes, espaces insécables, forme Unicode.
     toleres = [
@@ -252,20 +252,20 @@ def verifier_en_tetes(dossier):
     assert toleres != attendus, "Le jeu de test typographique est identique aux en-têtes attendus du CSV."
     chemin_tolere = dossier / "entetes_typographie.csv"
     ecrire_csv(chemin_tolere, lignes, toleres)
-    verifier_noms_colonnes_csv(charger_reponses_brutes(chemin_tolere))
+    verifier_noms_colonnes_csv(charger_soumissions_brutes(chemin_tolere))
 
     # Un en-tête modifié : signalé avec le numéro de la colonne du CSV.
     modifies = list(attendus)
     modifies[4] = modifies[4] + " (modifiée)"
     chemin_modifie = dossier / "entete_modifie.csv"
     ecrire_csv(chemin_modifie, lignes, modifies)
-    reponses_modifiees = charger_reponses_brutes(chemin_modifie)
+    soumissions_modifiees = charger_soumissions_brutes(chemin_modifie)
     exiger_erreur(
-        lambda: verifier_noms_colonnes_csv(reponses_modifiees), ValueError,
+        lambda: verifier_noms_colonnes_csv(soumissions_modifiees), ValueError,
         "1 en-tête(s) différent(s)", "En-tête du CSV modifié",
     )
     exiger_erreur(
-        lambda: verifier_noms_colonnes_csv(reponses_modifiees), ValueError,
+        lambda: verifier_noms_colonnes_csv(soumissions_modifiees), ValueError,
         "colonne 5 du CSV", "En-tête du CSV modifié (numéro de colonne)",
     )
 
@@ -274,28 +274,28 @@ def verifier_en_tetes(dossier):
     echanges[1], echanges[2] = echanges[2], echanges[1]
     chemin_echange = dossier / "entetes_echanges.csv"
     ecrire_csv(chemin_echange, lignes, echanges)
-    reponses_echangees = charger_reponses_brutes(chemin_echange)
+    soumissions_echangees = charger_soumissions_brutes(chemin_echange)
     exiger_erreur(
-        lambda: verifier_noms_colonnes_csv(reponses_echangees), ValueError,
+        lambda: verifier_noms_colonnes_csv(soumissions_echangees), ValueError,
         "2 en-tête(s) différent(s)", "En-têtes du CSV échangés",
     )
 
     # Nombre d'en-têtes différent de celui du dictionnaire.
     exiger_erreur(
-        lambda: verifier_noms_colonnes_csv(reponses.iloc[:, : NB_COLONNES_ATTENDU - 1]), ValueError,
+        lambda: verifier_noms_colonnes_csv(soumissions.iloc[:, : NB_COLONNES_ATTENDU - 1]), ValueError,
         f"{NB_COLONNES_ATTENDU} en-têtes attendus, {NB_COLONNES_ATTENDU - 1} trouvés", "En-tête du CSV manquant",
     )
 
     # Renommage : copie aux noms courts, DataFrame d'origine inchangé, en-têtes vérifiés avant.
-    avant = reponses.copy(deep=True)
-    renommees = renommer_colonnes_dataframe(reponses)
+    avant = soumissions.copy(deep=True)
+    renommees = renommer_colonnes_dataframe(soumissions)
     assert list(renommees.columns) == NOMS_COLONNES_DATAFRAME, "Les colonnes renommées diffèrent de NOMS_COLONNES_DATAFRAME."
-    assert list(reponses.columns) == attendus and reponses.equals(avant), (
+    assert list(soumissions.columns) == attendus and soumissions.equals(avant), (
         "Le renommage a modifié le DataFrame reçu."
     )
-    assert renommees.to_numpy().tolist() == reponses.to_numpy().tolist(), "Le renommage a modifié les réponses du DataFrame."
+    assert renommees.to_numpy().tolist() == soumissions.to_numpy().tolist(), "Le renommage a modifié les soumissions du DataFrame."
     exiger_erreur(
-        lambda: renommer_colonnes_dataframe(reponses_modifiees), ValueError,
+        lambda: renommer_colonnes_dataframe(soumissions_modifiees), ValueError,
         "colonne 5 du CSV", "Renommage avec un en-tête modifié (doit vérifier avant de renommer)",
     )
 
@@ -327,7 +327,7 @@ def verifier_en_tetes(dossier):
 
 def verifier_dates():
     """Dates du DataFrame : lecture jour/mois/année, dates illisibles signalées, horodateur absent refusé."""
-    reponses = dataframe_renomme(
+    soumissions = dataframe_renomme(
         nombre=6,
         horodateur=[
             "10/11/2026 09:00:00",
@@ -346,7 +346,7 @@ def verifier_dates():
             "07/11/2026",
         ],
     )
-    converties, anomalies = exiger_dataframe_inchange(convertir_dates, reponses, "convertir_dates")
+    converties, anomalies = exiger_dataframe_inchange(convertir_dates, soumissions, "convertir_dates")
 
     assert pd.api.types.is_datetime64_any_dtype(converties["horodateur"]), "La colonne horodateur du DataFrame n'est pas convertie en datetime."
     assert pd.api.types.is_datetime64_any_dtype(converties["date_derniere_commande"]), (
@@ -396,7 +396,7 @@ def verifier_taille():
     cible = CRITERES_COLLECTE["taille_cible_collecte"]
 
     cas = [
-        # nombre de réponses, minimale atteinte, cible atteinte, manque minimale, manque cible
+        # nombre de soumissions, minimale atteinte, cible atteinte, manque minimale, manque cible
         (minimale - 1, False, False, 1, cible - minimale + 1),
         (minimale, True, False, 0, cible - minimale),
         (cible - 1, True, False, 0, 1),
@@ -417,7 +417,7 @@ def verifier_taille():
             "manque_pour_taille_minimale": manque_minimale,
             "manque_pour_taille_cible": manque_cible,
         }
-        assert bilan == attendu, f"Bilan de taille pour {nombre} réponses du DataFrame :\n  obtenu  {bilan}\n  attendu {attendu}"
+        assert bilan == attendu, f"Bilan de taille pour {nombre} soumissions du DataFrame :\n  obtenu  {bilan}\n  attendu {attendu}"
 
     print("OK : taille de la collecte (taille minimale et taille cible, bornes comprises).")
 
@@ -427,7 +427,7 @@ def verifier_codes_et_ecarts():
     avec = libelle("abonnement", "avec_abonnement")
     sans = libelle("abonnement", "sans_abonnement")
 
-    reponses = dataframe_renomme(
+    soumissions = dataframe_renomme(
         nombre=6,
         abonnement=[
             avec,
@@ -440,9 +440,9 @@ def verifier_codes_et_ecarts():
     )
 
     codes = exiger_dataframe_inchange(
-        lambda donnees: convertir_reponses_en_codes(donnees, "abonnement"), reponses, "convertir_reponses_en_codes",
+        lambda donnees: convertir_reponses_en_codes(donnees, "abonnement"), soumissions, "convertir_reponses_en_codes",
     )
-    assert codes.index.equals(reponses.index), "Les codes n'ont pas le même index que le DataFrame."
+    assert codes.index.equals(soumissions.index), "Les codes n'ont pas le même index que le DataFrame."
     assert codes.tolist()[:4] == ["avec_abonnement"] * 3 + ["sans_abonnement"], (
         f"Codes inattendus pour les réponses valides du DataFrame : {codes.tolist()[:4]}."
     )
@@ -452,13 +452,13 @@ def verifier_codes_et_ecarts():
 
     # Aucun écart quand toutes les réponses sont des choix du questionnaire (même avec variantes typographiques).
     assert detecter_ecarts_choix_questionnaire(dataframe_renomme()) == {}, "Aucun écart attendu sur des réponses valides."
-    sans_ecart = reponses.iloc[[0, 1, 2, 3, 5]]
+    sans_ecart = soumissions.iloc[[0, 1, 2, 3, 5]]
     assert detecter_ecarts_choix_questionnaire(sans_ecart) == {}, (
         "Les variantes typographiques ou les valeurs manquantes ne sont pas des écarts."
     )
 
     # Écarts comptés par réponse et par colonne ; les valeurs manquantes ne sont pas des écarts.
-    avec_ecarts = reponses.copy()
+    avec_ecarts = soumissions.copy()
     avec_ecarts.loc[0, "abonnement"] = "Peut-être"
     avec_ecarts["statut_professionnel"] = ["Freelance", libelle("statut_professionnel", "emploi"), "Freelance", pd.NA, "Autre", "Freelance"]
     ecarts = exiger_dataframe_inchange(
@@ -495,12 +495,12 @@ def verifier_diversite():
 
     # Groupe « sans abonnement » exactement à la proportion minimale, puis un de moins.
     for effectif_sans, seuil_attendu in ((effectif_groupe, True), (effectif_groupe - 1, False)):
-        reponses = dataframe_renomme(
+        soumissions = dataframe_renomme(
             nombre=nombre,
             abonnement=[sans] * effectif_sans + [avec] * (nombre - effectif_sans),
             statut_professionnel=statuts(effectif_non_etudiants),
         )
-        bilan = exiger_dataframe_inchange(bilan_diversite, reponses, "bilan_diversite")
+        bilan = exiger_dataframe_inchange(bilan_diversite, soumissions, "bilan_diversite")
 
         assert set(bilan["abonnement"]) == set(CODES_REPONSES["abonnement"].values()), (
             f"Groupes d'abonnement du bilan : {set(bilan['abonnement'])}."
@@ -519,21 +519,21 @@ def verifier_diversite():
         assert bilan["non_etudiants"]["seuil_atteint"], "Non-étudiants exactement à la proportion minimale : seuil atteint."
 
     # Un non-étudiant de moins : seuil non atteint.
-    reponses = dataframe_renomme(
+    soumissions = dataframe_renomme(
         nombre=nombre,
         statut_professionnel=statuts(effectif_non_etudiants - 1),
     )
-    non_etudiants = bilan_diversite(reponses)["non_etudiants"]
+    non_etudiants = bilan_diversite(soumissions)["non_etudiants"]
     assert non_etudiants["nombre"] == effectif_non_etudiants - 1 and not non_etudiants["seuil_atteint"], (
         f"Non-étudiants juste sous la proportion minimale : {non_etudiants}."
     )
 
     # Statut hors des choix du questionnaire ou manquant : jamais compté comme non-étudiant.
-    reponses = dataframe_renomme(
+    soumissions = dataframe_renomme(
         nombre=4,
         statut_professionnel=[etudiant, "Freelance", pd.NA, unicodedata.normalize("NFD", etudiant)],
     )
-    assert bilan_diversite(reponses)["non_etudiants"]["nombre"] == 0, (
+    assert bilan_diversite(soumissions)["non_etudiants"]["nombre"] == 0, (
         "Un statut hors des choix du questionnaire, manquant ou écrit avec une autre forme Unicode (étudiant) ne doit pas compter comme non-étudiant."
     )
 
@@ -541,10 +541,10 @@ def verifier_diversite():
 
 
 def verifier_periode():
-    """Période de collecte : première et dernière réponse du DataFrame, nombre de jours (premier et dernier jours inclus)."""
+    """Période de collecte : première et dernière soumission du DataFrame, nombre de jours (premier et dernier jours inclus)."""
     def periode(horodateurs):
-        reponses = dataframe_renomme(nombre=len(horodateurs), horodateur=horodateurs)
-        converties, _ = convertir_dates(reponses)
+        soumissions = dataframe_renomme(nombre=len(horodateurs), horodateur=horodateurs)
+        converties, _ = convertir_dates(soumissions)
         return exiger_dataframe_inchange(periode_collecte, converties, "periode_collecte")
 
     resultat = periode(["12/11/2026 08:00:00", "10/11/2026 09:00:00", "10/11/2026 18:30:00"])
@@ -556,7 +556,7 @@ def verifier_periode():
 
     assert periode(["10/11/2026 09:00:00", "10/11/2026 18:30:00"])["nb_jours"] == 1, "Un seul jour de collecte : 1 jour."
     assert periode(["10/11/2026 23:59:00", "11/11/2026 00:01:00"])["nb_jours"] == 2, (
-        "Deux réponses du DataFrame à deux minutes d'écart, de part et d'autre de minuit : 2 jours."
+        "Deux soumissions du DataFrame à deux minutes d'écart, de part et d'autre de minuit : 2 jours."
     )
 
     # Les horodateurs illisibles (NaT dans le DataFrame) ne comptent pas dans la période.
@@ -572,12 +572,12 @@ def verifier_periode():
 
 def afficher_bilan_collecte(fichier):
     """Affiche le bilan de la collecte du CSV indiqué (calculé sur le DataFrame)."""
-    brutes = charger_reponses_brutes(fichier)
+    brutes = charger_soumissions_brutes(fichier)
     brutes_initiales = brutes.copy(deep=True)
 
     print(f"\nFichier CSV : {fichier}")
     print(
-        f"Réponses lues dans le CSV : {brutes.shape[0]} | "
+        f"Soumissions lues dans le CSV : {brutes.shape[0]} | "
         f"Colonnes lues dans le CSV : {brutes.shape[1]}"
     )
     print(
@@ -589,18 +589,18 @@ def afficher_bilan_collecte(fichier):
         sorted({str(type_) for type_ in brutes.dtypes})
     )
 
-    reponses_renommees = renommer_colonnes_dataframe(brutes)
+    soumissions_renommees = renommer_colonnes_dataframe(brutes)
 
     print("\nStructure du DataFrame :")
     print("  En-têtes du CSV vérifiés ; colonnes du DataFrame renommées.")
     print(
         "  Colonnes du DataFrame :",
-        ", ".join(reponses_renommees.columns[:4]),
+        ", ".join(soumissions_renommees.columns[:4]),
         "...",
-        reponses_renommees.columns[-1]
+        soumissions_renommees.columns[-1]
     )
 
-    converties, anomalies = convertir_dates(reponses_renommees)
+    converties, anomalies = convertir_dates(soumissions_renommees)
 
     print(
         "  Dates illisibles du CSV (index du DataFrame ; ligne du CSV = index + 2) :",
@@ -609,17 +609,17 @@ def afficher_bilan_collecte(fichier):
 
     print("\nBilan de la collecte (calculé sur le DataFrame) :")
 
-    bilan_taille = bilan_taille_collecte(reponses_renommees)
+    bilan_taille = bilan_taille_collecte(soumissions_renommees)
 
     print(
-        f"  Taille de la collecte : {bilan_taille['taille_collecte']} réponses (lignes du DataFrame) | "
+        f"  Taille de la collecte : {bilan_taille['taille_collecte']} soumissions (lignes du DataFrame) | "
         f"Taille minimale de la collecte : {bilan_taille['taille_minimale']} "
         f"({'atteinte' if bilan_taille['taille_minimale_atteinte'] else 'non atteinte'}) | "
         f"Taille cible de la collecte : {bilan_taille['taille_cible']} "
         f"({'atteinte' if bilan_taille['taille_cible_atteinte'] else 'non atteinte'})"
     )
     print(
-        f"  Réponses manquantes pour atteindre la taille cible : "
+        f"  Soumissions manquantes pour atteindre la taille cible : "
         f"{bilan_taille['manque_pour_taille_cible']}"
     )
 
@@ -631,20 +631,20 @@ def afficher_bilan_collecte(fichier):
         f"({periode['nb_jours']} jours)"
     )
 
-    ecarts_choix = detecter_ecarts_choix_questionnaire(reponses_renommees)
+    ecarts_choix = detecter_ecarts_choix_questionnaire(soumissions_renommees)
 
     print(
         "  Réponses du DataFrame ne correspondant pas aux choix du questionnaire diffusé :",
         ecarts_choix if ecarts_choix else "aucune"
     )
 
-    diversite = bilan_diversite(reponses_renommees)
+    diversite = bilan_diversite(soumissions_renommees)
 
     print("  Répartition par abonnement :")
 
     for code, valeurs in diversite["abonnement"].items():
         print(
-            f"    {code} : {valeurs['nombre']} réponses "
+            f"    {code} : {valeurs['nombre']} soumissions "
             f"({valeurs['part']:.0%}) | "
             f"Proportion minimale attendue : {valeurs['part_minimale']:.0%} "
             f"({'seuil atteint' if valeurs['seuil_atteint'] else 'seuil non atteint'})"
@@ -653,7 +653,7 @@ def afficher_bilan_collecte(fichier):
     non_etudiants = diversite["non_etudiants"]
 
     print(
-        f"  Non-étudiants : {non_etudiants['nombre']} réponses "
+        f"  Non-étudiants : {non_etudiants['nombre']} soumissions "
         f"({non_etudiants['part']:.0%}) | "
         f"Proportion minimale attendue : {non_etudiants['part_minimale']:.0%} "
         f"({'seuil atteint' if non_etudiants['seuil_atteint'] else 'seuil non atteint'})"

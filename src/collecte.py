@@ -1,7 +1,7 @@
 """
 collecte.py : chargement et vérification des données brutes.
 
-Ce module lit le fichier reponses_brutes.csv  et le charge dans un DataFrame pandas.
+Ce module lit le fichier soumissions_brutes.csv  et le charge dans un DataFrame pandas.
 
 Il vérifie la structure du CSV et ses en-têtes, 
 renomme les colonnes du DataFrame avec les noms courts définis dans config.py 
@@ -28,7 +28,7 @@ from src.config import (
     CRITERES_COLLECTE,
     ENCODAGE_CSV,
     FICHIER_DICTIONNAIRE,
-    FICHIER_REPONSES_BRUTES,
+    FICHIER_SOUMISSIONS_BRUTES,
     FORMAT_DATE,
     FORMAT_HORODATEUR,
     NB_COLONNES_ATTENDU,
@@ -38,15 +38,15 @@ from src.config import (
 )
 
 
-def charger_reponses_brutes(chemin=FICHIER_REPONSES_BRUTES):
-    """Charge reponses_brutes.csv dans un DataFrame pandas.
+def charger_soumissions_brutes(chemin=FICHIER_SOUMISSIONS_BRUTES):
+    """Charge soumissions_brutes.csv dans un DataFrame pandas.
 
     Toutes les colonnes du CSV sont lues comme du texte dans le DataFrame.
 
     Seules les cellules vides du CSV deviennent des valeurs manquantes dans le DataFrame.
     Les textes « NA » et « null » du CSV sont conservés comme des valeurs ordinaires.
 
-    Lève une erreur si le fichier CSV est absent, vide, ne contient aucune ligne de réponse
+    Lève une erreur si le fichier CSV est absent, vide, ne contient aucune ligne de soumission
     ou ne comporte pas les 26 colonnes attendues.
     """
     chemin = Path(chemin)
@@ -54,13 +54,13 @@ def charger_reponses_brutes(chemin=FICHIER_REPONSES_BRUTES):
     if not chemin.exists():
         raise FileNotFoundError(
             f"Fichier introuvable : {chemin}\n"
-            "Exporter les réponses Google Sheets au format CSV et enregistrer "
-            "le fichier sous le nom reponses_brutes.csv, ou générer un fichier "
+            "Exporter les soumissions Google Sheets au format CSV et enregistrer "
+            "le fichier sous le nom soumissions_brutes.csv, ou générer un fichier "
             "de test avec : python tests/generer_exemple_factice.py"
         )
 
     try:
-        reponses = pd.read_csv(
+        soumissions = pd.read_csv(
             chemin,
             sep=SEPARATEUR_CSV,
             encoding=ENCODAGE_CSV,
@@ -70,30 +70,30 @@ def charger_reponses_brutes(chemin=FICHIER_REPONSES_BRUTES):
         )
     except pd.errors.EmptyDataError as erreur:
         raise ValueError(
-            f"Le fichier reponses_brutes.csv est vide (aucun en-tête) : {chemin}"
+            f"Le fichier soumissions_brutes.csv est vide (aucun en-tête) : {chemin}"
         ) from erreur
 
     # Supprimer du DataFrame les lignes entièrement vides du CSV.
-    reponses = reponses.dropna(how="all").reset_index(drop=True)
+    soumissions = soumissions.dropna(how="all").reset_index(drop=True)
 
-    if reponses.empty:
+    if soumissions.empty:
         raise ValueError(
-            f"Le fichier reponses_brutes.csv ne contient aucune réponse : {chemin}"
+            f"Le fichier soumissions_brutes.csv ne contient aucune soumission : {chemin}"
         )
 
-    if reponses.shape[1] != NB_COLONNES_ATTENDU:
+    if soumissions.shape[1] != NB_COLONNES_ATTENDU:
         raise ValueError(
             f"{NB_COLONNES_ATTENDU} colonnes attendues, "
-            f"{reponses.shape[1]} trouvées dans reponses_brutes.csv.\n"
+            f"{soumissions.shape[1]} trouvées dans soumissions_brutes.csv.\n"
             "Une colonne a peut-être été ajoutée ou supprimée dans Google Sheets : "
             "vérifier la structure du questionnaire et l'exportation."
         )
 
-    return reponses
+    return soumissions
 
 
 def noms_colonnes_csv_attendus():
-    """Construit les en-têtes attendus dans reponses_brutes.csv
+    """Construit les en-têtes attendus dans soumissions_brutes.csv
     à partir des variables définies dans questionnaire/dictionnaire_variables.csv.
     """
     with open(
@@ -137,18 +137,18 @@ def _normaliser_texte(texte):
     return re.sub(r"\s+", " ", texte).strip()
 
 
-def verifier_noms_colonnes_csv(reponses):
+def verifier_noms_colonnes_csv(soumissions):
     """Vérifie que les en-têtes du CSV correspondent au questionnaire, dans le même ordre.
 
     S'applique au DataFrame tel qu'il vient d'être lu : ses colonnes portent encore les en-têtes du CSV.
     """
     noms_attendus = noms_colonnes_csv_attendus()
-    noms_trouves = list(reponses.columns)
+    noms_trouves = list(soumissions.columns)
 
     if len(noms_trouves) != len(noms_attendus):
         raise ValueError(
             f"{len(noms_attendus)} en-têtes attendus, "
-            f"{len(noms_trouves)} trouvés dans reponses_brutes.csv."
+            f"{len(noms_trouves)} trouvés dans soumissions_brutes.csv."
         )
 
     ecarts = [
@@ -163,24 +163,24 @@ def verifier_noms_colonnes_csv(reponses):
     if ecarts:
         raise ValueError(
             f"{len(ecarts)} en-tête(s) différent(s) de ceux attendus "
-            "dans reponses_brutes.csv :\n"
+            "dans soumissions_brutes.csv :\n"
             + "\n".join(ecarts)
             + "\nVérifier les questions et l'ordre des colonnes dans Google Forms/Sheets."
         )
 
 
-def renommer_colonnes_dataframe(reponses):
+def renommer_colonnes_dataframe(soumissions):
     """Renvoie une copie du DataFrame dont les colonnes sont renommées avec les noms courts définis dans config.py.
     """
-    verifier_noms_colonnes_csv(reponses)
+    verifier_noms_colonnes_csv(soumissions)
 
-    reponses_renommees = reponses.copy()
-    reponses_renommees.columns = NOMS_COLONNES_DATAFRAME
+    soumissions_renommees = soumissions.copy()
+    soumissions_renommees.columns = NOMS_COLONNES_DATAFRAME
 
-    return reponses_renommees
+    return soumissions_renommees
 
 
-def convertir_dates(reponses):
+def convertir_dates(soumissions):
     """Convertit les colonnes horodateur et date_derniere_commande au format datetime.
     
     Renvoie un tuple contenant le DataFrame converti 
@@ -190,14 +190,14 @@ def convertir_dates(reponses):
     
     Lève une erreur si aucun horodateur n'est lisible.
 """
-    converti = reponses.copy()
+    converti = soumissions.copy()
     anomalies = {}
 
     for colonne, format_date in (
         ("horodateur", FORMAT_HORODATEUR),
         ("date_derniere_commande", FORMAT_DATE),
     ):
-        texte = reponses[colonne]
+        texte = soumissions[colonne]
         dates = pd.to_datetime(
             texte,
             format=format_date,
@@ -216,7 +216,7 @@ def convertir_dates(reponses):
         converti[colonne] = dates
 
         if illisibles.any():
-            anomalies[colonne] = list(reponses.index[illisibles])
+            anomalies[colonne] = list(soumissions.index[illisibles])
 
     return converti, anomalies
 
@@ -227,10 +227,10 @@ def convertir_dates(reponses):
 
 
 
-def bilan_taille_collecte(reponses):
+def bilan_taille_collecte(soumissions):
     """Compare la taille de la collecte à la taille minimale et à la taille cible souhaitée.
     """
-    nombre = len(reponses)
+    nombre = len(soumissions)
     taille_minimale = CRITERES_COLLECTE["taille_minimale_collecte"]
     taille_cible = CRITERES_COLLECTE["taille_cible_collecte"]
 
@@ -245,7 +245,7 @@ def bilan_taille_collecte(reponses):
     }
 
 
-def convertir_reponses_en_codes(reponses, variable):
+def convertir_reponses_en_codes(soumissions, variable):
     """Convertit les réponses de la colonne indiquée du DataFrame en codes définis dans config.py.
     """
     table = {
@@ -253,7 +253,7 @@ def convertir_reponses_en_codes(reponses, variable):
         for texte, code in CODES_REPONSES[variable].items()
     }
 
-    return reponses[variable].map(
+    return soumissions[variable].map(
         lambda valeur: (
             table.get(_normaliser_texte(valeur))
             if pd.notna(valeur)
@@ -262,7 +262,7 @@ def convertir_reponses_en_codes(reponses, variable):
     )
 
 
-def detecter_ecarts_choix_questionnaire(reponses):
+def detecter_ecarts_choix_questionnaire(soumissions):
     """Repère, dans le DataFrame, les réponses qui ne correspondent pas aux choix du questionnaire diffusé.
     """
     ecarts = {}
@@ -273,7 +273,7 @@ def detecter_ecarts_choix_questionnaire(reponses):
             for texte in CODES_REPONSES[variable]
         }
 
-        valeurs = reponses[variable].dropna()
+        valeurs = soumissions[variable].dropna()
         valeurs_a_verifier = valeurs[
             ~valeurs.map(_normaliser_texte).isin(choix_connus)
         ]
@@ -284,17 +284,17 @@ def detecter_ecarts_choix_questionnaire(reponses):
     return ecarts
 
 
-def bilan_diversite(reponses):
-    """Compare la répartition des réponses du DataFrame aux proportions minimales attendues.
+def bilan_diversite(soumissions):
+    """Compare la répartition des soumissions du DataFrame aux proportions minimales attendues.
     """
-    nombre = len(reponses)
+    nombre = len(soumissions)
 
     part_minimale_groupe = CRITERES_COLLECTE[
         "part_minimale_par_groupe_abonnement"
     ]
 
     abonnements = convertir_reponses_en_codes(
-        reponses,
+        soumissions,
         "abonnement"
     ).value_counts()
 
@@ -315,7 +315,7 @@ def bilan_diversite(reponses):
         "part_minimale_non_etudiants"
     ]
 
-    statuts = convertir_reponses_en_codes(reponses, "statut_professionnel")
+    statuts = convertir_reponses_en_codes(soumissions, "statut_professionnel")
 
     effectif_non_etudiants = int(
         (statuts.notna() & (statuts != "etudiant")).sum()
@@ -338,13 +338,13 @@ def bilan_diversite(reponses):
     }
 
 
-def periode_collecte(reponses_converties):
-    """Renvoie la première et la dernière réponse du DataFrame ainsi que la durée de collecte.
+def periode_collecte(soumissions_converties):
+    """Renvoie la première et la dernière soumission du DataFrame ainsi que la durée de collecte.
 
     Le calcul s'appuie sur la colonne horodateur.
     """
-    debut = reponses_converties["horodateur"].min()
-    fin = reponses_converties["horodateur"].max()
+    debut = soumissions_converties["horodateur"].min()
+    fin = soumissions_converties["horodateur"].max()
 
     nombre_jours = (
         fin.normalize() - debut.normalize()

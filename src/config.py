@@ -31,7 +31,7 @@ DOSSIER_DONNEES_TRAITEES = RACINE / "data" / "processed"
 DOSSIER_QUESTIONNAIRE = RACINE / "questionnaire"
 
 # Fichiers sources
-FICHIER_REPONSES_BRUTES = DOSSIER_DONNEES_BRUTES / "reponses_brutes.csv"
+FICHIER_SOUMISSIONS_BRUTES = DOSSIER_DONNEES_BRUTES / "soumissions_brutes.csv"
 FICHIER_DICTIONNAIRE = DOSSIER_QUESTIONNAIRE / "dictionnaire_variables.csv"
 
 # Paramètres de lecture des fichiers CSV
@@ -188,7 +188,7 @@ COLONNES_EXCLUES = [
 # sauf la cible, les variables exclues et les commentaires textuels, qui seront analysés séparément.
 # date_derniere_commande est conservée comme variable source.
 # Elle sera transformée en nombre de jours depuis la dernière commande,
-# calculé par rapport à la date de réponse au questionnaire (horodateur).
+# calculé par rapport à la date de soumission du questionnaire (horodateur).
 COLONNES_EXPLICATIVES = [
     colonne
     for colonne in NOMS_COLONNES_DATAFRAME

@@ -32,10 +32,10 @@ from src.collecte import noms_colonnes_csv_attendus  # noqa: E402
 # PARAMÈTRES DU SCRIPT
 # ----------------------------------------------------------------------------------------
 
-NB_REPONSES = 120          # nombre de réponses inventées
+NB_SOUMISSIONS = 120       # nombre de soumissions inventées
 GRAINE = 42                # même graine = même fichier à chaque exécution (résultat reproductible)
 FICHIER_SORTIE = DOSSIER_DONNEES_BRUTES / "exemple_factice.csv"
-DATE_FIN_COLLECTE = datetime(2026, 11, 18, 18, 0, 0)  # dernière réponse possible
+DATE_FIN_COLLECTE = datetime(2026, 11, 18, 18, 0, 0)  # dernière soumission possible
 DUREE_COLLECTE_JOURS = 8
 
 COMMENTAIRES_POSITIFS = [
@@ -55,7 +55,7 @@ COMMENTAIRES_NEGATIFS = [
 
 
 # ----------------------------------------------------------------------------------------
-# FABRICATION D'UNE RÉPONSE
+# FABRICATION D'UNE SOUMISSION
 # ----------------------------------------------------------------------------------------
 
 def limiter(valeur, minimum, maximum):
@@ -71,8 +71,8 @@ def libelle(variable, code):
     raise KeyError((variable, code))
 
 
-def reponse_aleatoire(hasard):
-    """Fabrique une réponse plausible, sous forme de dictionnaire {variable: valeur}."""
+def soumission_aleatoire(hasard):
+    """Fabrique une soumission plausible, sous forme de dictionnaire {variable: valeur}."""
     horodateur = DATE_FIN_COLLECTE - timedelta(
         seconds=hasard.randint(0, DUREE_COLLECTE_JOURS * 24 * 3600)
     )
@@ -149,7 +149,7 @@ def reponse_aleatoire(hasard):
 # ANOMALIES VOLONTAIRES
 # ----------------------------------------------------------------------------------------
 
-def injecter_anomalies(reponses):
+def injecter_anomalies(soumissions):
     """Abîme quelques lignes (positions fixes) et renvoie la liste des anomalies créées."""
     anomalies = []
 
@@ -157,39 +157,39 @@ def injecter_anomalies(reponses):
         anomalies.append((position, description))
 
     # 1. Âge hors plage (le vrai formulaire l'interdit : on teste que le code le repère quand même).
-    reponses[7]["age"] = 150
+    soumissions[7]["age"] = 150
     noter(7, "age = 150 (hors de la plage 18 à 99)")
 
-    # 2. Date de dernière commande postérieure à la date de réponse.
-    horodateur = datetime.strptime(reponses[23]["horodateur"], FORMAT_HORODATEUR)
-    reponses[23]["date_derniere_commande"] = (horodateur.date() + timedelta(days=10)).strftime(FORMAT_DATE)
+    # 2. Date de dernière commande postérieure à la date de soumission du questionnaire.
+    horodateur = datetime.strptime(soumissions[23]["horodateur"], FORMAT_HORODATEUR)
+    soumissions[23]["date_derniere_commande"] = (horodateur.date() + timedelta(days=10)).strftime(FORMAT_DATE)
     noter(23, "date_derniere_commande postérieure à l'horodateur")
 
     # 3. Plus de commandes avec problème que de commandes.
-    reponses[41]["nombre_commandes_12_mois"] = 2
-    reponses[41]["nombre_problemes_12_mois"] = 5
+    soumissions[41]["nombre_commandes_12_mois"] = 2
+    soumissions[41]["nombre_problemes_12_mois"] = 5
     noter(41, "nombre_problemes_12_mois (5) > nombre_commandes_12_mois (2)")
 
     # 4. Adresse e-mail dans un commentaire.
-    reponses[58]["points_faibles"] = "Contactez-moi : jean.dupont@exemple.fr pour plus de détails."
+    soumissions[58]["points_faibles"] = "Contactez-moi : jean.dupont@exemple.fr pour plus de détails."
     noter(58, "adresse e-mail dans points_faibles")
 
     # 5. Numéro de téléphone dans un commentaire.
-    reponses[77]["points_forts"] = "Super service, appelez-moi au 06 12 34 56 78."
+    soumissions[77]["points_forts"] = "Super service, appelez-moi au 06 12 34 56 78."
     noter(77, "numéro de téléphone dans points_forts")
 
     # 6. Zéro commande mais dernière commande très récente.
-    horodateur = datetime.strptime(reponses[90]["horodateur"], FORMAT_HORODATEUR)
-    reponses[90]["nombre_commandes_12_mois"] = 0
-    reponses[90]["nombre_problemes_12_mois"] = 0
-    reponses[90]["date_derniere_commande"] = (horodateur.date() - timedelta(days=15)).strftime(FORMAT_DATE)
+    horodateur = datetime.strptime(soumissions[90]["horodateur"], FORMAT_HORODATEUR)
+    soumissions[90]["nombre_commandes_12_mois"] = 0
+    soumissions[90]["nombre_problemes_12_mois"] = 0
+    soumissions[90]["date_derniere_commande"] = (horodateur.date() - timedelta(days=15)).strftime(FORMAT_DATE)
     noter(90, "0 commande mais dernière commande il y a 15 jours")
 
     # 7. Des commandes mais dernière commande il y a plus d'un an.
-    horodateur = datetime.strptime(reponses[102]["horodateur"], FORMAT_HORODATEUR)
-    reponses[102]["nombre_commandes_12_mois"] = 12
-    reponses[102]["nombre_problemes_12_mois"] = 0
-    reponses[102]["date_derniere_commande"] = (horodateur.date() - timedelta(days=500)).strftime(FORMAT_DATE)
+    horodateur = datetime.strptime(soumissions[102]["horodateur"], FORMAT_HORODATEUR)
+    soumissions[102]["nombre_commandes_12_mois"] = 12
+    soumissions[102]["nombre_problemes_12_mois"] = 0
+    soumissions[102]["date_derniere_commande"] = (horodateur.date() - timedelta(days=500)).strftime(FORMAT_DATE)
     noter(102, "12 commandes mais dernière commande il y a 500 jours")
 
     return anomalies
@@ -203,22 +203,22 @@ def main():
     hasard = random.Random(GRAINE)
     intitules = noms_colonnes_csv_attendus()
 
-    reponses = [reponse_aleatoire(hasard) for _ in range(NB_REPONSES)]
-    # Google Forms enregistre les réponses dans l'ordre d'arrivée : on trie par date.
-    reponses.sort(
-        key=lambda reponse: datetime.strptime(reponse["horodateur"], FORMAT_HORODATEUR)
+    soumissions = [soumission_aleatoire(hasard) for _ in range(NB_SOUMISSIONS)]
+    # Google Forms enregistre les soumissions dans l'ordre d'arrivée : on trie par date.
+    soumissions.sort(
+        key=lambda soumission: datetime.strptime(soumission["horodateur"], FORMAT_HORODATEUR)
     )
-    anomalies = injecter_anomalies(reponses)
+    anomalies = injecter_anomalies(soumissions)
 
     DOSSIER_DONNEES_BRUTES.mkdir(parents=True, exist_ok=True)
     with open(FICHIER_SORTIE, "w", encoding=ENCODAGE_CSV, newline="") as fichier:
         writer = csv.writer(fichier, delimiter=SEPARATEUR_CSV)
         writer.writerow(intitules)
-        for reponse in reponses:
-            writer.writerow([reponse[nom] for nom in NOMS_COLONNES_DATAFRAME])
+        for soumission in soumissions:
+            writer.writerow([soumission[nom] for nom in NOMS_COLONNES_DATAFRAME])
 
     print(f"Fichier écrit : {FICHIER_SORTIE}")
-    print(f"{len(reponses)} réponses inventées, {len(intitules)} colonnes.")
+    print(f"{len(soumissions)} soumissions inventées, {len(intitules)} colonnes.")
     print("Anomalies volontaires (position = index pandas, dans Excel ou Sheets : ligne = position + 2) :")
     for position, description in anomalies:
         print(f"  - position {position} : {description}")
