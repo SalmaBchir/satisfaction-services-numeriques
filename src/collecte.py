@@ -1,25 +1,23 @@
 """
 collecte.py : chargement et vérification des données brutes.
 
-Ce module lit le fichier reponses_brutes.csv exporté depuis Google Sheets
-et le charge dans un DataFrame pandas.
+Ce module lit le fichier reponses_brutes.csv  et le charge dans un DataFrame pandas.
 
-Il vérifie la structure du CSV et ses en-têtes, renomme les colonnes du
-DataFrame avec les noms courts définis dans config.py et convertit les
-variables temporelles du DataFrame au format datetime.
+Il vérifie la structure du CSV et ses en-têtes, 
+renomme les colonnes du DataFrame avec les noms courts définis dans config.py 
+et convertit les variables temporelles du DataFrame au format datetime.
 
-Il réalise également, à partir du DataFrame, le bilan de la collecte au regard
-des critères définis avant la diffusion du questionnaire
-(CRITERES_COLLECTE dans config.py) :
-- taille de la collecte : nombre de réponses comparé à la taille minimale et à la taille cible ;
+Il réalise également le bilan de la collecte au regard des critères définis avant la diffusion du questionnaire (CRITERES_COLLECTE dans config.py) :
+- taille de la collecte ;
 - période de collecte ;
 - concordance des réponses avec les choix du questionnaire diffusé ;
-- diversité de l'échantillon (abonnement et statut professionnel).
+- diversité de l'échantillon.
+
+
 """
 
 import csv
 import re
-import sys
 import unicodedata
 from pathlib import Path
 
@@ -127,8 +125,7 @@ def noms_colonnes_csv_attendus():
 
 
 def _normaliser_texte(texte):
-    """Normalise un texte pour comparer deux en-têtes du CSV ou deux réponses du DataFrame.
-
+    """
     Harmonise les apostrophes, les espaces et la forme Unicode afin
     d'ignorer les différences typographiques sans ignorer les différences de contenu.
     """
@@ -143,8 +140,7 @@ def _normaliser_texte(texte):
 def verifier_noms_colonnes_csv(reponses):
     """Vérifie que les en-têtes du CSV correspondent au questionnaire, dans le même ordre.
 
-    S'applique au DataFrame tel qu'il vient d'être lu : ses colonnes portent encore
-    les en-têtes du CSV.
+    S'applique au DataFrame tel qu'il vient d'être lu : ses colonnes portent encore les en-têtes du CSV.
     """
     noms_attendus = noms_colonnes_csv_attendus()
     noms_trouves = list(reponses.columns)
@@ -174,9 +170,7 @@ def verifier_noms_colonnes_csv(reponses):
 
 
 def renommer_colonnes_dataframe(reponses):
-    """Renvoie une copie du DataFrame dont les colonnes portent les noms courts définis dans config.py.
-
-    Les en-têtes du CSV sont vérifiés avant le renommage.
+    """Renvoie une copie du DataFrame dont les colonnes sont renommés avec les noms courts définis dans config.py.
     """
     verifier_noms_colonnes_csv(reponses)
 
@@ -187,19 +181,15 @@ def renommer_colonnes_dataframe(reponses):
 
 
 def convertir_dates(reponses):
-    """Convertit les colonnes horodateur et date_derniere_commande du DataFrame au format datetime.
-
-    Renvoie un tuple contenant :
-    - une copie du DataFrame avec les dates converties ;
-    - un dictionnaire des anomalies : pour chaque colonne, les index du DataFrame
-      dont la date du CSV est non vide et illisible (numéro de ligne dans le CSV
-      = index + 2, en comptant la ligne d'en-tête, si aucune ligne vide n'a été
-      supprimée au chargement).
-
-    Les dates illisibles du CSV deviennent NaT dans le DataFrame converti.
-    Les cellules vides du CSV restent manquantes.
-    Lève une erreur si aucun horodateur du CSV n'est lisible.
-    """
+    """Convertit les colonnes horodateur et date_derniere_commande au format datetime.
+    
+    Renvoie un tuple contenant le DataFrame converti 
+    et un dictionnaire des dates non vides et illisibles, identifiées par leur index.
+    
+    Les dates illisibles deviennent NaT, les cellules vides restent manquantes.
+    
+    Lève une erreur si aucun horodateur n'est lisible.
+"""
     converti = reponses.copy()
     anomalies = {}
 
@@ -234,13 +224,11 @@ def convertir_dates(reponses):
 # ---------------------------------------------------------------------------
 # BILAN DE LA COLLECTE
 # ---------------------------------------------------------------------------
-# Ces fonctions s'appliquent au DataFrame dont les colonnes ont été renommées.
-# Elles ne modifient ni ne suppriment aucune réponse du DataFrame.
+
 
 
 def bilan_taille_collecte(reponses):
-    """Compare la taille de la collecte (nombre de réponses du DataFrame, une par ligne)
-    à la taille minimale et à la taille cible de la collecte.
+    """Compare la taille de la collecte à la taille minimale et à la taille cible souhaitée.
     """
     nombre = len(reponses)
     taille_minimale = CRITERES_COLLECTE["taille_minimale_collecte"]
@@ -257,11 +245,8 @@ def bilan_taille_collecte(reponses):
     }
 
 
-def _en_codes(reponses, variable):
-    """Convertit les réponses de la colonne indiquée du DataFrame en codes définis dans config.py.
-
-    Les réponses sans code deviennent des valeurs manquantes.
-    Le DataFrame transmis en argument n'est pas modifié.
+def convertir_reponses_en_codes(reponses, variable):
+    """Convertit les réponses en codes définis dans config.py.
     """
     table = {
         _normaliser_texte(texte): code
@@ -279,9 +264,6 @@ def _en_codes(reponses, variable):
 
 def detecter_ecarts_choix_questionnaire(reponses):
     """Repère, dans le DataFrame, les réponses qui ne correspondent pas aux choix du questionnaire diffusé.
-
-    Le contrôle porte sur les colonnes catégorielles du DataFrame définies dans CODES_REPONSES.
-    Renvoie {colonne: {réponse: nombre}}.
     """
     ecarts = {}
 
@@ -304,11 +286,6 @@ def detecter_ecarts_choix_questionnaire(reponses):
 
 def bilan_diversite(reponses):
     """Compare la répartition des réponses du DataFrame aux proportions minimales attendues.
-
-    - abonnement : chaque groupe devrait représenter au moins la proportion
-      minimale définie dans CRITERES_COLLECTE ;
-    - non_etudiants : la proportion de non-étudiants devrait atteindre la
-      proportion minimale définie dans CRITERES_COLLECTE.
     """
     nombre = len(reponses)
 
@@ -316,7 +293,7 @@ def bilan_diversite(reponses):
         "part_minimale_par_groupe_abonnement"
     ]
 
-    abonnements = _en_codes(
+    abonnements = convertir_reponses_en_codes(
         reponses,
         "abonnement"
     ).value_counts()
@@ -338,7 +315,7 @@ def bilan_diversite(reponses):
         "part_minimale_non_etudiants"
     ]
 
-    statuts = _en_codes(reponses, "statut_professionnel")
+    statuts = convertir_reponses_en_codes(reponses, "statut_professionnel")
 
     effectif_non_etudiants = int(
         (statuts.notna() & (statuts != "etudiant")).sum()
@@ -365,7 +342,6 @@ def periode_collecte(reponses_converties):
     """Renvoie la première et la dernière réponse du DataFrame ainsi que la durée de collecte.
 
     Le calcul s'appuie sur la colonne horodateur.
-    À appliquer au DataFrame renvoyé par convertir_dates().
     """
     debut = reponses_converties["horodateur"].min()
     fin = reponses_converties["horodateur"].max()
@@ -379,104 +355,3 @@ def periode_collecte(reponses_converties):
         "fin": fin,
         "nb_jours": nombre_jours,
     }
-
-
-if __name__ == "__main__":
-    # Test rapide : python -m src.collecte [chemin du fichier CSV]
-    fichier = (
-        sys.argv[1]
-        if len(sys.argv) > 1
-        else FICHIER_REPONSES_BRUTES
-    )
-
-    brutes = charger_reponses_brutes(fichier)
-    brutes_initiales = brutes.copy(deep=True)
-
-    print(f"Fichier CSV : {fichier}")
-    print(
-        f"Réponses lues dans le CSV : {brutes.shape[0]} | "
-        f"Colonnes lues dans le CSV : {brutes.shape[1]}"
-    )
-    print(
-        "Valeurs manquantes dans le DataFrame (cellules vides du CSV) : "
-        f"{int(brutes.isna().sum().sum())}"
-    )
-    print(
-        "Types des colonnes du DataFrame à la lecture :",
-        sorted({str(type_) for type_ in brutes.dtypes})
-    )
-
-    reponses_renommees = renommer_colonnes_dataframe(brutes)
-
-    print("\nStructure du DataFrame :")
-    print("  En-têtes du CSV vérifiés ; colonnes du DataFrame renommées.")
-    print(
-        "  Colonnes du DataFrame :",
-        ", ".join(reponses_renommees.columns[:4]),
-        "...",
-        reponses_renommees.columns[-1]
-    )
-
-    converties, anomalies = convertir_dates(reponses_renommees)
-
-    print(
-        "  Dates illisibles du CSV (index du DataFrame ; ligne du CSV = index + 2) :",
-        anomalies if anomalies else "aucune"
-    )
-
-    print("\nBilan de la collecte (calculé sur le DataFrame) :")
-
-    bilan_taille = bilan_taille_collecte(reponses_renommees)
-
-    print(
-        f"  Taille de la collecte : {bilan_taille['taille_collecte']} réponses (lignes du DataFrame) | "
-        f"Taille minimale de la collecte : {bilan_taille['taille_minimale']} "
-        f"({'atteinte' if bilan_taille['taille_minimale_atteinte'] else 'non atteinte'}) | "
-        f"Taille cible de la collecte : {bilan_taille['taille_cible']} "
-        f"({'atteinte' if bilan_taille['taille_cible_atteinte'] else 'non atteinte'})"
-    )
-    print(
-        f"  Réponses manquantes pour atteindre la taille cible : "
-        f"{bilan_taille['manque_pour_taille_cible']}"
-    )
-
-    periode = periode_collecte(converties)
-
-    print(
-        f"  Période de collecte : du {periode['debut']:%d/%m/%Y} "
-        f"au {periode['fin']:%d/%m/%Y} "
-        f"({periode['nb_jours']} jours)"
-    )
-
-    ecarts_choix = detecter_ecarts_choix_questionnaire(reponses_renommees)
-
-    print(
-        "  Réponses du DataFrame ne correspondant pas aux choix du questionnaire diffusé :",
-        ecarts_choix if ecarts_choix else "aucune"
-    )
-
-    diversite = bilan_diversite(reponses_renommees)
-
-    print("  Répartition par abonnement :")
-
-    for code, valeurs in diversite["abonnement"].items():
-        print(
-            f"    {code} : {valeurs['nombre']} réponses "
-            f"({valeurs['part']:.0%}) | "
-            f"Proportion minimale attendue : {valeurs['part_minimale']:.0%} "
-            f"({'seuil atteint' if valeurs['seuil_atteint'] else 'seuil non atteint'})"
-        )
-
-    non_etudiants = diversite["non_etudiants"]
-
-    print(
-        f"  Non-étudiants : {non_etudiants['nombre']} réponses "
-        f"({non_etudiants['part']:.0%}) | "
-        f"Proportion minimale attendue : {non_etudiants['part_minimale']:.0%} "
-        f"({'seuil atteint' if non_etudiants['seuil_atteint'] else 'seuil non atteint'})"
-    )
-
-    print(
-        "\nDataFrame brut inchangé en mémoire :",
-        brutes.equals(brutes_initiales)
-    )

@@ -1,17 +1,9 @@
 """
 generer_exemple_factice.py : fabrique un FAUX export Google Sheets pour tester le code.
 
-Ce script crée data/raw/exemple_factice.csv :
-- 26 colonnes, avec les intitulés longs des questions, comme dans la vraie feuille de réponses ;
-- dates au format français (17/11/2026 14:32:10), comme le Google Sheets en fr_FR ;
-- NB_REPONSES réponses inventées au hasard (aucune vraie donnée) ;
-- quelques lignes volontairement défectueuses, pour vérifier que le code les repère.
-
 Les données sont inventées : ne tirer AUCUNE conclusion de ce fichier.
 Il sert uniquement à vérifier que le code fonctionne.
 
-Utilisation (depuis la racine du projet, venv actif) :
-    python tests/generer_exemple_factice.py
 """
 
 import csv
