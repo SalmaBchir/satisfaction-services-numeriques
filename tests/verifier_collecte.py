@@ -1,6 +1,5 @@
 """
 verifier_collecte.py : vérifie le fonctionnement de src/collecte.py.
-
 """
 
 import csv
@@ -31,7 +30,7 @@ from src.collecte import (  # noqa: E402
 )
 from src.config import (  # noqa: E402
     CODES_REPONSES,
-    CRITERES_COLLECTE,
+    CONDITIONS_COLLECTE,
     ENCODAGE_CSV,
     FICHIER_DICTIONNAIRE,
     FORMAT_DATE,
@@ -326,7 +325,7 @@ def verifier_en_tetes(dossier):
 # ----------------------------------------------------------------------------------------
 
 def verifier_dates():
-    """Dates du DataFrame : lecture jour/mois/année, dates illisibles signalées, horodateur absent refusé."""
+    """Dates du DataFrame : lecture jour/mois/année, valeurs non convertibles en date signalées, horodateur absent refusé."""
     soumissions = dataframe_renomme(
         nombre=6,
         horodateur=[
@@ -339,7 +338,7 @@ def verifier_dates():
         ],
         date_derniere_commande=[
             "05/11/2026",            # 5 novembre (jour/mois/année)
-            "11/13/2026",            # mois 13 : écrit à l'américaine, illisible
+            "11/13/2026",            # mois 13 : écrit à l'américaine, non convertible en date
             "abc",
             pd.NA,                   # cellule vide du CSV : manquante, pas une anomalie
             "06/11/2026",
@@ -359,31 +358,31 @@ def verifier_dates():
         f"Anomalies de dates du CSV inattendues : {anomalies}."
     )
     assert converties["horodateur"].isna().tolist() == [False, True, True, False, False, False], (
-        "Les horodateurs illisibles du CSV doivent devenir NaT dans le DataFrame."
+        "Les horodateurs du CSV non convertibles en date doivent devenir NaT dans le DataFrame."
     )
     assert pd.isna(converties.loc[3, "date_derniere_commande"]) and 3 not in anomalies["date_derniere_commande"], (
-        "Une cellule vide du CSV doit rester manquante sans être signalée comme date illisible."
+        "Une cellule vide du CSV doit rester manquante sans être signalée comme valeur non convertible en date."
     )
 
-    # Toutes les dates lisibles : aucune anomalie.
+    # Toutes les dates convertibles : aucune anomalie.
     _, aucune = convertir_dates(dataframe_renomme())
-    assert aucune == {}, f"Aucune anomalie attendue sur des dates lisibles du CSV : {aucune}."
+    assert aucune == {}, f"Aucune anomalie attendue sur des dates convertibles du CSV : {aucune}."
 
-    # Aucun horodateur lisible : refusé (illisibles, vides, ou un mélange des deux).
+    # Aucun horodateur convertible en date : refusé (non convertibles, vides, ou un mélange des deux).
     for horodateurs, description in (
-        (["abc", "def", "ghi"], "horodateurs du CSV tous illisibles"),
+        (["abc", "def", "ghi"], "horodateurs du CSV tous non convertibles en date"),
         ([pd.NA, pd.NA, pd.NA], "horodateurs du CSV tous vides"),
-        (["abc", pd.NA, "31/02/2026 10:00:00"], "horodateurs du CSV illisibles ou vides"),
+        (["abc", pd.NA, "31/02/2026 10:00:00"], "horodateurs du CSV non convertibles en date ou vides"),
     ):
         exiger_erreur(
             lambda: convertir_dates(dataframe_renomme(horodateur=horodateurs)), ValueError,
-            "Aucun horodateur lisible", description,
+            "Aucun horodateur convertible en date", description,
         )
 
-    # Un seul horodateur lisible suffit.
+    # Un seul horodateur convertible en date suffit.
     convertir_dates(dataframe_renomme(horodateur=["abc", pd.NA, "10/11/2026 09:00:00"]))
 
-    print("OK : dates du DataFrame (jour/mois/année, dates illisibles du CSV, cellules vides du CSV, aucun horodateur lisible, DataFrame inchangé).")
+    print("OK : dates du DataFrame (jour/mois/année, valeurs du CSV non convertibles en date, cellules vides du CSV, aucun horodateur convertible en date, DataFrame inchangé).")
 
 
 # ----------------------------------------------------------------------------------------
@@ -392,8 +391,8 @@ def verifier_dates():
 
 def verifier_taille():
     """Taille de la collecte : comparaison à la taille minimale et à la taille cible (bornes comprises)."""
-    minimale = CRITERES_COLLECTE["taille_minimale_collecte"]
-    cible = CRITERES_COLLECTE["taille_cible_collecte"]
+    minimale = CONDITIONS_COLLECTE["taille_minimale_collecte"]
+    cible = CONDITIONS_COLLECTE["taille_cible_collecte"]
 
     cas = [
         # nombre de soumissions, minimale atteinte, cible atteinte, manque minimale, manque cible
@@ -481,8 +480,8 @@ def verifier_diversite():
     emploi = libelle("statut_professionnel", "emploi")
     autre = libelle("statut_professionnel", "sans_emploi_autre")
 
-    part_groupe = CRITERES_COLLECTE["part_minimale_par_groupe_abonnement"]
-    part_non_etudiants = CRITERES_COLLECTE["part_minimale_non_etudiants"]
+    part_groupe = CONDITIONS_COLLECTE["part_minimale_par_groupe_abonnement"]
+    part_non_etudiants = CONDITIONS_COLLECTE["part_minimale_non_etudiants"]
     effectif_groupe = round(part_groupe * nombre)
     effectif_non_etudiants = round(part_non_etudiants * nombre)
 
@@ -494,7 +493,7 @@ def verifier_diversite():
         )
 
     # Groupe « sans abonnement » exactement à la proportion minimale, puis un de moins.
-    for effectif_sans, seuil_attendu in ((effectif_groupe, True), (effectif_groupe - 1, False)):
+    for effectif_sans, respectee_attendue in ((effectif_groupe, True), (effectif_groupe - 1, False)):
         soumissions = dataframe_renomme(
             nombre=nombre,
             abonnement=[sans] * effectif_sans + [avec] * (nombre - effectif_sans),
@@ -506,25 +505,25 @@ def verifier_diversite():
             f"Groupes d'abonnement du bilan : {set(bilan['abonnement'])}."
         )
         groupe_sans = bilan["abonnement"]["sans_abonnement"]
-        assert groupe_sans["nombre"] == effectif_sans and groupe_sans["seuil_atteint"] == seuil_attendu, (
-            f"Groupe sans abonnement ({effectif_sans}/{nombre}) : {groupe_sans}, seuil attendu {seuil_attendu}."
+        assert groupe_sans["nombre"] == effectif_sans and groupe_sans["condition_respectee"] == respectee_attendue, (
+            f"Groupe sans abonnement ({effectif_sans}/{nombre}) : {groupe_sans}, condition respectée attendue : {respectee_attendue}."
         )
         assert groupe_sans["part_minimale"] == part_groupe, "La proportion minimale du bilan diffère de config.py."
-        assert bilan["abonnement"]["avec_abonnement"]["seuil_atteint"], (
-            "Le groupe avec abonnement (majoritaire) devrait atteindre le seuil."
+        assert bilan["abonnement"]["avec_abonnement"]["condition_respectee"], (
+            "Le groupe avec abonnement (majoritaire) devrait respecter la condition."
         )
         assert bilan["non_etudiants"]["nombre"] == effectif_non_etudiants, (
             f"Nombre de non-étudiants : {bilan['non_etudiants']['nombre']} au lieu de {effectif_non_etudiants}."
         )
-        assert bilan["non_etudiants"]["seuil_atteint"], "Non-étudiants exactement à la proportion minimale : seuil atteint."
+        assert bilan["non_etudiants"]["condition_respectee"], "Non-étudiants exactement à la proportion minimale : condition respectée."
 
-    # Un non-étudiant de moins : seuil non atteint.
+    # Un non-étudiant de moins : condition non respectée.
     soumissions = dataframe_renomme(
         nombre=nombre,
         statut_professionnel=statuts(effectif_non_etudiants - 1),
     )
     non_etudiants = bilan_diversite(soumissions)["non_etudiants"]
-    assert non_etudiants["nombre"] == effectif_non_etudiants - 1 and not non_etudiants["seuil_atteint"], (
+    assert non_etudiants["nombre"] == effectif_non_etudiants - 1 and not non_etudiants["condition_respectee"], (
         f"Non-étudiants juste sous la proportion minimale : {non_etudiants}."
     )
 
@@ -559,11 +558,11 @@ def verifier_periode():
         "Deux soumissions du DataFrame à deux minutes d'écart, de part et d'autre de minuit : 2 jours."
     )
 
-    # Les horodateurs illisibles (NaT dans le DataFrame) ne comptent pas dans la période.
+    # Les horodateurs non convertibles en date (NaT dans le DataFrame) ne comptent pas dans la période.
     resultat = periode(["10/11/2026 09:00:00", "abc", "11/11/2026 10:00:00"])
-    assert resultat["nb_jours"] == 2, f"Un horodateur illisible du CSV (NaT dans le DataFrame) fausse la période : {resultat}."
+    assert resultat["nb_jours"] == 2, f"Un horodateur du CSV non convertible en date (NaT dans le DataFrame) fausse la période : {resultat}."
 
-    print("OK : période de collecte (premier et dernier jours inclus, passage de minuit, horodateurs illisibles ignorés).")
+    print("OK : période de collecte (premier et dernier jours inclus, passage de minuit, horodateurs non convertibles en date ignorés).")
 
 
 # ----------------------------------------------------------------------------------------
@@ -603,7 +602,7 @@ def afficher_bilan_collecte(fichier):
     converties, anomalies = convertir_dates(soumissions_renommees)
 
     print(
-        "  Dates illisibles du CSV (index du DataFrame ; ligne du CSV = index + 2) :",
+        "  Valeurs du CSV non convertibles en date (index du DataFrame ; ligne du CSV = index + 2) :",
         anomalies if anomalies else "aucune"
     )
 
@@ -613,13 +612,13 @@ def afficher_bilan_collecte(fichier):
 
     print(
         f"  Taille de la collecte : {bilan_taille['taille_collecte']} soumissions (lignes du DataFrame) | "
-        f"Taille minimale de la collecte : {bilan_taille['taille_minimale']} "
+        f"Taille minimale définie : {bilan_taille['taille_minimale']} "
         f"({'atteinte' if bilan_taille['taille_minimale_atteinte'] else 'non atteinte'}) | "
-        f"Taille cible de la collecte : {bilan_taille['taille_cible']} "
+        f"Taille cible souhaitée : {bilan_taille['taille_cible']} "
         f"({'atteinte' if bilan_taille['taille_cible_atteinte'] else 'non atteinte'})"
     )
     print(
-        f"  Soumissions manquantes pour atteindre la taille cible : "
+        f"  Soumissions manquantes pour atteindre la taille cible souhaitée : "
         f"{bilan_taille['manque_pour_taille_cible']}"
     )
 
@@ -647,7 +646,7 @@ def afficher_bilan_collecte(fichier):
             f"    {code} : {valeurs['nombre']} soumissions "
             f"({valeurs['part']:.0%}) | "
             f"Proportion minimale attendue : {valeurs['part_minimale']:.0%} "
-            f"({'seuil atteint' if valeurs['seuil_atteint'] else 'seuil non atteint'})"
+            f"({'condition respectée' if valeurs['condition_respectee'] else 'condition non respectée'})"
         )
 
     non_etudiants = diversite["non_etudiants"]
@@ -656,7 +655,7 @@ def afficher_bilan_collecte(fichier):
         f"  Non-étudiants : {non_etudiants['nombre']} soumissions "
         f"({non_etudiants['part']:.0%}) | "
         f"Proportion minimale attendue : {non_etudiants['part_minimale']:.0%} "
-        f"({'seuil atteint' if non_etudiants['seuil_atteint'] else 'seuil non atteint'})"
+        f"({'condition respectée' if non_etudiants['condition_respectee'] else 'condition non respectée'})"
     )
 
     print(

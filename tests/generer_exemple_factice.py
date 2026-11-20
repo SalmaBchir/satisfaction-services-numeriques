@@ -3,7 +3,6 @@ generer_exemple_factice.py : fabrique un FAUX export Google Sheets pour tester l
 
 Les données sont inventées : ne tirer AUCUNE conclusion de ce fichier.
 Il sert uniquement à vérifier que le code fonctionne.
-
 """
 
 import csv

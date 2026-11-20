@@ -1,6 +1,5 @@
 """
 verifier_config.py : vérifie la cohérence de src/config.py.
-
 """
 
 import csv
@@ -19,7 +18,7 @@ from src.config import (  # noqa: E402
     COLONNE_CIBLE,
     COLONNES_EXCLUES,
     COLONNES_EXPLICATIVES,
-    CRITERES_COLLECTE,
+    CONDITIONS_COLLECTE,
     ECHELLE_MAX,
     ECHELLE_MIN,
     ENCODAGE_CSV,
@@ -393,11 +392,11 @@ def verifier_configuration():
         "La dernière borne doit dépasser l'âge maximum (borne haute exclue)."
     )
 
-    # Vérification des critères de collecte
-    assert CRITERES_COLLECTE["taille_minimale_collecte"] > 0, (
+    # Vérification des conditions de la collecte
+    assert CONDITIONS_COLLECTE["taille_minimale_collecte"] > 0, (
         "La taille minimale de la collecte doit être strictement positive."
     )
-    assert CRITERES_COLLECTE["taille_minimale_collecte"] <= CRITERES_COLLECTE["taille_cible_collecte"], (
+    assert CONDITIONS_COLLECTE["taille_minimale_collecte"] <= CONDITIONS_COLLECTE["taille_cible_collecte"], (
         "La taille minimale de la collecte ne peut pas dépasser la taille cible."
     )
 
@@ -405,8 +404,8 @@ def verifier_configuration():
         "part_minimale_par_groupe_abonnement",
         "part_minimale_non_etudiants",
     ):
-        assert 0 <= CRITERES_COLLECTE[cle] <= 1, (
-            f"Le critère {cle} doit être compris entre 0 et 1."
+        assert 0 <= CONDITIONS_COLLECTE[cle] <= 1, (
+            f"La condition {cle} doit être comprise entre 0 et 1."
         )
 
     # Comparaison avec le dictionnaire des variables, s'il existe

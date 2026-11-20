@@ -1,19 +1,18 @@
 """
 collecte.py : chargement et vérification des données brutes.
 
-Ce module lit le fichier soumissions_brutes.csv  et le charge dans un DataFrame pandas.
+Ce module lit le fichier soumissions_brutes.csv et le charge dans un DataFrame pandas.
 
-Il vérifie la structure du CSV et ses en-têtes, 
-renomme les colonnes du DataFrame avec les noms courts définis dans config.py 
+Il vérifie la structure du CSV et ses en-têtes,
+renomme les colonnes du DataFrame avec les noms courts définis dans config.py
 et convertit les variables temporelles du DataFrame au format datetime.
 
-Il réalise également le bilan de la collecte au regard des critères définis avant la diffusion du questionnaire (CRITERES_COLLECTE dans config.py) :
+Il réalise également le bilan de la collecte au regard des conditions définies avant la diffusion du questionnaire 
+(CONDITIONS_COLLECTE dans config.py) :
 - taille de la collecte ;
 - période de collecte ;
 - concordance des réponses avec les choix du questionnaire diffusé ;
 - diversité de l'échantillon.
-
-
 """
 
 import csv
@@ -25,7 +24,7 @@ import pandas as pd
 
 from src.config import (
     CODES_REPONSES,
-    CRITERES_COLLECTE,
+    CONDITIONS_COLLECTE,
     ENCODAGE_CSV,
     FICHIER_DICTIONNAIRE,
     FICHIER_SOUMISSIONS_BRUTES,
@@ -125,8 +124,7 @@ def noms_colonnes_csv_attendus():
 
 
 def _normaliser_texte(texte):
-    """
-    Harmonise les apostrophes, les espaces et la forme Unicode afin
+    """Harmonise les apostrophes, les espaces et la forme Unicode afin
     d'ignorer les différences typographiques sans ignorer les différences de contenu.
     """
     texte = unicodedata.normalize("NFC", str(texte))
@@ -182,14 +180,14 @@ def renommer_colonnes_dataframe(soumissions):
 
 def convertir_dates(soumissions):
     """Convertit les colonnes horodateur et date_derniere_commande au format datetime.
-    
-    Renvoie un tuple contenant le DataFrame converti 
-    et un dictionnaire des dates non vides et illisibles, identifiées par leur index.
-    
-    Les dates illisibles deviennent NaT, les cellules vides restent manquantes.
-    
-    Lève une erreur si aucun horodateur n'est lisible.
-"""
+
+    Renvoie un tuple contenant le DataFrame converti
+    et un dictionnaire des valeurs du CSV non convertibles en date, identifiées par leur index.
+
+    Les valeurs non convertibles en date deviennent NaT, les cellules vides restent manquantes.
+
+    Lève une erreur si aucun horodateur n'est convertible en date.
+    """
     converti = soumissions.copy()
     anomalies = {}
 
@@ -204,19 +202,19 @@ def convertir_dates(soumissions):
             errors="coerce"
         )
 
-        illisibles = texte.notna() & dates.isna()
+        non_convertibles = texte.notna() & dates.isna()
 
         if colonne == "horodateur" and not dates.notna().any():
             raise ValueError(
-                f"Aucun horodateur lisible dans le CSV au format {format_date}. "
+                f"Aucun horodateur convertible en date dans le CSV au format {format_date}. "
                 "Vérifier les paramètres régionaux de la feuille Google Sheets "
                 "(France : jour/mois/année)."
             )
 
         converti[colonne] = dates
 
-        if illisibles.any():
-            anomalies[colonne] = list(soumissions.index[illisibles])
+        if non_convertibles.any():
+            anomalies[colonne] = list(soumissions.index[non_convertibles])
 
     return converti, anomalies
 
@@ -231,8 +229,8 @@ def bilan_taille_collecte(soumissions):
     """Compare la taille de la collecte à la taille minimale et à la taille cible souhaitée.
     """
     nombre = len(soumissions)
-    taille_minimale = CRITERES_COLLECTE["taille_minimale_collecte"]
-    taille_cible = CRITERES_COLLECTE["taille_cible_collecte"]
+    taille_minimale = CONDITIONS_COLLECTE["taille_minimale_collecte"]
+    taille_cible = CONDITIONS_COLLECTE["taille_cible_collecte"]
 
     return {
         "taille_collecte": nombre,
@@ -289,7 +287,7 @@ def bilan_diversite(soumissions):
     """
     nombre = len(soumissions)
 
-    part_minimale_groupe = CRITERES_COLLECTE[
+    part_minimale_groupe = CONDITIONS_COLLECTE[
         "part_minimale_par_groupe_abonnement"
     ]
 
@@ -308,10 +306,10 @@ def bilan_diversite(soumissions):
             "nombre": effectif,
             "part": part,
             "part_minimale": part_minimale_groupe,
-            "seuil_atteint": part >= part_minimale_groupe,
+            "condition_respectee": part >= part_minimale_groupe,
         }
 
-    part_minimale_non_etudiants = CRITERES_COLLECTE[
+    part_minimale_non_etudiants = CONDITIONS_COLLECTE[
         "part_minimale_non_etudiants"
     ]
 
@@ -331,7 +329,7 @@ def bilan_diversite(soumissions):
             "nombre": effectif_non_etudiants,
             "part": part_non_etudiants,
             "part_minimale": part_minimale_non_etudiants,
-            "seuil_atteint": (
+            "condition_respectee": (
                 part_non_etudiants >= part_minimale_non_etudiants
             ),
         },

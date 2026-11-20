@@ -10,7 +10,6 @@ Ce module centralise les paramètres nécessaires :
 
 Ce module ne contient aucun traitement de données ni entraînement de modèle.
 
-
 Utilisation : from src.config import ...
 """
 
@@ -197,8 +196,8 @@ COLONNES_EXPLICATIVES = [
     and colonne not in VARIABLES_TEXTUELLES
 ]
 
-# Variables facultatives : le questionnaire n'exige pas de réponse.
-# Pour toutes les autres colonnes, une valeur manquante dans le DataFrame est inattendue.
+# Variables facultatives : le questionnaire n'exige pas de réponse (absence autorisée).
+# Pour toutes les autres colonnes, une valeur manquante dans le DataFrame est une absence non autorisée.
 VARIABLES_FACULTATIVES = [
     "note_assistance",
     "points_forts",
@@ -295,7 +294,7 @@ ECHELLE_MAX = 5
 
 
 # ----------------------------------------------------------------------------------------
-# 7. SEUILS ET CRITÈRES DE LA COLLECTE
+# 7. SEUIL DE SATISFACTION, TRANCHES D'ÂGE ET CONDITIONS DE LA COLLECTE
 # ----------------------------------------------------------------------------------------
 
 # Seuil utilisé uniquement pour une classification binaire complémentaire (satisfait / non satisfait).
@@ -321,21 +320,24 @@ ETIQUETTES_TRANCHES_AGE = [
     "65 ans et plus",
 ]
 
-# Critères de collecte définis avant la diffusion du questionnaire :
-# - taille minimale de la collecte à respecter
+# Conditions de la collecte définies avant la diffusion du questionnaire :
+# - taille minimale de la collecte ;
 # - taille cible souhaitée ;
-# - proportions minimales pour la diversité de l'échantillon.
-CRITERES_COLLECTE = {
+# - proportions minimales attendues pour la diversité de l'échantillon.
+CONDITIONS_COLLECTE = {
     "taille_minimale_collecte": 100,
     "taille_cible_collecte": 200,
     "part_minimale_par_groupe_abonnement": 0.25,
     "part_minimale_non_etudiants": 0.30,
 }
 
-# Contrôles de cohérence des réponses du DataFrame.
+
+# ----------------------------------------------------------------------------------------
+# 8. VALEURS À EXAMINER ET INCOHÉRENCES
+# ----------------------------------------------------------------------------------------
 
 # Les valeurs valides qui dépassent les seuils de vigilance sont signalées « à examiner ».
-# Les valeurs hors des plages valides sont signalées « hors plage ».
+# Les valeurs hors des plages valides (PLAGES_VALIDES) sont signalées « hors plage ».
 # Les seuils sont comparés à ceux de la colonne controle du dictionnaire des variables (CSV).
 SEUILS_VIGILANCE = {
     "age": 80,
@@ -344,12 +346,12 @@ SEUILS_VIGILANCE = {
     "duree_session_minutes": 360,
 }
 
-# Cohérence entre le nombre de commandes déclarées et la date de la dernière commande.
+# Incohérence entre le nombre de commandes déclarées et la date de la dernière commande.
 MOIS_COHERENCE_COMMANDE = 12
 
 
 # ----------------------------------------------------------------------------------------
-# 8. DÉTECTION DE DONNÉES PERSONNELLES DANS LES COMMENTAIRES
+# 9. DÉTECTION DE DONNÉES PERSONNELLES DANS LES COMMENTAIRES
 # ----------------------------------------------------------------------------------------
 
 # Expressions régulières destinées à repérer certains formats de données personnelles.
