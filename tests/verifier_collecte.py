@@ -633,8 +633,8 @@ def afficher_bilan_collecte(fichier):
     ecarts_choix = detecter_ecarts_choix_questionnaire(soumissions_renommees)
 
     print(
-        "  Réponses du DataFrame ne correspondant pas aux choix du questionnaire diffusé :",
-        ecarts_choix if ecarts_choix else "aucune"
+        "  Comparaison du DataFrame au questionnaire diffusé :",
+        ecarts_choix if ecarts_choix else "aucune discordance"
     )
 
     diversite = bilan_diversite(soumissions_renommees)

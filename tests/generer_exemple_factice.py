@@ -218,9 +218,9 @@ def main():
 
     print(f"Fichier écrit : {FICHIER_SORTIE}")
     print(f"{len(soumissions)} soumissions inventées, {len(intitules)} colonnes.")
-    print("Anomalies volontaires (position = index pandas, dans Excel ou Sheets : ligne = position + 2) :")
+    print("Anomalies volontaires (index du DataFrame ; ligne du CSV = index + 2) :")
     for position, description in anomalies:
-        print(f"  - position {position} : {description}")
+        print(f"  - index {position} : {description}")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ exploration_initiale.py : analyse exploratoire initiale des soumissions du quest
 
 Ce module décrit le DataFrame préparé par collecte.py.
 Il repère les anomalies, les points de vigilance et les données personnelles,
-puis mesure l'effet de l'exclusion théorique de chaque point repéré sur l'échantillon.
+puis mesure l'effet de l'exclusion théorique de chaque point repéré sur la distribution de la satisfaction globale.
 
 Il ne corrige rien, ne supprime aucune ligne et ne modifie jamais le DataFrame reçu.
 """
@@ -12,7 +12,6 @@ import re
 
 import pandas as pd
 
-from src.collecte import bilan_diversite, bilan_taille_collecte
 from src.config import (
     COLONNE_CIBLE,
     COLONNES_EXCLUES,
@@ -30,7 +29,6 @@ from src.config import (
     VARIABLES_FACULTATIVES,
     VARIABLES_GRILLE_EVALUATION,
     VARIABLES_ORDINALES_LIKERT,
-    VARIABLES_QUALITATIVES,
     VARIABLES_QUALITATIVES_NOMINALES,
     VARIABLES_QUALITATIVES_ORDINALES,
     VARIABLES_QUANTITATIVES_CONTINUES,
@@ -57,25 +55,25 @@ LIBELLES_INCOHERENCES = {
     "commandes_mais_derniere_commande_ancienne":
         "Au moins une commande déclarée sur les 12 derniers mois, mais dernière commande "
         f"datée de plus de {MOIS_COHERENCE_COMMANDE} mois avant la soumission",
-    "satisfaction_et_intention_opposees":
-        "Satisfaction globale et intention de réutilisation opposées "
-        f"(écart d'au moins {ECART_SATISFACTION_INTENTION} points)",
 }
+
+# Point de vigilance, pas une incohérence : les deux réponses peuvent être sincères.
+LIBELLE_ECART_SATISFACTION_INTENTION = (
+    f"Écart d'au moins {ECART_SATISFACTION_INTENTION} points entre la satisfaction globale "
+    "et l'intention de réutilisation"
+)
+
+# Anomalie dont l'exclusion théorique conserve une soumission de chaque ensemble de soumissions identiques.
+POINT_DOUBLON_PROBABLE = (
+    "Soumissions identiques avec au moins un commentaire libre renseigné "
+    "(doublon probable)"
+)
 
 # Nature des points repérés dans la synthèse
 NATURE_ANOMALIE = "Anomalie"
 NATURE_VIGILANCE = "Point de vigilance"
 NATURE_DONNEE_PERSONNELLE = "Donnée personnelle"
-NATURE_ENSEMBLE = "Ensemble"
 
-# Les deux ensembles d'exclusion théorique
-ENSEMBLE_ANOMALIES = "Toutes les anomalies ensemble"
-ENSEMBLE_ANOMALIES_ET_VIGILANCE = "Anomalies et points de vigilance ensemble"
-
-# Situation de la taille de la collecte par rapport aux conditions définies avant la diffusion du questionnaire
-TAILLE_CIBLE_ATTEINTE = "Taille minimale et cible atteintes"
-TAILLE_MINIMALE_ATTEINTE = "Taille minimale atteinte, cible non atteinte"
-TAILLE_MINIMALE_NON_ATTEINTE = "Taille minimale non atteinte"
 
 
 # ----------------------------------------------------------------------------------------
@@ -298,10 +296,6 @@ def detecter_incoherences(soumissions):
     dates_convertibles = jour_soumission.notna() & derniere_commande.notna()
     commandes_convertibles = dates_convertibles & commandes.notna()
 
-    # Seules les notes valides (entières, de 1 à 5) sont comparées.
-    satisfaction = _extraire_valeurs_valides(numeriques, COLONNE_CIBLE).reindex(soumissions.index)
-    intention = _extraire_valeurs_valides(numeriques, "intention_reutilisation").reindex(soumissions.index)
-
     masques = {
         "derniere_commande_apres_la_soumission": (
             dates_convertibles & (derniere_commande > jour_soumission)
@@ -318,13 +312,26 @@ def detecter_incoherences(soumissions):
         "commandes_mais_derniere_commande_ancienne": (
             commandes_convertibles & (commandes >= 1) & (derniere_commande < date_limite)
         ),
-        "satisfaction_et_intention_opposees": (
-            satisfaction.notna() & intention.notna()
-            & ((satisfaction - intention).abs() >= ECART_SATISFACTION_INTENTION)
-        ),
     }
 
     return {regle: soumissions.index[masques[regle]].tolist() for regle in LIBELLES_INCOHERENCES}
+
+
+def detecter_ecarts_satisfaction_intention(soumissions):
+    """Repère les soumissions dont la satisfaction globale et l'intention de réutilisation sont très différentes.
+
+    Seules les notes valides sont comparées. Ce n'est pas une incohérence : les deux réponses peuvent être sincères.
+    """
+    numeriques, _ = convertir_colonnes_numeriques(soumissions)
+    satisfaction = _extraire_valeurs_valides(numeriques, COLONNE_CIBLE).reindex(soumissions.index)
+    intention = _extraire_valeurs_valides(numeriques, "intention_reutilisation").reindex(soumissions.index)
+
+    ecart_important = (
+        satisfaction.notna() & intention.notna()
+        & ((satisfaction - intention).abs() >= ECART_SATISFACTION_INTENTION)
+    )
+
+    return soumissions.index[ecart_important].tolist()
 
 
 def detecter_soumissions_uniformes(soumissions):
@@ -455,7 +462,6 @@ def synthese_anomalies(soumissions, anomalies_dates):
     nombre = len(soumissions)
 
     index_probables = {index for groupe in doublons["doublons_probables"] for index in groupe}
-    index_identiques = {index for groupe in doublons["lignes_identiques"] for index in groupe}
 
     def tableau(lignes):
         """Construit le tableau de synthèse d'une catégorie."""
@@ -470,7 +476,7 @@ def synthese_anomalies(soumissions, anomalies_dates):
         )
 
     return {
-        "Valeurs manquantes": tableau([
+        "Valeurs manquantes non autorisées": tableau([
             (
                 NATURE_ANOMALIE,
                 "Valeur manquante dans une variable obligatoire du questionnaire",
@@ -503,19 +509,17 @@ def synthese_anomalies(soumissions, anomalies_dates):
         "Soumissions atypiques ou répétées": tableau([
             (
                 NATURE_VIGILANCE,
+                LIBELLE_ECART_SATISFACTION_INTENTION,
+                detecter_ecarts_satisfaction_intention(soumissions),
+            ),
+            (
+                NATURE_VIGILANCE,
                 "Même note attribuée aux neuf critères de la grille d'évaluation (profil à examiner)",
                 detecter_soumissions_uniformes(soumissions),
             ),
             (
-                NATURE_VIGILANCE,
-                "Soumissions identiques sur toutes les colonnes, sauf l'horodateur, "
-                "sans commentaire libre renseigné",
-                sorted(index_identiques - index_probables),
-            ),
-            (
                 NATURE_ANOMALIE,
-                "Soumissions identiques avec au moins un commentaire libre renseigné "
-                "(doublon probable)",
+                POINT_DOUBLON_PROBABLE,
                 sorted(index_probables),
             ),
         ]),
@@ -529,228 +533,108 @@ def synthese_anomalies(soumissions, anomalies_dates):
     }
 
 
-def compter_points_par_soumission(soumissions, synthese):
-    """Compte les anomalies et points de vigilance repérés pour chaque soumission.
+def compter_soumissions_distinctes(soumissions, synthese):
+    """Compte les soumissions présentant au moins une anomalie, au moins un point de vigilance, puis l'un ou l'autre.
 
+    Une soumission présentant plusieurs points n'est comptée qu'une fois par ligne du tableau.
     Les données personnelles ne sont pas comptées.
     """
-    nombre = pd.Series(0, index=soumissions.index)
+    anomalies, vigilance = set(), set()
 
     for tableau in synthese.values():
         for nature, indices in zip(tableau["Nature"], tableau["Index des lignes dans le DataFrame"]):
-            if nature != NATURE_DONNEE_PERSONNELLE:
-                nombre += soumissions.index.isin(indices).astype(int)
+            if nature == NATURE_ANOMALIE:
+                anomalies.update(indices)
+            elif nature == NATURE_VIGILANCE:
+                vigilance.update(indices)
 
-    return nombre
-
-
-def comparer_cible(soumissions, index_concernes):
-    """Compare la satisfaction globale entre les soumissions concernées et les autres.
-
-    Seules les notes valides sont prises en compte.
-    """
-    numeriques, _ = convertir_colonnes_numeriques(soumissions)
-    valides = _extraire_valeurs_valides(numeriques, COLONNE_CIBLE)
-
-    concernees = soumissions.index.isin(index_concernes)
-    groupes = {
-        "toutes": soumissions.index,
-        "restantes": soumissions.index[~concernees],
-        "concernees": soumissions.index[concernees],
+    ensembles = {
+        "Au moins une anomalie": anomalies,
+        "Au moins un point de vigilance": vigilance,
+        "Au moins une anomalie ou un point de vigilance": anomalies | vigilance,
     }
+    nombre = len(soumissions)
 
-    lignes = {}
-    for nom, index in groupes.items():
-        valides_du_groupe = valides[valides.index.isin(index)]
-        lignes[nom] = {
-            "soumissions": len(index),
-            "valeurs_valides": len(valides_du_groupe),
-            "moyenne": valides_du_groupe.mean(),
-            "ecart_type": valides_du_groupe.std(),
-        }
-
-    tableau = pd.DataFrame.from_dict(lignes, orient="index")
-    tableau.index.name = "groupe"
-    return tableau
+    return pd.DataFrame(
+        {
+            "Nombre de soumissions concernées": [len(indices) for indices in ensembles.values()],
+            "Part des soumissions": [len(indices) / nombre if nombre else 0.0 for indices in ensembles.values()],
+        },
+        index=pd.Index(list(ensembles), name="Soumissions présentant"),
+    )
 
 
-def mesurer_groupes_de_diversite(soumissions):
-    """Mesure la part de chaque groupe de répondants par rapport à sa proportion minimale attendue."""
-    bilan = bilan_diversite(soumissions)
-    groupes = {f"abonnement : {code}": valeurs for code, valeurs in bilan["abonnement"].items()}
-    groupes["non-étudiants"] = bilan["non_etudiants"]
-    return groupes
+def _indices_doublons_a_retirer(soumissions):
+    """Liste les soumissions retirées parmi les doublons probables : toutes sauf la première de chaque ensemble."""
+    return [
+        index
+        for ensemble in detecter_doublons(soumissions)["doublons_probables"]
+        for index in ensemble[1:]
+    ]
 
 
-def _lister_scenarios_exclusion(synthese):
-    """Liste les exclusions théoriques à simuler : chaque point, puis deux ensembles."""
-    scenarios = []
-    index_anomalies, index_vigilance = set(), set()
+def _lister_exclusions_par_point(soumissions, synthese):
+    """Liste les soumissions retirées par l'exclusion théorique de chaque point : anomalies d'abord, puis points de vigilance.
+
+    Les données personnelles ne sont pas concernées (elles sont masquées, non exclues).
+    Un point qui ne concerne aucune soumission n'est pas listé.
+    """
+    exclusions = {NATURE_ANOMALIE: [], NATURE_VIGILANCE: []}
 
     for tableau in synthese.values():
         for nature, point, indices in zip(
             tableau["Nature"], tableau["Point repéré"], tableau["Index des lignes dans le DataFrame"]
         ):
-            if nature == NATURE_ANOMALIE:
-                index_anomalies.update(indices)
-            elif nature == NATURE_VIGILANCE:
-                index_vigilance.update(indices)
-            else:
+            if nature not in exclusions:
                 continue
-            scenarios.append((nature, point, indices))
 
-    scenarios.append((NATURE_ENSEMBLE, ENSEMBLE_ANOMALIES, index_anomalies))
-    scenarios.append((NATURE_ENSEMBLE, ENSEMBLE_ANOMALIES_ET_VIGILANCE, index_anomalies | index_vigilance))
-    return scenarios
+            # Doublon probable : on conserve une soumission de chaque ensemble et on retire les autres.
+            if point == POINT_DOUBLON_PROBABLE:
+                indices = _indices_doublons_a_retirer(soumissions)
 
+            if len(indices) > 0:
+                exclusions[nature].append((point, sorted(set(indices))))
 
-def evaluer_taille_collecte(soumissions):
-    """Indique si la taille de la collecte atteint la taille minimale et la taille cible souhaitée."""
-    bilan = bilan_taille_collecte(soumissions)
-
-    if bilan["taille_cible_atteinte"]:
-        return TAILLE_CIBLE_ATTEINTE
-    if bilan["taille_minimale_atteinte"]:
-        return TAILLE_MINIMALE_ATTEINTE
-    return TAILLE_MINIMALE_NON_ATTEINTE
+    return [
+        (nature, point, indices)
+        for nature in (NATURE_ANOMALIE, NATURE_VIGILANCE)
+        for point, indices in exclusions[nature]
+    ]
 
 
-def mesurer_impact_exclusions(soumissions, synthese):
-    """Mesure l'effet de l'exclusion théorique de chaque point repéré, puis de leur ensemble.
+def mesurer_distribution_par_point(soumissions, synthese):
+    """Mesure l'effet de l'exclusion théorique de chaque point repéré, pris isolément, sur la satisfaction globale.
 
-    Les données personnelles ne sont pas concernées.
-    """
-    scenarios = _lister_scenarios_exclusion(synthese)
-    nombre = len(soumissions)
-    moyenne_avant = comparer_cible(soumissions, []).loc["toutes", "moyenne"]
+    Renvoie deux tableaux :
+    - le nombre de soumissions de chaque note de satisfaction globale avant toute exclusion ;
+    - une ligne par point concernant au moins une soumission : sa nature, le nombre de soumissions retirées
+      et le nombre de soumissions retirées pour chaque note de satisfaction globale (note_1 à note_5).
 
-    lignes = {}
-    for nature, point, indices in scenarios:
-        retirees = soumissions.index.isin(list(indices))
-        if not retirees.any():
-            continue
-        groupes = mesurer_groupes_de_diversite(soumissions[~retirees])
-        restantes = comparer_cible(soumissions, list(indices)).loc["restantes"]
-        lignes[point] = {
-            "nature": nature,
-            "soumissions_retirees": int(retirees.sum()),
-            "part_retiree": retirees.sum() / nombre,
-            "soumissions_restantes": int((~retirees).sum()),
-            "notes_valides_restantes": int(restantes["valeurs_valides"]),
-            "statut_taille": evaluer_taille_collecte(soumissions[~retirees]),
-            "groupes_sous_minimum": [nom for nom, valeurs in groupes.items() if not valeurs["condition_respectee"]],
-            "moyenne": restantes["moyenne"],
-            "variation_moyenne": restantes["moyenne"] - moyenne_avant,
-        }
-
-    tableau = pd.DataFrame.from_dict(
-        lignes,
-        orient="index",
-        columns=[
-            "nature", "soumissions_retirees", "part_retiree", "soumissions_restantes",
-            "notes_valides_restantes", "statut_taille", "groupes_sous_minimum", "moyenne", "variation_moyenne",
-        ],
-    )
-    tableau.index.name = "point"
-    return tableau
-
-
-def mesurer_deplacement_composition(soumissions, synthese, nombre=5):
-    """Repère les variables dont la répartition change le plus après l'exclusion théorique d'un ensemble."""
-    numeriques, _ = convertir_colonnes_numeriques(soumissions)
-    valides = {
-        variable: _extraire_valeurs_valides(numeriques, variable)
-        for variable in VARIABLES_A_ENCODER_NUMERIQUEMENT
-    }
-
-    colonnes_qualitatives = ["ensemble", "variable", "modalite", "part_avant", "part_apres", "deplacement"]
-    colonnes_numeriques = ["ensemble", "variable", "moyenne_avant", "moyenne_apres", "deplacement"]
-
-    def plus_deplacees(lignes, colonnes):
-        tableau = pd.DataFrame(lignes, columns=colonnes).dropna(subset=["deplacement"])
-        ordre = tableau["deplacement"].abs().sort_values(ascending=False, kind="stable").index
-        return tableau.loc[ordre].head(nombre)
-
-    morceaux_qualitatifs, morceaux_numeriques = [], []
-    for nature, ensemble, indices in _lister_scenarios_exclusion(synthese):
-        retirees = soumissions.index.isin(list(indices))
-        if nature != NATURE_ENSEMBLE or not retirees.any():
-            continue
-        restantes = soumissions.index[~retirees]
-
-        lignes_qualitatives = []
-        for variable in VARIABLES_QUALITATIVES:
-            part_avant = soumissions[variable].value_counts(normalize=True)
-            part_apres = soumissions.loc[restantes, variable].value_counts(normalize=True)
-            part_apres = part_apres.reindex(part_avant.index, fill_value=0.0)
-            ecarts = (part_apres - part_avant).round(12)
-            if ecarts.empty:
-                continue
-            modalite = ecarts.abs().idxmax()
-            lignes_qualitatives.append({
-                "ensemble": ensemble,
-                "variable": variable,
-                "modalite": modalite,
-                "part_avant": part_avant[modalite],
-                "part_apres": part_apres[modalite],
-                "deplacement": ecarts[modalite],
-            })
-
-        lignes_numeriques = []
-        for variable, valeurs in valides.items():
-            moyenne_avant = valeurs.mean()
-            moyenne_apres = valeurs[valeurs.index.isin(restantes)].mean()
-            ecart_type = valeurs.std()
-            lignes_numeriques.append({
-                "ensemble": ensemble,
-                "variable": variable,
-                "moyenne_avant": moyenne_avant,
-                "moyenne_apres": moyenne_apres,
-                "deplacement": (moyenne_apres - moyenne_avant) / ecart_type if ecart_type > 0 else float("nan"),
-            })
-
-        morceaux_qualitatifs.append(plus_deplacees(lignes_qualitatives, colonnes_qualitatives))
-        morceaux_numeriques.append(plus_deplacees(lignes_numeriques, colonnes_numeriques))
-
-    return {
-        "qualitatives": (
-            pd.concat(morceaux_qualitatifs, ignore_index=True)
-            if morceaux_qualitatifs
-            else pd.DataFrame(columns=colonnes_qualitatives)
-        ),
-        "numeriques": (
-            pd.concat(morceaux_numeriques, ignore_index=True)
-            if morceaux_numeriques
-            else pd.DataFrame(columns=colonnes_numeriques)
-        ),
-    }
-
-
-def mesurer_distribution_satisfaction(soumissions, synthese):
-    """Compte les soumissions de chaque note de satisfaction globale, avant puis après l'exclusion théorique des deux ensembles.
-
-    Seules les notes valides sont comptées.
+    Seules les notes valides sont comptées. Pour les doublons probables, une soumission de chaque ensemble est conservée.
     """
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     notes = _extraire_valeurs_valides(numeriques, COLONNE_CIBLE).astype(int)
+    echelle = pd.RangeIndex(ECHELLE_MIN, ECHELLE_MAX + 1, name="note")
 
-    ensembles = {
-        point: indices
-        for nature, point, indices in _lister_scenarios_exclusion(synthese)
-        if nature == NATURE_ENSEMBLE
-    }
-    exclusions = {
-        "avant_exclusion": [],
-        "apres_anomalies": ensembles[ENSEMBLE_ANOMALIES],
-        "apres_anomalies_et_vigilance": ensembles[ENSEMBLE_ANOMALIES_ET_VIGILANCE],
-    }
+    avant = notes.value_counts().reindex(echelle, fill_value=0)
 
-    distribution = pd.DataFrame(index=pd.RangeIndex(ECHELLE_MIN, ECHELLE_MAX + 1, name="note"))
-    for colonne, retirees in exclusions.items():
-        restantes = notes[~notes.index.isin(list(retirees))]
-        distribution[colonne] = restantes.value_counts().reindex(distribution.index, fill_value=0)
+    lignes = []
+    points = []
+    for nature, point, indices in _lister_exclusions_par_point(soumissions, synthese):
+        retirees = notes[notes.index.isin(indices)].value_counts().reindex(echelle, fill_value=0)
+        lignes.append(
+            {
+                "nature": nature,
+                "soumissions_retirees": len(indices),
+                **{f"note_{note}": int(retirees[note]) for note in echelle},
+            }
+        )
+        points.append(point)
 
-    return distribution
+    colonnes = ["nature", "soumissions_retirees", *[f"note_{note}" for note in echelle]]
+    retirees_par_point = pd.DataFrame(lignes, index=pd.Index(points, name="point"), columns=colonnes)
+
+    return avant, retirees_par_point
 
 
 def resumer_exploration(soumissions, anomalies_dates):
@@ -762,6 +646,7 @@ def resumer_exploration(soumissions, anomalies_dates):
         "hors_plage": detecter_hors_plage(soumissions),
         "valeurs_a_examiner": detecter_valeurs_a_examiner(soumissions),
         "incoherences": detecter_incoherences(soumissions),
+        "ecarts_satisfaction_intention": detecter_ecarts_satisfaction_intention(soumissions),
         "soumissions_uniformes": detecter_soumissions_uniformes(soumissions),
         "doublons": detecter_doublons(soumissions),
         "donnees_personnelles": detecter_donnees_personnelles(soumissions),

@@ -323,7 +323,7 @@ ETIQUETTES_TRANCHES_AGE = [
 # Conditions de la collecte définies avant la diffusion du questionnaire :
 # - taille minimale de la collecte ;
 # - taille cible souhaitée ;
-# - proportions minimales attendues pour la diversité de l'échantillon.
+# - proportions minimales attendues pour la diversité des profils des répondants.
 CONDITIONS_COLLECTE = {
     "taille_minimale_collecte": 100,
     "taille_cible_collecte": 200,
@@ -349,8 +349,8 @@ SEUILS_VIGILANCE = {
 # Incohérence entre le nombre de commandes déclarées et la date de la dernière commande.
 MOIS_COHERENCE_COMMANDE = 12
 
-# Incohérence entre la satisfaction globale et l'intention de réutilisation : écart minimal
-# (en points de l'échelle de 1 à 5) à partir duquel les deux notes sont jugées opposées.
+# Écart entre la satisfaction globale et l'intention de réutilisation : écart minimal
+# (en points de l'échelle de 1 à 5) à partir duquel la soumission est un point de vigilance.
 ECART_SATISFACTION_INTENTION = 3
 
 

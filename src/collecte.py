@@ -12,7 +12,7 @@ Il réalise également le bilan de la collecte au regard des conditions définie
 - taille de la collecte ;
 - période de collecte ;
 - concordance des réponses avec les choix du questionnaire diffusé ;
-- diversité de l'échantillon.
+- diversité des profils des répondants.
 """
 
 import csv
