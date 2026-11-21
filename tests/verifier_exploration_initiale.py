@@ -31,6 +31,7 @@ from src.config import (  # noqa: E402
     COLONNES_EXCLUES,
     COLONNES_EXPLICATIVES,
     CONDITIONS_COLLECTE,
+    ECART_SATISFACTION_INTENTION,
     FORMAT_HORODATEUR,
     NOMS_COLONNES_DATAFRAME,
     SEUILS_VIGILANCE,
@@ -325,7 +326,7 @@ def verifier_incoherences():
     )
     resultat = exiger_dataframe_inchange(detecter_incoherences, soumissions, "detecter_incoherences")
 
-    assert list(resultat) == list(LIBELLES_INCOHERENCES) and len(resultat) == 4, f"Les 4 règles attendues : {list(resultat)}."
+    assert list(resultat) == list(LIBELLES_INCOHERENCES) and len(resultat) == 5, f"Les 5 règles attendues : {list(resultat)}."
     for regle in LIBELLES_INCOHERENCES:
         attendu = [numero for numero, (_, _, _, regles) in enumerate(cas) if regle in regles]
         assert resultat[regle] == attendu, f"Règle « {regle} » : obtenu {resultat[regle]}, attendu {attendu}."
@@ -349,6 +350,38 @@ def verifier_incoherences():
         attendu = [numero for numero, (_, _, _, regles) in enumerate(bissextile) if regle in regles]
         assert resultat[regle] == attendu, f"Soumission du 29/02/2028, règle « {regle} » : obtenu {resultat[regle]}, attendu {attendu}."
 
+    # Satisfaction globale et intention de réutilisation : écart d'au moins ECART_SATISFACTION_INTENTION points.
+    notes = [
+        # satisfaction, intention, règle attendue ?
+        ("1", "4", True),      # écart de 3 : seuil atteint
+        ("4", "1", True),      # écart de 3 dans l'autre sens
+        ("1", "5", True),      # écart de 4
+        ("5", "1", True),      # écart maximal
+        ("2", "4", False),     # écart de 2 : sous le seuil
+        ("3", "3", False),     # notes identiques
+        ("4", "5", False),
+        (pd.NA, "5", False),   # note de satisfaction absente
+        ("1", pd.NA, False),   # intention absente
+        ("abc", "5", False),   # valeur non convertible en nombre
+        ("0", "5", False),     # hors de l'échelle de 1 à 5 : non comparée
+        ("1", "9", False),     # hors de l'échelle de 1 à 5 : non comparée
+        ("1.5", "5", False),   # note non entière : non comparée
+    ]
+    soumissions, _ = dataframe_converti(
+        nombre=len(notes),
+        satisfaction_globale=[satisfaction for satisfaction, _, _ in notes],
+        intention_reutilisation=[intention for _, intention, _ in notes],
+    )
+    resultat = detecter_incoherences(soumissions)
+    attendu = [numero for numero, (_, _, detectee) in enumerate(notes) if detectee]
+    assert ECART_SATISFACTION_INTENTION == 3 and resultat["satisfaction_et_intention_opposees"] == attendu, (
+        f"Règle « satisfaction_et_intention_opposees » : obtenu {resultat['satisfaction_et_intention_opposees']}, attendu {attendu}."
+    )
+    autres_regles = [regle for regle in LIBELLES_INCOHERENCES if regle != "satisfaction_et_intention_opposees"]
+    assert all(resultat[regle] == [] for regle in autres_regles), (
+        "Les notes seules ne doivent déclencher aucune autre règle d'incohérence."
+    )
+
     exiger_erreur(
         lambda: detecter_incoherences(dataframe_renomme()), ValueError, "convertir_dates()",
         "DataFrame dont les dates ne sont pas converties",
@@ -361,7 +394,7 @@ def verifier_incoherences():
             f"DataFrame dont seule la colonne {colonne} n'est pas convertie",
         )
 
-    print("OK : incohérences (4 règles, jours limites, mois calendaires dont le 29/02, données absentes ou non convertibles, dates non converties refusées).")
+    print("OK : incohérences (5 règles, jours limites, mois calendaires dont le 29/02, écart des notes, données absentes ou non convertibles, dates non converties refusées).")
 
 
 def verifier_soumissions_uniformes():
@@ -426,7 +459,9 @@ def verifier_elements_personnels():
         ("0612345678@b.fr", [("e-mail", "0612345678@b.fr")]),              # même début : l'élément le plus long
         ("Livraison rapide et large choix.", []),
         ("Commande de 12345678 articles à 12,50 € (version 3.5.2).", []),
-        ("061234567890", []),                                               # trop de chiffres pour un numéro
+        ("Mon numéro : 06123456789.", [("téléphone", "06123456789")]),      # 11 chiffres (un de trop) : détecté
+        ("06 12 34 56 78 9", [("téléphone", "06 12 34 56 78 9")]),          # idem, avec séparateurs
+        ("061234567890", []),                                               # 12 chiffres : trop pour un numéro
     ]
     for texte, attendu in cas:
         trouves = [(type_donnee, texte[debut:fin]) for debut, fin, type_donnee in trouver_elements_personnels(texte)]
@@ -563,7 +598,7 @@ def verifier_synthese():
         "Valeurs manquantes": [NATURE_ANOMALIE],
         "Valeurs non convertibles ou hors plage": [NATURE_ANOMALIE, NATURE_ANOMALIE],
         "Valeurs à examiner": [NATURE_VIGILANCE],
-        "Incohérences entre plusieurs colonnes": [NATURE_ANOMALIE] * 4,
+        "Incohérences entre plusieurs colonnes": [NATURE_ANOMALIE] * len(LIBELLES_INCOHERENCES),
         "Soumissions atypiques ou répétées": [NATURE_VIGILANCE, NATURE_VIGILANCE, NATURE_ANOMALIE],
         "Données personnelles dans les commentaires": [NATURE_DONNEE_PERSONNELLE],
     }
@@ -576,14 +611,14 @@ def verifier_synthese():
         "Valeurs manquantes": [[1]],
         "Valeurs non convertibles ou hors plage": [[0, 4], [3]],   # soumission 0 : deux valeurs non convertibles
         "Valeurs à examiner": [[4]],
-        "Incohérences entre plusieurs colonnes": [[], [5], [], []],
+        "Incohérences entre plusieurs colonnes": [[], [5], [], [], []],
         "Soumissions atypiques ou répétées": [[6], [10, 11], [7, 8]],   # 10 et 11 : identiques sans commentaire ; 7 et 8 : doublon probable, non repris avec les identiques
         "Données personnelles dans les commentaires": [[9]],     # deux e-mails dans la soumission 9 : une soumission
     }
     for categorie, indices in attendu.items():
         assert index_de(categorie) == indices, f"{categorie} : obtenu {index_de(categorie)}, attendu {indices}."
     assert index_de("Incohérences entre plusieurs colonnes") == [
-        [], [5], [], [],
+        [], [5], [], [], [],
     ] and synthese["Incohérences entre plusieurs colonnes"]["Point repéré"].tolist() == list(LIBELLES_INCOHERENCES.values()), (
         "Une ligne par règle d'incohérence, avec le libellé de LIBELLES_INCOHERENCES."
     )
@@ -1065,6 +1100,7 @@ def verifier_fichier_factice(dossier):
         "problemes_plus_nombreux_que_commandes": [41],
         "aucune_commande_mais_derniere_commande_recente": [90],
         "commandes_mais_derniere_commande_ancienne": [102],
+        "satisfaction_et_intention_opposees": [],
     }, f"Incohérences injectées aux positions 23, 41, 90 et 102 : {resume['incoherences']}."
     assert resume["donnees_personnelles"] == [
         {"index": 77, "colonne": "points_forts", "type": "téléphone"},

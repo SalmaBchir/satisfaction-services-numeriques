@@ -17,6 +17,7 @@ from src.config import (
     COLONNE_CIBLE,
     COLONNES_EXCLUES,
     COLONNES_EXPLICATIVES,
+    ECART_SATISFACTION_INTENTION,
     ECHELLE_MAX,
     ECHELLE_MIN,
     MOIS_COHERENCE_COMMANDE,
@@ -56,6 +57,9 @@ LIBELLES_INCOHERENCES = {
     "commandes_mais_derniere_commande_ancienne":
         "Au moins une commande déclarée sur les 12 derniers mois, mais dernière commande "
         f"datée de plus de {MOIS_COHERENCE_COMMANDE} mois avant la soumission",
+    "satisfaction_et_intention_opposees":
+        "Satisfaction globale et intention de réutilisation opposées "
+        f"(écart d'au moins {ECART_SATISFACTION_INTENTION} points)",
 }
 
 # Nature des points repérés dans la synthèse
@@ -294,6 +298,10 @@ def detecter_incoherences(soumissions):
     dates_convertibles = jour_soumission.notna() & derniere_commande.notna()
     commandes_convertibles = dates_convertibles & commandes.notna()
 
+    # Seules les notes valides (entières, de 1 à 5) sont comparées.
+    satisfaction = _extraire_valeurs_valides(numeriques, COLONNE_CIBLE).reindex(soumissions.index)
+    intention = _extraire_valeurs_valides(numeriques, "intention_reutilisation").reindex(soumissions.index)
+
     masques = {
         "derniere_commande_apres_la_soumission": (
             dates_convertibles & (derniere_commande > jour_soumission)
@@ -309,6 +317,10 @@ def detecter_incoherences(soumissions):
         ),
         "commandes_mais_derniere_commande_ancienne": (
             commandes_convertibles & (commandes >= 1) & (derniere_commande < date_limite)
+        ),
+        "satisfaction_et_intention_opposees": (
+            satisfaction.notna() & intention.notna()
+            & ((satisfaction - intention).abs() >= ECART_SATISFACTION_INTENTION)
         ),
     }
 

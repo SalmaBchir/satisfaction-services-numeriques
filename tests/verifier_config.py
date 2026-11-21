@@ -19,6 +19,7 @@ from src.config import (  # noqa: E402
     COLONNES_EXCLUES,
     COLONNES_EXPLICATIVES,
     CONDITIONS_COLLECTE,
+    ECART_SATISFACTION_INTENTION,
     ECHELLE_MAX,
     ECHELLE_MIN,
     ENCODAGE_CSV,
@@ -198,9 +199,21 @@ def verifier_dictionnaire():
         f"config.py {MOIS_COHERENCE_COMMANDE}."
     )
 
+    # Écart de notes : « écart d’au moins N points » dans la colonne controle de satisfaction_globale et de intention_reutilisation (CSV).
+    for variable in (COLONNE_CIBLE, "intention_reutilisation"):
+        ligne_notes = next(ligne for ligne in lignes if ligne["variable"] == variable)
+        ecarts_dictionnaire = {
+            int(ecart) for ecart in re.findall(r"écart d[’']au moins (\d+) points", ligne_notes["controle"])
+        }
+        assert ecarts_dictionnaire == {ECART_SATISFACTION_INTENTION}, (
+            f"Écart de notes différent entre le dictionnaire ({variable}) et config.py : "
+            f"dictionnaire {sorted(ecarts_dictionnaire) if ecarts_dictionnaire else 'aucun'}, "
+            f"config.py {ECART_SATISFACTION_INTENTION}."
+        )
+
     print(
         "Dictionnaire des variables : noms, ordre, natures, rôles, codes, plages, "
-        "variables facultatives, seuils de vigilance et mois de cohérence cohérents."
+        "variables facultatives, seuils de vigilance, mois de cohérence et écart des notes cohérents."
     )
 
 
@@ -361,6 +374,12 @@ def verifier_configuration():
         "MOIS_COHERENCE_COMMANDE doit être un nombre entier de mois strictement positif."
     )
 
+    # L'écart minimal entre satisfaction et intention doit pouvoir être atteint sur l'échelle de notation.
+    assert isinstance(ECART_SATISFACTION_INTENTION, int) and 1 <= ECART_SATISFACTION_INTENTION <= ECHELLE_MAX - ECHELLE_MIN, (
+        "ECART_SATISFACTION_INTENTION doit être un nombre entier de points, entre 1 et l'étendue de l'échelle "
+        f"({ECHELLE_MAX - ECHELLE_MIN})."
+    )
+
     assert ECHELLE_MIN < ECHELLE_MAX, (
         "Les bornes de l'échelle de notation sont incohérentes."
     )
@@ -428,7 +447,7 @@ def verifier_configuration():
             ["arobase @ seul", "a@b", "livraison rapide"],
         ),
         "téléphone": (
-            ["06 12 34 56 78", "+33 6 12 34 56 78", "0612345678", "06.12.34.56.78"],
+            ["06 12 34 56 78", "+33 6 12 34 56 78", "0612345678", "06.12.34.56.78", "06123456789"],
             ["12345678", "3 commandes en 2025", "100 000 habitants", "06123456789012"],
         ),
         "lien web": (

@@ -349,6 +349,10 @@ SEUILS_VIGILANCE = {
 # Incohérence entre le nombre de commandes déclarées et la date de la dernière commande.
 MOIS_COHERENCE_COMMANDE = 12
 
+# Incohérence entre la satisfaction globale et l'intention de réutilisation : écart minimal
+# (en points de l'échelle de 1 à 5) à partir duquel les deux notes sont jugées opposées.
+ECART_SATISFACTION_INTENTION = 3
+
 
 # ----------------------------------------------------------------------------------------
 # 9. DÉTECTION DE DONNÉES PERSONNELLES DANS LES COMMENTAIRES
@@ -356,8 +360,9 @@ MOIS_COHERENCE_COMMANDE = 12
 
 # Expressions régulières destinées à repérer certains formats de données personnelles.
 # Elles ne garantissent pas la détection de toutes les données personnelles.
+# Le motif du téléphone accepte un chiffre de trop (faute de frappe fréquente) : 11 chiffres au maximum.
 MOTIFS_DONNEES_PERSONNELLES = {
     "e-mail": r"[\w.+-]+@[\w-]+\.[\w\.-]+",
-    "téléphone": r"(?<!\d)(?:\+33|0033|0)[\s.-]?[1-9](?:[\s.-]?\d{2}){4}(?!\d)",
+    "téléphone": r"(?<!\d)(?:\+33|0033|0)[\s.-]?[1-9](?:[\s.-]?\d{2}){4}(?:[\s.-]?\d)?(?!\d)",
     "lien web": r"(?:https?://|www\.)\S+",
 }

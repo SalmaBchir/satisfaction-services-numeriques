@@ -55,7 +55,8 @@ def charger_soumissions_brutes(chemin=FICHIER_SOUMISSIONS_BRUTES):
             f"Fichier introuvable : {chemin}\n"
             "Exporter les soumissions Google Sheets au format CSV et enregistrer "
             "le fichier sous le nom soumissions_brutes.csv, ou générer un fichier "
-            "de test avec : python tests/generer_exemple_factice.py"
+            "de test avec : python tests/generer_exemple_factice.py "
+            "(puis copier data/raw/exemple_factice.csv sous le nom soumissions_brutes.csv)"
         )
 
     try:
