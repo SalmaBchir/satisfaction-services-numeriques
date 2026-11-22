@@ -26,7 +26,6 @@ RACINE = Path(__file__).resolve().parent.parent
 
 # Répertoires de données
 DOSSIER_DONNEES_BRUTES = RACINE / "data" / "raw"
-DOSSIER_DONNEES_TRAITEES = RACINE / "data" / "processed"
 DOSSIER_QUESTIONNAIRE = RACINE / "questionnaire"
 
 # Fichiers sources
@@ -297,11 +296,11 @@ ECHELLE_MAX = 5
 # 7. SEUIL DE SATISFACTION, TRANCHES D'ÂGE ET CONDITIONS DE LA COLLECTE
 # ----------------------------------------------------------------------------------------
 
-# Seuil utilisé uniquement pour une classification binaire complémentaire (satisfait / non satisfait).
+# Seuil utilisé uniquement pour une classification binaire complémentaire (satisfaction élevée / faible à modérée).
 # Objectif principal : prédire la note de satisfaction de 1 à 5 ; la cible reste COLONNE_CIBLE sur toute son échelle.
-# satisfait = 1 si satisfaction_globale >= SEUIL_SATISFACTION, sinon 0.
+# satisfaction élevée = 1 si satisfaction_globale >= SEUIL_SATISFACTION, sinon 0 (faible à modérée : note inférieure au seuil).
 # La distribution des notes est observée lors de l'analyse descriptive ; la forme de la cible est décidée lors de la modélisation.
-# La classification binaire répond à l'objectif de distinguer les utilisateurs satisfaits des non satisfaits.
+# La classification binaire répond à l'objectif de distinguer une satisfaction élevée d'une satisfaction faible à modérée.
 SEUIL_SATISFACTION = 4
 
 # Tranches d'âge utilisées pour la description de l'échantillon.

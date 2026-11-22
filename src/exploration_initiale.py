@@ -69,11 +69,21 @@ POINT_DOUBLON_PROBABLE = (
     "(doublon probable)"
 )
 
+# Libellés des autres points repérés dans la synthèse (repris tels quels par nettoyage.py)
+POINT_VALEUR_MANQUANTE_OBLIGATOIRE = "Valeur manquante dans une variable obligatoire du questionnaire"
+POINT_VALEUR_NON_CONVERTIBLE = "Cellule du CSV non vide, mais non convertible en nombre ou en date"
+POINT_VALEUR_HORS_PLAGE = (
+    "Valeur numérique en dehors des limites autorisées par le questionnaire, "
+    "ou décimale alors qu'un nombre entier est attendu"
+)
+POINT_VALEUR_A_EXAMINER = "Valeur numérique valide, mais supérieure au seuil de vigilance (valeur inhabituelle ou rare)"
+POINT_GRILLE_UNIFORME = "Même note attribuée aux neuf critères de la grille d'évaluation (profil à examiner)"
+POINT_DONNEE_PERSONNELLE = "Donnée personnelle dans un commentaire"
+
 # Nature des points repérés dans la synthèse
 NATURE_ANOMALIE = "Anomalie"
 NATURE_VIGILANCE = "Point de vigilance"
 NATURE_DONNEE_PERSONNELLE = "Donnée personnelle"
-
 
 
 # ----------------------------------------------------------------------------------------
@@ -479,27 +489,26 @@ def synthese_anomalies(soumissions, anomalies_dates):
         "Valeurs manquantes non autorisées": tableau([
             (
                 NATURE_ANOMALIE,
-                "Valeur manquante dans une variable obligatoire du questionnaire",
+                POINT_VALEUR_MANQUANTE_OBLIGATOIRE,
                 soumissions.index[manquante_obligatoire].tolist(),
             ),
         ]),
         "Valeurs non convertibles ou hors plage": tableau([
             (
                 NATURE_ANOMALIE,
-                "Cellule du CSV non vide, mais non convertible en nombre ou en date",
+                POINT_VALEUR_NON_CONVERTIBLE,
                 sorted({index for indices in valeurs_non_convertibles.values() for index in indices}),
             ),
             (
                 NATURE_ANOMALIE,
-                "Valeur numérique en dehors des limites autorisées par le questionnaire, "
-                "ou décimale alors qu'un nombre entier est attendu",
+                POINT_VALEUR_HORS_PLAGE,
                 sorted(set(detecter_hors_plage(soumissions)["index"])),
             ),
         ]),
         "Valeurs à examiner": tableau([
             (
                 NATURE_VIGILANCE,
-                "Valeur numérique valide, mais supérieure au seuil de vigilance (à examiner)",
+                POINT_VALEUR_A_EXAMINER,
                 sorted(set(detecter_valeurs_a_examiner(soumissions)["index"])),
             ),
         ]),
@@ -514,7 +523,7 @@ def synthese_anomalies(soumissions, anomalies_dates):
             ),
             (
                 NATURE_VIGILANCE,
-                "Même note attribuée aux neuf critères de la grille d'évaluation (profil à examiner)",
+                POINT_GRILLE_UNIFORME,
                 detecter_soumissions_uniformes(soumissions),
             ),
             (
@@ -526,7 +535,7 @@ def synthese_anomalies(soumissions, anomalies_dates):
         "Données personnelles dans les commentaires": tableau([
             (
                 NATURE_DONNEE_PERSONNELLE,
-                "Adresse e-mail, numéro de téléphone ou lien web détecté dans un commentaire libre",
+                POINT_DONNEE_PERSONNELLE,
                 sorted({trouvaille["index"] for trouvaille in detecter_donnees_personnelles(soumissions)}),
             ),
         ]),
@@ -564,7 +573,7 @@ def compter_soumissions_distinctes(soumissions, synthese):
     )
 
 
-def _indices_doublons_a_retirer(soumissions):
+def lister_doublons_a_retirer(soumissions):
     """Liste les soumissions retirées parmi les doublons probables : toutes sauf la première de chaque ensemble."""
     return [
         index
@@ -590,7 +599,7 @@ def _lister_exclusions_par_point(soumissions, synthese):
 
             # Doublon probable : on conserve une soumission de chaque ensemble et on retire les autres.
             if point == POINT_DOUBLON_PROBABLE:
-                indices = _indices_doublons_a_retirer(soumissions)
+                indices = lister_doublons_a_retirer(soumissions)
 
             if len(indices) > 0:
                 exclusions[nature].append((point, sorted(set(indices))))
@@ -635,21 +644,3 @@ def mesurer_distribution_par_point(soumissions, synthese):
     retirees_par_point = pd.DataFrame(lignes, index=pd.Index(points, name="point"), columns=colonnes)
 
     return avant, retirees_par_point
-
-
-def resumer_exploration(soumissions, anomalies_dates):
-    """Rassemble tous les résultats de l'exploration."""
-    return {
-        "variables": decrire_variables(),
-        "valeurs_manquantes": compter_valeurs_manquantes(soumissions, anomalies_dates),
-        "valeurs_non_convertibles": _fusionner_valeurs_non_convertibles(soumissions, anomalies_dates),
-        "hors_plage": detecter_hors_plage(soumissions),
-        "valeurs_a_examiner": detecter_valeurs_a_examiner(soumissions),
-        "incoherences": detecter_incoherences(soumissions),
-        "ecarts_satisfaction_intention": detecter_ecarts_satisfaction_intention(soumissions),
-        "soumissions_uniformes": detecter_soumissions_uniformes(soumissions),
-        "doublons": detecter_doublons(soumissions),
-        "donnees_personnelles": detecter_donnees_personnelles(soumissions),
-        "comptage_donnees_personnelles": compter_donnees_personnelles(soumissions),
-        "synthese": synthese_anomalies(soumissions, anomalies_dates),
-    }

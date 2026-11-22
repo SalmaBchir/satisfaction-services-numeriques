@@ -43,7 +43,14 @@ from src.exploration_initiale import (  # noqa: E402
     NATURE_ANOMALIE,
     NATURE_DONNEE_PERSONNELLE,
     NATURE_VIGILANCE,
+    POINT_DONNEE_PERSONNELLE,
     POINT_DOUBLON_PROBABLE,
+    POINT_GRILLE_UNIFORME,
+    POINT_VALEUR_A_EXAMINER,
+    POINT_VALEUR_HORS_PLAGE,
+    POINT_VALEUR_MANQUANTE_OBLIGATOIRE,
+    POINT_VALEUR_NON_CONVERTIBLE,
+    _fusionner_valeurs_non_convertibles,
     compter_donnees_personnelles,
     compter_soumissions_distinctes,
     compter_valeurs_manquantes,
@@ -57,7 +64,6 @@ from src.exploration_initiale import (  # noqa: E402
     detecter_soumissions_uniformes,
     detecter_valeurs_a_examiner,
     mesurer_distribution_par_point,
-    resumer_exploration,
     synthese_anomalies,
     trouver_elements_personnels,
 )
@@ -178,7 +184,9 @@ def verifier_valeurs_manquantes():
         and lignes.loc["horodateur", "part_manquantes"] == 0.0
     ), "part_manquantes = manquantes / nombre de soumissions, sans les valeurs non convertibles en date."
 
-    non_convertibles = resumer_exploration(soumissions, anomalies_dates)["valeurs_non_convertibles"]
+    non_convertibles = exiger_dataframe_inchange(
+        lambda donnees: _fusionner_valeurs_non_convertibles(donnees, anomalies_dates), soumissions, "_fusionner_valeurs_non_convertibles",
+    )
     assert non_convertibles == {"horodateur": [2], "age": [2], "date_derniere_commande": [1]}, (
         f"Valeurs non convertibles en nombre ou en date, par colonne du DataFrame : {non_convertibles}."
     )
@@ -186,7 +194,7 @@ def verifier_valeurs_manquantes():
         f"Les colonnes suivent l'ordre du DataFrame : {list(non_convertibles)}."
     )
 
-    print("OK : valeurs manquantes (cellules vides du CSV, dates NaT non comptées, statut de l'absence, valeurs non convertibles du résumé).")
+    print("OK : valeurs manquantes (cellules vides du CSV, dates NaT non comptées, statut de l'absence, valeurs non convertibles par colonne).")
 
 
 def verifier_conversion_numerique():
@@ -550,7 +558,7 @@ def verifier_sans_soumission():
 
 
 def verifier_synthese():
-    """Vérifie la synthèse des anomalies et le résumé de l'exploration."""
+    """Vérifie la synthèse des anomalies, le comptage des soumissions distinctes et l'effet de chaque point."""
     abonnement = libelle("abonnement", "avec_abonnement")
     facilite = ["4"] * 12
     facilite[6] = "3"          # soumission 6 : les 9 notes de la grille égales à 3
@@ -629,6 +637,12 @@ def verifier_synthese():
     assert synthese["Soumissions atypiques ou répétées"]["Point repéré"].tolist()[2] == POINT_DOUBLON_PROBABLE, (
         "Le doublon probable garde le libellé de POINT_DOUBLON_PROBABLE."
     )
+    points_synthese = [point for tableau in synthese.values() for point in tableau["Point repéré"]]
+    assert points_synthese == [
+        POINT_VALEUR_MANQUANTE_OBLIGATOIRE, POINT_VALEUR_NON_CONVERTIBLE, POINT_VALEUR_HORS_PLAGE, POINT_VALEUR_A_EXAMINER,
+        *LIBELLES_INCOHERENCES.values(), LIBELLE_ECART_SATISFACTION_INTENTION, POINT_GRILLE_UNIFORME, POINT_DOUBLON_PROBABLE,
+        POINT_DONNEE_PERSONNELLE,
+    ], f"Les points de la synthèse doivent reprendre les libellés définis dans exploration_initiale.py : {points_synthese}."
     signales = {index for tableau in synthese.values() for indices in tableau[colonnes[4]] for index in indices}
     assert 10 not in signales and 11 not in signales, (
         "Deux soumissions identiques sans commentaire libre (10 et 11) ne sont signalées par aucun point : "
@@ -668,40 +682,12 @@ def verifier_synthese():
         "L'écart de notes (soumission 2, satisfaction globale de 1) retire une note de 1."
     )
 
-    resume = exiger_dataframe_inchange(
-        lambda donnees: resumer_exploration(donnees, anomalies_dates), soumissions, "resumer_exploration",
-    )
-    assert list(resume) == [
-        "variables", "valeurs_manquantes", "valeurs_non_convertibles", "hors_plage", "valeurs_a_examiner",
-        "incoherences", "ecarts_satisfaction_intention", "soumissions_uniformes", "doublons", "donnees_personnelles",
-        "comptage_donnees_personnelles", "synthese",
-    ], f"Clés du résumé inattendues : {list(resume)}."
-    assert resume["valeurs_non_convertibles"] == {"age": [0], "date_derniere_commande": [0, 4]}, (
-        f"Valeurs non convertibles (« abc » dans age et dans date_derniere_commande) : {resume['valeurs_non_convertibles']}."
+    non_convertibles = _fusionner_valeurs_non_convertibles(soumissions, anomalies_dates)
+    assert non_convertibles == {"age": [0], "date_derniere_commande": [0, 4]}, (
+        f"Valeurs non convertibles (« abc » dans age et dans date_derniere_commande) : {non_convertibles}."
     )
 
-    separes = {
-        "variables": decrire_variables(),
-        "valeurs_manquantes": compter_valeurs_manquantes(soumissions, anomalies_dates),
-        "hors_plage": detecter_hors_plage(soumissions),
-        "valeurs_a_examiner": detecter_valeurs_a_examiner(soumissions),
-        "incoherences": detecter_incoherences(soumissions),
-        "ecarts_satisfaction_intention": detecter_ecarts_satisfaction_intention(soumissions),
-        "soumissions_uniformes": detecter_soumissions_uniformes(soumissions),
-        "doublons": detecter_doublons(soumissions),
-        "donnees_personnelles": detecter_donnees_personnelles(soumissions),
-        "comptage_donnees_personnelles": compter_donnees_personnelles(soumissions),
-    }
-    for cle, attendu_separe in separes.items():
-        if isinstance(attendu_separe, pd.DataFrame):
-            assert resume[cle].equals(attendu_separe), f"resumer_exploration : « {cle} » diffère de la fonction correspondante."
-        else:
-            assert resume[cle] == attendu_separe, f"resumer_exploration : « {cle} » diffère de la fonction correspondante."
-    assert resume["synthese"].keys() == synthese.keys() and all(
-        resume["synthese"][categorie].equals(synthese[categorie]) for categorie in synthese
-    ), "resumer_exploration : la synthèse doit être celle de synthese_anomalies."
-
-    print("OK : synthèse des anomalies et résumé (6 catégories, soumissions comptées une fois, DataFrame inchangé).")
+    print("OK : synthèse des anomalies (6 catégories, soumissions comptées une fois, DataFrame inchangé).")
 
 
 NOTES_DE_TEST = [5, 4, 3, 2, 1, 4, 4, 3, 5, 2]
@@ -837,28 +823,31 @@ def verifier_fichier_factice(dossier):
     ecrire_csv(chemin, [valeurs_de(soumission) for soumission in inventees])
     renommees = renommer_colonnes_dataframe(charger_soumissions_brutes(chemin))
     soumissions, anomalies_dates = convertir_dates(renommees)
-    resume = resumer_exploration(soumissions, anomalies_dates)
 
     positions = {position: description for position, description in injectees}
     assert sorted(positions) == [7, 23, 41, 58, 77, 90, 102], f"Positions injectées modifiées : {sorted(positions)}."
 
-    assert anomalies_dates == {} and resume["valeurs_non_convertibles"] == {}, "Le fichier factice n'a aucune valeur non convertible."
-    assert resume["hors_plage"]["index"].tolist() == [7], "Âge hors plage injecté à la position 7."
-    assert resume["valeurs_a_examiner"].empty, "Aucune valeur à examiner dans le fichier factice."
-    assert resume["incoherences"] == {
+    assert anomalies_dates == {} and _fusionner_valeurs_non_convertibles(soumissions, anomalies_dates) == {}, (
+        "Le fichier factice n'a aucune valeur non convertible."
+    )
+    assert detecter_hors_plage(soumissions)["index"].tolist() == [7], "Âge hors plage injecté à la position 7."
+    assert detecter_valeurs_a_examiner(soumissions).empty, "Aucune valeur à examiner dans le fichier factice."
+    incoherences = detecter_incoherences(soumissions)
+    assert incoherences == {
         "derniere_commande_apres_la_soumission": [23],
         "problemes_plus_nombreux_que_commandes": [41],
         "aucune_commande_mais_derniere_commande_recente": [90],
         "commandes_mais_derniere_commande_ancienne": [102],
-    }, f"Incohérences injectées aux positions 23, 41, 90 et 102 : {resume['incoherences']}."
-    assert resume["ecarts_satisfaction_intention"] == [], "Aucun écart entre satisfaction globale et intention de réutilisation."
-    assert resume["donnees_personnelles"] == [
+    }, f"Incohérences injectées aux positions 23, 41, 90 et 102 : {incoherences}."
+    assert detecter_ecarts_satisfaction_intention(soumissions) == [], "Aucun écart entre satisfaction globale et intention de réutilisation."
+    donnees_personnelles = detecter_donnees_personnelles(soumissions)
+    assert donnees_personnelles == [
         {"index": 77, "colonne": "points_forts", "type": "téléphone"},
         {"index": 58, "colonne": "points_faibles", "type": "e-mail"},
-    ], f"Téléphone injecté à la position 77, e-mail à la position 58 : {resume['donnees_personnelles']}."
-    assert resume["doublons"] == {"lignes_identiques": [], "doublons_probables": []}, "Aucune soumission identique."
+    ], f"Téléphone injecté à la position 77, e-mail à la position 58 : {donnees_personnelles}."
+    assert detecter_doublons(soumissions) == {"lignes_identiques": [], "doublons_probables": []}, "Aucune soumission identique."
 
-    manquantes = table_par_variable(resume["valeurs_manquantes"])
+    manquantes = table_par_variable(compter_valeurs_manquantes(soumissions, anomalies_dates))
     obligatoires_vides = manquantes.index[manquantes["statut_manquants"] == "absence non autorisée"].tolist()
     assert obligatoires_vides == [], f"Aucune cellule vide du CSV dans une variable obligatoire : {obligatoires_vides}."
     assert set(manquantes.index[manquantes["statut_manquants"] == "absence autorisée"]) <= set(VARIABLES_FACULTATIVES), (

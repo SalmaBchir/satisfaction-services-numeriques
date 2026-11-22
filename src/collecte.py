@@ -7,7 +7,7 @@ Il vérifie la structure du CSV et ses en-têtes,
 renomme les colonnes du DataFrame avec les noms courts définis dans config.py
 et convertit les variables temporelles du DataFrame au format datetime.
 
-Il réalise également le bilan de la collecte au regard des conditions définies avant la diffusion du questionnaire 
+Il réalise également le bilan de la collecte au regard des conditions définies avant la diffusion du questionnaire
 (CONDITIONS_COLLECTE dans config.py) :
 - taille de la collecte ;
 - période de collecte ;
@@ -169,8 +169,7 @@ def verifier_noms_colonnes_csv(soumissions):
 
 
 def renommer_colonnes_dataframe(soumissions):
-    """Renvoie une copie du DataFrame dont les colonnes sont renommées avec les noms courts définis dans config.py.
-    """
+    """Renvoie une copie du DataFrame dont les colonnes sont renommées avec les noms courts définis dans config.py."""
     verifier_noms_colonnes_csv(soumissions)
 
     soumissions_renommees = soumissions.copy()
@@ -215,20 +214,17 @@ def convertir_dates(soumissions):
         converti[colonne] = dates
 
         if non_convertibles.any():
-            anomalies[colonne] = list(soumissions.index[non_convertibles])
+            anomalies[colonne] = soumissions.index[non_convertibles].tolist()
 
     return converti, anomalies
 
 
-# ---------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------
 # BILAN DE LA COLLECTE
-# ---------------------------------------------------------------------------
-
-
+# ----------------------------------------------------------------------------------------
 
 def bilan_taille_collecte(soumissions):
-    """Compare la taille de la collecte à la taille minimale et à la taille cible souhaitée.
-    """
+    """Compare la taille de la collecte à la taille minimale et à la taille cible souhaitée."""
     nombre = len(soumissions)
     taille_minimale = CONDITIONS_COLLECTE["taille_minimale_collecte"]
     taille_cible = CONDITIONS_COLLECTE["taille_cible_collecte"]
@@ -245,8 +241,7 @@ def bilan_taille_collecte(soumissions):
 
 
 def convertir_reponses_en_codes(soumissions, variable):
-    """Convertit les réponses de la colonne indiquée du DataFrame en codes définis dans config.py.
-    """
+    """Convertit les réponses de la colonne indiquée du DataFrame en codes définis dans config.py."""
     table = {
         _normaliser_texte(texte): code
         for texte, code in CODES_REPONSES[variable].items()
@@ -262,8 +257,7 @@ def convertir_reponses_en_codes(soumissions, variable):
 
 
 def detecter_ecarts_choix_questionnaire(soumissions):
-    """Repère, dans le DataFrame, les réponses qui ne correspondent pas aux choix du questionnaire diffusé.
-    """
+    """Repère, dans le DataFrame, les réponses qui ne correspondent pas aux choix du questionnaire diffusé."""
     ecarts = {}
 
     for variable in CODES_REPONSES:
@@ -284,8 +278,7 @@ def detecter_ecarts_choix_questionnaire(soumissions):
 
 
 def bilan_diversite(soumissions):
-    """Compare la répartition des soumissions du DataFrame aux proportions minimales attendues.
-    """
+    """Compare la répartition des soumissions du DataFrame aux proportions minimales attendues."""
     nombre = len(soumissions)
 
     part_minimale_groupe = CONDITIONS_COLLECTE[

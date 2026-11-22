@@ -384,7 +384,7 @@ def verifier_configuration():
         "Les bornes de l'échelle de notation sont incohérentes."
     )
 
-    # Seuil strictement supérieur au minimum : sinon tous les répondants seraient « satisfaits ».
+    # Seuil strictement supérieur au minimum : sinon tous les répondants auraient une satisfaction « élevée ».
     assert ECHELLE_MIN < SEUIL_SATISFACTION <= ECHELLE_MAX, (
         "Le seuil de satisfaction doit être supérieur au minimum de l'échelle "
         "et ne pas dépasser son maximum."
