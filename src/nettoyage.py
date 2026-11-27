@@ -13,7 +13,6 @@ import pandas as pd
 
 from src.config import (
     COLONNE_CIBLE,
-    COLONNE_RECENCE_DERNIERE_COMMANDE,
     ECHELLE_MAX,
     ECHELLE_MIN,
     FORMAT_DATE,
@@ -33,6 +32,7 @@ from src.exploration_initiale import (
     POINT_VALEUR_HORS_PLAGE,
     POINT_VALEUR_MANQUANTE_OBLIGATOIRE,
     POINT_VALEUR_NON_CONVERTIBLE,
+    _part,
     convertir_colonnes_numeriques,
     detecter_donnees_personnelles,
     detecter_doublons,
@@ -81,7 +81,6 @@ POINTS_SANS_REGLE = {
 }
 
 
-
 # Décision et justification de chaque point traité par le nettoyage.
 DECISIONS_NETTOYAGE = {
     "valeurs_a_examiner": {
@@ -90,25 +89,23 @@ DECISIONS_NETTOYAGE = {
         "justification": (
             "Une valeur inhabituelle n'est pas forcément fausse.\n"
             "Retirer ces soumissions appauvrirait un échantillon déjà petit."
-            ),
-            },
+        ),
+    },
     "derniere_commande_apres_la_soumission": {
         "point": LIBELLES_INCOHERENCES["derniere_commande_apres_la_soumission"],
         "decision": "Neutralisation de la date de dernière commande\n(valeur rendue manquante)",
-        "justification": (
-            "La date de la dernière commande est chronologiquement impossible. Cette information est neutralisée."
-            ),
-            },
+        "justification": "La date de la dernière commande est chronologiquement impossible. Cette information est neutralisée.",
+    },
     "problemes_plus_nombreux_que_commandes": {
         "point": LIBELLES_INCOHERENCES["problemes_plus_nombreux_que_commandes"],
         "decision": "Neutralisation du nombre de problèmes \n(valeur rendue manquante)",
-       "justification": (
-    "Contrairement aux cas où le nombre et la date des commandes se contredisent,"
-    " l'incohérence, ici, concerne une information détaillée (le nombre de problèmes) "
-    "et une information générale (le nombre total de commandes)."
-    " Pour préserver l'information générale, "
-    "seul le nombre de problèmes est rendu manquant. "
-    ),
+        "justification": (
+            "Contrairement aux cas où le nombre et la date des commandes se contredisent,"
+            " l'incohérence, ici, concerne une information détaillée (le nombre de problèmes) "
+            "et une information générale (le nombre total de commandes)."
+            " Pour préserver l'information générale, "
+            "seul le nombre de problèmes est rendu manquant. "
+        ),
     },
     "aucune_commande_mais_derniere_commande_recente": {
         "point": LIBELLES_INCOHERENCES["aucune_commande_mais_derniere_commande_recente"],
@@ -116,7 +113,7 @@ DECISIONS_NETTOYAGE = {
         "justification": (
             "Les deux réponses sont directement contradictoires.\n"
             "On ne dispose d'aucun élément permettant de privilégier l'une des deux valeurs."
-            ),
+        ),
     },
     "commandes_mais_derniere_commande_ancienne": {
         "point": LIBELLES_INCOHERENCES["commandes_mais_derniere_commande_ancienne"],
@@ -124,7 +121,6 @@ DECISIONS_NETTOYAGE = {
         "justification": (
             "Les deux réponses sont directement contradictoires.\n"
             "On ne dispose d'aucun élément permettant de privilégier l'une des deux valeurs."
-
         ),
     },
     "grand_ecart_satisfaction_reutilisation": {
@@ -141,8 +137,8 @@ DECISIONS_NETTOYAGE = {
         "justification": (
             "Donner la même note à tous les critères est possible :\n "
             "rien ne prouve que ces réponses soient fausses. "
-            ),
-            },
+        ),
+    },
     REGLE_DOUBLON_PROBABLE: {
         "point": POINT_DOUBLON_PROBABLE,
         "decision": "Conservation de la première soumission et retrait de la seconde",
@@ -150,17 +146,17 @@ DECISIONS_NETTOYAGE = {
             "Deux soumissions identiques, commentaires compris, apportent deux fois la même information.\n "
             "Les garder toutes les deux risquerait de placer une copie dans les données d'entraînement "
             "et l'autre dans les données de test."
-            ),
-            },
+        ),
+    },
     REGLE_DONNEES_PERSONNELLES: {
         "point": POINT_DONNEE_PERSONNELLE,
         "decision": f"Remplacement des données personnelles par {TEXTE_MASQUE} dans le commentaire",
         "justification": (
             "Le questionnaire est anonyme. \n Le reste du commentaire est conservé. "
             "on retire seulement l'élément."
-            ),
-            },
-            }
+        ),
+    },
+}
 
 
 # ----------------------------------------------------------------------------------------
@@ -176,7 +172,7 @@ def _texte_valeur(valeur):
 
 def _ligne_journal(regle, index, colonne, avant, apres, action):
     """Fabrique une ligne du journal des modifications."""
-    return dict(zip(COLONNES_JOURNAL, (regle, index, colonne, avant, apres, action)))
+    return dict(zip(COLONNES_JOURNAL, (regle, index, colonne, avant, apres, action), strict=True))
 
 
 def _masquer_elements_personnels(texte):
@@ -221,11 +217,6 @@ def _exiger_donnees_traitables(points):
             "Le nettoyage n'a aucune règle pour :\n" + "\n".join(problemes)
             + "\nChoisir une règle pour ces valeurs avant de nettoyer."
         )
-
-
-def _part(nombre, total):
-    """Calcule une part, égale à 0 quand il n'y a aucune soumission."""
-    return nombre / total if total else 0.0
 
 
 def _compter_notes(soumissions):
@@ -338,12 +329,10 @@ def nettoyer_soumissions(soumissions):
             if nombre == 0:
                 continue
             nettoyees.at[index, colonne] = nouveau_texte
-            for _ in range(nombre):
-                lignes.append(
-                    _ligne_journal(
-                        REGLE_DONNEES_PERSONNELLES, index, colonne, TEXTE_ELEMENT_MASQUE, TEXTE_MASQUE, ACTION_MASQUAGE
-                    )
-                )
+            lignes.extend(
+                _ligne_journal(REGLE_DONNEES_PERSONNELLES, index, colonne, TEXTE_ELEMENT_MASQUE, TEXTE_MASQUE, ACTION_MASQUAGE)
+                for _ in range(nombre)
+            )
 
     return nettoyees.drop(index=retirees), pd.DataFrame(lignes, columns=COLONNES_JOURNAL)
 
@@ -366,8 +355,7 @@ def variation_apres_nettoyage(avant, apres):
     variations = {}
 
     for ligne in avant.index:
-        variation = 100 * _part(apres.loc[ligne] - avant.loc[ligne], avant.loc[ligne])
-        variation = round(variation, 1)
+        variation = round(100 * _part(apres.loc[ligne] - avant.loc[ligne], avant.loc[ligne]), 1)
         # Une variation arrondie à zéro (même négative) s'écrit « 0.0% » : « -0.0% » ne s'affiche jamais.
         variations[ligne] = f"{variation:+.1f}%" if variation else "0.0%"
 
@@ -387,13 +375,14 @@ def bilan_nettoyage(soumissions, nettoyees, journal):
 
     notes_avant = _compter_notes(soumissions)
     notes_apres = _compter_notes(nettoyees)
+    avec_valeur_neutralisee = neutralisations["index"].nunique()
 
     return {
         "soumissions_avant": len(soumissions),
         "soumissions_apres": len(nettoyees),
         "soumissions_retirees": int((journal["action"] == ACTION_RETRAIT).sum()),
-        "soumissions_avec_valeur_neutralisee": neutralisations["index"].nunique(),
-        "part_soumissions_avec_valeur_neutralisee": _part(neutralisations["index"].nunique(), len(soumissions)),
+        "soumissions_avec_valeur_neutralisee": avec_valeur_neutralisee,
+        "part_soumissions_avec_valeur_neutralisee": _part(avec_valeur_neutralisee, len(soumissions)),
         "valeurs_neutralisees": pd.Series(
             {
                 colonne: int((neutralisations["colonne"] == colonne).sum())

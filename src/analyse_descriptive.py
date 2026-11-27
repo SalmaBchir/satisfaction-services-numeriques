@@ -34,7 +34,7 @@ sont définis une seule fois, dans config.py.
 
 import re
 import unicodedata
-from functools import lru_cache
+from functools import cache
 from itertools import combinations
 from math import sqrt
 from numbers import Integral
@@ -61,7 +61,6 @@ from src.config import (
     NATURE_QUALITATIVE_NOMINALE,
     NATURES_VARIABLES,
     NATURES_VARIABLES_DERIVEES,
-    NIVEAUX_COUVERTURE,
     ORDRE_ORDINAL,
     SEUIL_SATISFACTION,
     SEUILS_QUALIFICATION_CORRELATION,
@@ -79,6 +78,7 @@ from src.config import (
 from src.exploration_initiale import (
     _classer_valeurs,
     _extraire_valeurs_valides,
+    _part,
     convertir_colonnes_numeriques,
 )
 
@@ -218,11 +218,6 @@ COLONNES_RELATION_CANDIDATES = [
 # OUTILS INTERNES
 # ----------------------------------------------------------------------------------------
 
-def _part(nombre, total):
-    """Calcule une part, égale à 0 quand il n'y a aucune soumission."""
-    return nombre / total if total else 0.0
-
-
 def _serie_tranches_age(soumissions):
     """Classe l'âge de chaque soumission dans les tranches de config.py ; les âges invalides n'ont pas de tranche."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
@@ -263,16 +258,6 @@ def _repartition_en_tranches(tranches, etiquettes):
             "effectif": effectifs + [len(tranches) - valides],
             "part": [_part(effectif, valides) for effectif in effectifs] + [float("nan")],
         }
-    )
-
-
-def _notes_grille(soumissions):
-    """Rassemble les notes valides des neuf critères de la grille ; une note invalide ou absente est manquante."""
-    numeriques, _ = convertir_colonnes_numeriques(soumissions)
-
-    return pd.DataFrame(
-        {colonne: _extraire_valeurs_valides(numeriques, colonne) for colonne in VARIABLES_GRILLE_EVALUATION},
-        index=soumissions.index,
     )
 
 
@@ -434,15 +419,9 @@ def tableau_notes(soumissions):
     lignes = {}
 
     for colonne in VARIABLES_ORDINALES_LIKERT:
-        valeurs = numeriques[colonne]
-        hors_bornes, non_entiere = _classer_valeurs(valeurs, colonne)
-        hors_plage = hors_bornes | non_entiere
-        valides = valeurs[valeurs.notna() & ~hors_plage]
+        valides = _extraire_valeurs_valides(numeriques, colonne)
 
-        ligne = {
-            note: int((valides == note).sum())
-            for note in range(ECHELLE_MIN, ECHELLE_MAX + 1)
-        }
+        ligne = {note: int((valides == note).sum()) for note in range(ECHELLE_MIN, ECHELLE_MAX + 1)}
         ligne["manquantes"] = int(soumissions[colonne].isna().sum())
         ligne["absence_autorisee"] = "oui" if colonne in VARIABLES_FACULTATIVES else "non"
         ligne["mediane"] = valides.median()
@@ -620,7 +599,7 @@ def moyenne_criteres(soumissions):
 
     La moyenne est manquante dès qu'une des neuf notes est manquante ou invalide : elle n'est jamais calculée sur moins de neuf notes.
     """
-    moyenne = _notes_grille(soumissions).mean(axis=1, skipna=False)
+    moyenne = valeurs_numeriques_valides(soumissions, VARIABLES_GRILLE_EVALUATION).mean(axis=1, skipna=False)
     moyenne.name = COLONNE_MOYENNE_CRITERES
     return moyenne
 
@@ -668,7 +647,7 @@ def matrice_spearman_criteres(soumissions):
 
     Chaque corrélation utilise les soumissions où les deux notes sont présentes (voir correlation_spearman).
     """
-    notes = _notes_grille(soumissions)
+    notes = valeurs_numeriques_valides(soumissions, VARIABLES_GRILLE_EVALUATION)
     criteres = list(notes.columns)
     matrice = pd.DataFrame(float("nan"), index=criteres, columns=criteres)
 
@@ -916,7 +895,7 @@ def normaliser_commentaire(texte):
     return re.sub(r"[^a-z0-9]+", " ", sans_accent).strip()
 
 
-@lru_cache(maxsize=None)
+@cache
 def _motif_des_mots_cles(mots_cles):
     """Fabrique l'expression qui cherche des mots-clés entiers, avec un « s » ou un « x » final facultatif."""
     mots = "|".join(re.escape(mot) for mot in sorted(mots_cles, key=len, reverse=True))
@@ -1083,34 +1062,6 @@ def satisfaction_selon_theme(soumissions):
     return pd.DataFrame(lignes, columns=COLONNES_COMPARAISON)
 
 
-def couverture_des_themes(soumissions):
-    """Répartit les thèmes selon leur couverture par la grille d'évaluation et compte les commentaires qui abordent chaque niveau.
-
-    Pour chaque niveau de couverture (config.py : NIVEAUX_COUVERTURE), renvoie le nombre de thèmes et leurs noms, puis, pour
-    chaque question, le nombre de commentaires qui abordent au moins un thème de ce niveau et sa part parmi les commentaires
-    renseignés. Un commentaire peut aborder des thèmes de plusieurs niveaux : les effectifs des niveaux ne s'additionnent pas.
-    """
-    themes_trouves = {colonne: _themes_par_commentaire(soumissions, colonne) for colonne in VARIABLES_TEXTUELLES}
-    lignes = []
-
-    for niveau in NIVEAUX_COUVERTURE:
-        themes_du_niveau = [theme for theme in THEMES_COMMENTAIRES if COUVERTURE_THEMES_PAR_LA_GRILLE[theme]["niveau"] == niveau]
-        ligne = {
-            "couvert_par_la_grille": niveau,
-            "nombre_themes": len(themes_du_niveau),
-            "themes": " ; ".join(themes_du_niveau),
-        }
-
-        for colonne in VARIABLES_TEXTUELLES:
-            effectif = sum(any(theme in themes for theme in themes_du_niveau) for themes in themes_trouves[colonne])
-            ligne[f"{colonne}_effectif"] = effectif
-            ligne[f"{colonne}_part"] = _part(effectif, len(themes_trouves[colonne]))
-
-        lignes.append(ligne)
-
-    return pd.DataFrame(lignes)
-
-
 def _est_sans_theme_connu(texte):
     """Dit si un commentaire entier est connu pour n'aborder aucun thème : un commentaire de COMMENTAIRES_SANS_THEME, ou un texte sans lettre ni chiffre."""
     normalise = normaliser_commentaire(texte)
@@ -1130,7 +1081,7 @@ def commentaires_sans_theme(soumissions):
     for colonne in VARIABLES_TEXTUELLES:
         textes = _commentaires_renseignes(soumissions, colonne)
         themes_trouves = _themes_par_commentaire(soumissions, colonne)
-        sans_theme = [texte for texte, themes in zip(textes, themes_trouves) if not themes]
+        sans_theme = [texte for texte, themes in zip(textes, themes_trouves, strict=True) if not themes]
         sans_theme_connu = sum(1 for texte in sans_theme if _est_sans_theme_connu(texte))
         a_examiner = len(sans_theme) - sans_theme_connu
 

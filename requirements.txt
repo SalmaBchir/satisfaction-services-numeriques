@@ -1,3 +1,4 @@
+# Python 3.10 ou plus (poste de Salma Bchir : 3.12.10)
 pandas>=2.2
 numpy>=1.26
 matplotlib>=3.8

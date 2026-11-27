@@ -110,6 +110,11 @@ def _extraire_valeurs_valides(numeriques, colonne):
     return valeurs[valeurs.notna() & ~(hors_bornes | non_entiere)]
 
 
+def _part(nombre, total):
+    """Calcule une part, égale à 0 quand il n'y a aucune soumission."""
+    return nombre / total if total else 0.0
+
+
 def _exiger_dates_converties(soumissions):
     """Vérifie que les dates du DataFrame ont été converties."""
     for colonne in VARIABLES_TEMPORELLES:
@@ -537,7 +542,7 @@ def compter_soumissions_distinctes(soumissions, synthese):
     anomalies, vigilance = set(), set()
 
     for tableau in synthese.values():
-        for nature, indices in zip(tableau["Nature"], tableau["Index des lignes dans le DataFrame"]):
+        for nature, indices in zip(tableau["Nature"], tableau["Index des lignes dans le DataFrame"], strict=True):
             if nature == NATURE_ANOMALIE:
                 anomalies.update(indices)
             elif nature == NATURE_VIGILANCE:
@@ -578,7 +583,7 @@ def _lister_exclusions_par_point(soumissions, synthese):
 
     for tableau in synthese.values():
         for nature, point, indices in zip(
-            tableau["Nature"], tableau["Point repéré"], tableau["Index des lignes dans le DataFrame"]
+            tableau["Nature"], tableau["Point repéré"], tableau["Index des lignes dans le DataFrame"], strict=True
         ):
             if nature not in exclusions:
                 continue

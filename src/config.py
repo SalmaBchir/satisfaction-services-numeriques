@@ -581,8 +581,6 @@ COMMENTAIRES_SANS_THEME = [
 # Un critère de la grille n'est rattaché qu'à un seul thème, sauf qualite_service (livraison et service client) :
 # facilite_navigation relève de la recherche, temps_reponse (affichage, recherche, paiement) de l'utilisation du site.
 # Cette couverture sert à interpréter les thèmes ; leur éventuel usage comme variables du modèle se décide après leur analyse.
-NIVEAUX_COUVERTURE = ["Oui", "Partiellement", "Non"]
-
 COUVERTURE_THEMES_PAR_LA_GRILLE = {
     "Livraison et réception des commandes": {
         "niveau": "Oui",

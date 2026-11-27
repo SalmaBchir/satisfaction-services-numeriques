@@ -41,7 +41,6 @@ from src.config import (  # noqa: E402
     NATURES_VARIABLES,
     NATURES_VARIABLES_DERIVEES,
     NB_COLONNES_ATTENDU,
-    NIVEAUX_COUVERTURE,
     NOMS_COLONNES_DATAFRAME,
     ORDRE_ORDINAL,
     PLAGES_VALIDES,
@@ -96,13 +95,13 @@ def verifier_dictionnaire():
 
     # Nature : début du texte attendu dans le dictionnaire, selon la famille définie dans config.py.
     nature_attendue = {}
-    nature_attendue.update({c: "Date" for c in VARIABLES_TEMPORELLES})
-    nature_attendue.update({c: "Quantitative discrète" for c in VARIABLES_QUANTITATIVES_DISCRETES})
-    nature_attendue.update({c: "Quantitative continue" for c in VARIABLES_QUANTITATIVES_CONTINUES})
-    nature_attendue.update({c: "Qualitative ordinale" for c in VARIABLES_ORDINALES_LIKERT})
-    nature_attendue.update({c: "Qualitative nominale" for c in VARIABLES_QUALITATIVES_NOMINALES})
-    nature_attendue.update({c: "Qualitative ordinale" for c in VARIABLES_QUALITATIVES_ORDINALES})
-    nature_attendue.update({c: "Texte" for c in VARIABLES_TEXTUELLES})
+    nature_attendue.update(dict.fromkeys(VARIABLES_TEMPORELLES, "Date"))
+    nature_attendue.update(dict.fromkeys(VARIABLES_QUANTITATIVES_DISCRETES, "Quantitative discrète"))
+    nature_attendue.update(dict.fromkeys(VARIABLES_QUANTITATIVES_CONTINUES, "Quantitative continue"))
+    nature_attendue.update(dict.fromkeys(VARIABLES_ORDINALES_LIKERT, "Qualitative ordinale"))
+    nature_attendue.update(dict.fromkeys(VARIABLES_QUALITATIVES_NOMINALES, "Qualitative nominale"))
+    nature_attendue.update(dict.fromkeys(VARIABLES_QUALITATIVES_ORDINALES, "Qualitative ordinale"))
+    nature_attendue.update(dict.fromkeys(VARIABLES_TEXTUELLES, "Texte"))
 
     for ligne in lignes:
         variable = ligne["variable"]
@@ -313,9 +312,6 @@ def verifier_parametres_analyse_descriptive():
             f"Réponse sans thème connu « {reponse} » : attendue en minuscules, sans accent ni ponctuation, avec des espaces simples."
         )
 
-    assert NIVEAUX_COUVERTURE == ["Oui", "Partiellement", "Non"], (
-        f"Niveaux de couverture inattendus : {NIVEAUX_COUVERTURE}."
-    )
     assert list(COUVERTURE_THEMES_PAR_LA_GRILLE) == list(THEMES_COMMENTAIRES), (
         "Chaque thème des commentaires doit avoir sa couverture par la grille, dans le même ordre."
     )
@@ -324,7 +320,7 @@ def verifier_parametres_analyse_descriptive():
         assert set(couverture) == {"niveau", "variables", "critere"}, (
             f"Couverture du thème « {theme} » : clés inattendues {sorted(couverture)}."
         )
-        assert couverture["niveau"] in NIVEAUX_COUVERTURE, (
+        assert couverture["niveau"] in ("Oui", "Partiellement", "Non"), (
             f"Couverture du thème « {theme} » : niveau « {couverture['niveau']} » inconnu."
         )
         assert set(couverture["variables"]) <= set(VARIABLES_GRILLE_EVALUATION), (
