@@ -49,6 +49,7 @@ from src.nettoyage import (  # noqa: E402
     reperer_points,
     resumer_decisions,
     resumer_points_sans_regle,
+    variation_apres_nettoyage,
 )
 
 
@@ -473,6 +474,30 @@ def verifier_decisions():
     for regle, colonnes in COLONNES_NEUTRALISEES.items():
         assert colonnes and all(colonne in NOMS_COLONNES_DATAFRAME for colonne in colonnes), f"Colonnes inconnues pour {regle}."
 
+    # Chaque règle qui neutralise des valeurs le dit dans sa décision : elle nomme chaque valeur rendue manquante (la récence, variable
+    # dérivée de date_derniere_commande, devient alors elle aussi manquante, ce que le notebook 04 explique). Une règle qui ne neutralise
+    # rien ne parle pas de valeur rendue manquante.
+    libelles_neutralises = {
+        "date_derniere_commande": "date de dernière commande",
+        "nombre_commandes_12_mois": "nombre de commandes",
+        "nombre_problemes_12_mois": "nombre de problèmes",
+    }
+    assert {colonne for colonnes in COLONNES_NEUTRALISEES.values() for colonne in colonnes} == set(libelles_neutralises), (
+        "Les colonnes neutralisées par les règles ne sont pas celles dont le test connaît le libellé."
+    )
+    for regle, decision in DECISIONS_NETTOYAGE.items():
+        texte = " ".join(decision["decision"].split())
+        if regle in COLONNES_NEUTRALISEES:
+            assert texte.startswith("Neutralisation") and "manquante" in texte, (
+                f"Règle {regle} : la décision doit dire que les valeurs sont neutralisées (rendues manquantes) : {texte}"
+            )
+            for colonne in COLONNES_NEUTRALISEES[regle]:
+                assert libelles_neutralises[colonne] in texte, (
+                    f"Règle {regle} : la décision doit nommer la valeur neutralisée « {libelles_neutralises[colonne]} » ({colonne}) : {texte}"
+                )
+        else:
+            assert "manquante" not in texte, f"Point {regle} : aucune valeur n'est neutralisée, la décision ne parle pas de valeur manquante : {texte}"
+
     # Les points du nettoyage sont ceux de la synthèse de l'exploration (mêmes libellés).
     synthese = synthese_anomalies(soumissions, {})
     points_exploration = {point for tableau in synthese.values() for point in tableau["Point repéré"]}
@@ -594,6 +619,54 @@ def verifier_part_du_total():
     print("OK : nombre et part du total (nombre suivi de sa part entre parenthèses, sans division par zéro).")
 
 
+def verifier_variation_apres_nettoyage():
+    """Variation en pourcentage du nombre de soumissions de chaque ligne, entre avant et après nettoyage."""
+    # Une ligne passe de 2 à 1 soumission (-50 %), l'autre ne change pas, la dernière passe de 4 à 5 (+25 %).
+    avant = pd.Series([2, 4, 4], index=["a", "b", "c"])
+    apres = pd.Series([1, 4, 5], index=["a", "b", "c"])
+    copies = avant.copy(), apres.copy()
+    resultat = variation_apres_nettoyage(avant, apres)
+
+    assert resultat.tolist() == ["-50.0%", "0.0%", "+25.0%"], f"Variations inattendues : {resultat.tolist()}."
+    assert resultat.index.equals(avant.index), "Le résultat garde l'index des lignes reçues."
+    assert avant.equals(copies[0]) and apres.equals(copies[1]), "Les nombres reçus ne doivent pas être modifiés."
+
+    # Une ligne dont le nombre ne change pas vaut 0 %, même si le total des autres lignes diminue.
+    assert variation_apres_nettoyage(pd.Series([23, 205]), pd.Series([23, 204])).tolist() == ["0.0%", "-0.5%"], (
+        "23 -> 23 : 0 % ; 205 -> 204 : -1 / 205 = -0,49 %, arrondi à -0,5 %."
+    )
+    # Retirer la moitié de chaque ligne : -50 % partout (la variation porte sur les nombres, pas sur les parts).
+    assert variation_apres_nettoyage(pd.Series([10, 20]), pd.Series([5, 10])).tolist() == ["-50.0%", "-50.0%"], (
+        "La variation se calcule sur le nombre de soumissions de chaque ligne, divisé par son nombre avant nettoyage."
+    )
+
+    # Un zéro négatif ne s'affiche jamais : 100 000 -> 99 999 varie de -0,001 %.
+    assert variation_apres_nettoyage(pd.Series([100000]), pd.Series([99999])).tolist() == ["0.0%"], (
+        "Une variation arrondie à zéro s'écrit « 0.0% », sans signe."
+    )
+
+    # Une ligne sans soumission avant nettoyage : 0 %, sans division par zéro.
+    assert variation_apres_nettoyage(pd.Series([0, 5]), pd.Series([0, 5])).tolist() == ["0.0%", "0.0%"], (
+        "Sans soumission avant nettoyage : une variation nulle, sans division par zéro."
+    )
+
+    # Les tableaux du notebook : les notes de bilan_de_reference (10 soumissions avant, 9 après : la note 5 perd un doublon).
+    soumissions = bilan_de_reference()
+    nettoyees, journal = nettoyer_soumissions(soumissions)
+    bilan = bilan_nettoyage(soumissions, nettoyees, journal)
+    notes = variation_apres_nettoyage(bilan["notes_avant"], bilan["notes_apres"])
+    assert notes.index.tolist() == [1, 2, 3, 4, 5] and notes.tolist() == ["0.0%", "0.0%", "0.0%", "0.0%", "-33.3%"], (
+        f"Variations des cinq notes (la note 5 passe de 3 à 2 soumissions : -33,3 %) : {notes.tolist()}."
+    )
+    # Deux niveaux : faible à modérée 4 -> 4 ; élevée 6 -> 5 (-16,7 %).
+    niveaux = variation_apres_nettoyage(bilan["niveaux_avant"], bilan["niveaux_apres"])
+    assert niveaux.index.tolist() == ["faible à modérée", "élevée"] and niveaux.tolist() == ["0.0%", "-16.7%"], (
+        f"Variations des deux niveaux : {niveaux.tolist()}."
+    )
+
+    print("OK : variation après nettoyage (en pourcentage, signe, calculée sur les nombres, zéro sans signe négatif, sans division par zéro).")
+
+
 # ----------------------------------------------------------------------------------------
 # 4. CSV RÉEL (FACULTATIF)
 # ----------------------------------------------------------------------------------------
@@ -680,6 +753,7 @@ def verifier_nettoyage():
     verifier_journal_et_bilan()
     verifier_bilan_sans_modification()
     verifier_part_du_total()
+    verifier_variation_apres_nettoyage()
     verifier_csv_reel()
 
 

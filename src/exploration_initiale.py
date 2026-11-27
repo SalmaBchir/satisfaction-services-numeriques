@@ -15,12 +15,12 @@ import pandas as pd
 from src.config import (
     COLONNE_CIBLE,
     COLONNES_EXCLUES,
-    COLONNES_EXPLICATIVES,
     ECART_SATISFACTION_INTENTION,
     ECHELLE_MAX,
     ECHELLE_MIN,
     MOIS_COHERENCE_COMMANDE,
     MOTIFS_DONNEES_PERSONNELLES,
+    NATURES_VARIABLES,
     NOMS_COLONNES_DATAFRAME,
     PLAGES_VALIDES,
     SEUILS_VIGILANCE,
@@ -28,11 +28,6 @@ from src.config import (
     VARIABLES_ENTIERES,
     VARIABLES_FACULTATIVES,
     VARIABLES_GRILLE_EVALUATION,
-    VARIABLES_ORDINALES_LIKERT,
-    VARIABLES_QUALITATIVES_NOMINALES,
-    VARIABLES_QUALITATIVES_ORDINALES,
-    VARIABLES_QUANTITATIVES_CONTINUES,
-    VARIABLES_QUANTITATIVES_DISCRETES,
     VARIABLES_TEMPORELLES,
     VARIABLES_TEXTUELLES,
 )
@@ -147,35 +142,22 @@ def _commentaire_renseigne(texte):
 # ----------------------------------------------------------------------------------------
 
 def decrire_variables():
-    """Décrit la nature, le rôle et le caractère facultatif de chaque variable."""
-    familles = [
-        ("temporelle", VARIABLES_TEMPORELLES),
-        ("quantitative discrète", VARIABLES_QUANTITATIVES_DISCRETES),
-        ("quantitative continue", VARIABLES_QUANTITATIVES_CONTINUES),
-        ("ordinale (Likert)", VARIABLES_ORDINALES_LIKERT),
-        ("qualitative nominale", VARIABLES_QUALITATIVES_NOMINALES),
-        ("qualitative ordinale", VARIABLES_QUALITATIVES_ORDINALES),
-        ("textuelle", VARIABLES_TEXTUELLES),
-    ]
-    nature = {
-        variable: nom_famille
-        for nom_famille, variables in familles
-        for variable in variables
-    }
+    """Décrit la nature, le rôle et le caractère facultatif de chaque variable.
 
+    Le rôle est « cible » (COLONNE_CIBLE), « exclue » (les autres variables de COLONNES_EXCLUES, config.py) ou « candidate » : une variable candidate
+    n'est pas encore retenue pour le modèle, la sélection vient après l'analyse descriptive.
+    """
     def role(variable):
         if variable == COLONNE_CIBLE:
             return "cible"
         if variable in COLONNES_EXCLUES:
             return "exclue"
-        if variable in COLONNES_EXPLICATIVES:
-            return "explicative"
-        return "commentaire"
+        return "candidate"
 
     return pd.DataFrame(
         {
             "variable": NOMS_COLONNES_DATAFRAME,
-            "nature": [nature[variable] for variable in NOMS_COLONNES_DATAFRAME],
+            "nature": [NATURES_VARIABLES[variable] for variable in NOMS_COLONNES_DATAFRAME],
             "role": [role(variable) for variable in NOMS_COLONNES_DATAFRAME],
             "facultative": [
                 "oui" if variable in VARIABLES_FACULTATIVES else "non"
@@ -293,6 +275,10 @@ def detecter_incoherences(soumissions):
     """Recherche les incohérences entre les variables d'une même soumission.
 
     Les dates doivent avoir été converties au préalable.
+
+    Trois règles portent sur la colonne date_derniere_commande du DataFrame : la date postérieure à la soumission, et les deux
+    contradictions avec le nombre de commandes. Le nettoyage neutralise cette date ; la récence de la dernière commande
+    (recence_derniere_commande_jours, calculée à l'analyse descriptive) est alors manquante pour ces soumissions.
     """
     _exiger_dates_converties(soumissions)
     numeriques, _ = convertir_colonnes_numeriques(soumissions)

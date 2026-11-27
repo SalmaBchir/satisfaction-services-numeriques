@@ -27,15 +27,15 @@ from src.collecte import (  # noqa: E402
 )
 from src.config import (  # noqa: E402
     COLONNE_CIBLE,
+    COLONNES_CANDIDATES,
     COLONNES_EXCLUES,
-    COLONNES_EXPLICATIVES,
     ECART_SATISFACTION_INTENTION,
     FORMAT_HORODATEUR,
+    NATURES_VARIABLES,
     NOMS_COLONNES_DATAFRAME,
     SEUILS_VIGILANCE,
     VARIABLES_FACULTATIVES,
     VARIABLES_GRILLE_EVALUATION,
-    VARIABLES_TEXTUELLES,
 )
 from src.exploration_initiale import (  # noqa: E402
     LIBELLE_ECART_SATISFACTION_INTENTION,
@@ -112,15 +112,20 @@ def verifier_description_variables():
     )
     assert description["role"].value_counts().to_dict() == {
         "cible": 1,
-        "exclue": len(COLONNES_EXCLUES),
-        "explicative": len(COLONNES_EXPLICATIVES),
-        "commentaire": len(VARIABLES_TEXTUELLES),
+        "exclue": len(COLONNES_EXCLUES) - 1,
+        "candidate": len(COLONNES_CANDIDATES),
     }, f"Répartition des rôles inattendue : {description['role'].value_counts().to_dict()}."
 
     lignes = table_par_variable(description)
     assert lignes.loc[COLONNE_CIBLE, "role"] == "cible", "La cible est satisfaction_globale."
-    assert lignes.loc["intention_reutilisation", "role"] == "exclue", "intention_reutilisation est exclue du modèle."
-    assert lignes.loc["points_forts", "role"] == "commentaire", "Un commentaire libre a le rôle « commentaire »."
+    assert lignes.loc["horodateur", "role"] == "exclue", "L'horodateur est exclu des variables explicatives."
+    assert lignes.loc["intention_reutilisation", "role"] == "exclue", (
+        "intention_reutilisation est exclue des variables explicatives (elle reste étudiée dans l'analyse descriptive)."
+    )
+    for commentaire in ("points_forts", "points_faibles"):
+        assert lignes.loc[commentaire, "role"] == "candidate", (
+            f"{commentaire} (commentaire libre) reste candidat : son usage se décide après l'analyse de ses thèmes."
+        )
 
     natures = {
         "horodateur": "temporelle",
@@ -133,6 +138,11 @@ def verifier_description_variables():
     }
     for variable, nature in natures.items():
         assert lignes.loc[variable, "nature"] == nature, f"Nature de {variable} : « {nature} » attendue."
+
+    # Les libellés viennent de config.py (NATURES_VARIABLES) : une seule définition pour les notebooks 02 et 04.
+    assert description.set_index("variable")["nature"].to_dict() == NATURES_VARIABLES, (
+        "La nature de chaque variable doit être celle de NATURES_VARIABLES (config.py)."
+    )
 
     facultatives = lignes.index[lignes["facultative"] == "oui"].tolist()
     assert facultatives == VARIABLES_FACULTATIVES, f"Variables facultatives inattendues : {facultatives}."

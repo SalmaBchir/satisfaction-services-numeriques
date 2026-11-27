@@ -13,6 +13,7 @@ import pandas as pd
 
 from src.config import (
     COLONNE_CIBLE,
+    COLONNE_RECENCE_DERNIERE_COMMANDE,
     ECHELLE_MAX,
     ECHELLE_MIN,
     FORMAT_DATE,
@@ -79,53 +80,58 @@ POINTS_SANS_REGLE = {
     "valeurs_hors_plage": POINT_VALEUR_HORS_PLAGE,
 }
 
-# Décision et justification de chaque point traité par le nettoyage, dans l'ordre de présentation.
+
+
+# Décision et justification de chaque point traité par le nettoyage.
 DECISIONS_NETTOYAGE = {
     "valeurs_a_examiner": {
         "point": POINT_VALEUR_A_EXAMINER,
         "decision": "Conservation en l'état",
         "justification": (
-            "Une valeur inhabituelle n'est pas forcément fausse. "
+            "Une valeur inhabituelle n'est pas forcément fausse.\n"
             "Retirer ces soumissions appauvrirait un échantillon déjà petit."
-        ),
-    },
+            ),
+            },
     "derniere_commande_apres_la_soumission": {
         "point": LIBELLES_INCOHERENCES["derniere_commande_apres_la_soumission"],
-        "decision": "Neutralisation de la date de dernière commande",
+        "decision": "Neutralisation de la date de dernière commande\n(valeur rendue manquante)",
         "justification": (
-            "On ne connaît pas la vraie date : on la rend manquante et on garde le reste des réponses."
-        ),
-    },
+            "La date de la dernière commande est chronologiquement impossible. Cette information est neutralisée."
+            ),
+            },
     "problemes_plus_nombreux_que_commandes": {
         "point": LIBELLES_INCOHERENCES["problemes_plus_nombreux_que_commandes"],
-        "decision": "Neutralisation du nombre de problèmes",
-        "justification": (
-            "On ne plafonne pas le nombre de problèmes au nombre de commandes déclarées, "
-            "car on ne sait pas laquelle des deux réponses est incorrecte. "
-            "On rend le nombre de problèmes manquant et on conserve le reste de la soumission."
-        ),
+        "decision": "Neutralisation du nombre de problèmes \n(valeur rendue manquante)",
+       "justification": (
+    "Contrairement aux cas où le nombre et la date des commandes se contredisent,"
+    " l'incohérence, ici, concerne une information détaillée (le nombre de problèmes) "
+    "et une information générale (le nombre total de commandes)."
+    " Pour préserver l'information générale, "
+    "seul le nombre de problèmes est rendu manquant. "
+    ),
     },
     "aucune_commande_mais_derniere_commande_recente": {
         "point": LIBELLES_INCOHERENCES["aucune_commande_mais_derniere_commande_recente"],
-        "decision": "Neutralisation du nombre de commandes et de la date de dernière commande",
+        "decision": "Neutralisation du nombre de commandes et de la date de dernière commande\n(valeurs rendues manquantes)",
         "justification": (
-            "Les deux réponses se contredisent et on ne sait pas laquelle est fausse : "
-            "on rend les deux manquantes et on garde le reste des réponses."
-        ),
+            "Les deux réponses sont directement contradictoires.\n"
+            "On ne dispose d'aucun élément permettant de privilégier l'une des deux valeurs."
+            ),
     },
     "commandes_mais_derniere_commande_ancienne": {
         "point": LIBELLES_INCOHERENCES["commandes_mais_derniere_commande_ancienne"],
-        "decision": "Neutralisation du nombre de commandes et de la date de dernière commande",
+        "decision": "Neutralisation du nombre de commandes et de la date de dernière commande\n(valeurs rendues manquantes)",
         "justification": (
-            "Les deux réponses se contredisent et on ne sait pas laquelle est fausse : "
-            "on rend les deux manquantes et on garde le reste des réponses."
+            "Les deux réponses sont directement contradictoires.\n"
+            "On ne dispose d'aucun élément permettant de privilégier l'une des deux valeurs."
+
         ),
     },
     "grand_ecart_satisfaction_reutilisation": {
         "point": LIBELLE_ECART_SATISFACTION_INTENTION,
         "decision": "Conservation en l'état",
         "justification": (
-            "Les deux réponses peuvent être sincères : on peut être peu satisfait et vouloir "
+            "Les deux réponses peuvent être sincères :\n on peut être peu satisfait et vouloir "
             "quand même réutiliser le service. Retirer ces soumissions appauvrirait un échantillon déjà petit."
         ),
     },
@@ -133,30 +139,28 @@ DECISIONS_NETTOYAGE = {
         "point": POINT_GRILLE_UNIFORME,
         "decision": "Conservation en l'état",
         "justification": (
-            "Donner la même note à tous les critères est une façon de répondre possible : "
+            "Donner la même note à tous les critères est possible :\n "
             "rien ne prouve que ces réponses soient fausses. "
-            "Les retirer risquerait de déformer la distribution des notes."
-        ),
-    },
+            ),
+            },
     REGLE_DOUBLON_PROBABLE: {
         "point": POINT_DOUBLON_PROBABLE,
         "decision": "Conservation de la première soumission et retrait de la seconde",
         "justification": (
-            "Deux soumissions identiques, commentaires compris, apportent deux fois la même information. "
+            "Deux soumissions identiques, commentaires compris, apportent deux fois la même information.\n "
             "Les garder toutes les deux risquerait de placer une copie dans les données d'entraînement "
             "et l'autre dans les données de test."
-        ),
-    },
+            ),
+            },
     REGLE_DONNEES_PERSONNELLES: {
         "point": POINT_DONNEE_PERSONNELLE,
-        "decision": f"Masquage de l'élément détecté par « {TEXTE_MASQUE} »",
+        "decision": f"Remplacement des données personnelles par {TEXTE_MASQUE} dans le commentaire",
         "justification": (
-            "Une adresse e-mail, un numéro de téléphone ou un lien web peut identifier une personne "
-            "alors que le questionnaire est anonyme. Le reste du commentaire reste utile : "
+            "Le questionnaire est anonyme. \n Le reste du commentaire est conservé. "
             "on retire seulement l'élément."
-        ),
-    },
-}
+            ),
+            },
+            }
 
 
 # ----------------------------------------------------------------------------------------
@@ -351,6 +355,23 @@ def nettoyer_soumissions(soumissions):
 def ajouter_part_du_total(nombres, total):
     """Écrit chaque nombre suivi de sa part du total entre parenthèses, par exemple « 9 (1.8%) »."""
     return nombres.map(lambda nombre: f"{nombre} ({_part(nombre, total):.1%})")
+
+
+def variation_apres_nettoyage(avant, apres):
+    """Calcule, pour chaque ligne, la variation en pourcentage de son nombre de soumissions entre avant et après nettoyage.
+
+    avant et apres : nombre de soumissions de chaque ligne (même index). La variation est écrite avec son signe,
+    par exemple « -0.5% » ; une ligne qui ne change pas vaut « 0.0% », y compris quand elle n'avait aucune soumission.
+    """
+    variations = {}
+
+    for ligne in avant.index:
+        variation = 100 * _part(apres.loc[ligne] - avant.loc[ligne], avant.loc[ligne])
+        variation = round(variation, 1)
+        # Une variation arrondie à zéro (même négative) s'écrit « 0.0% » : « -0.0% » ne s'affiche jamais.
+        variations[ligne] = f"{variation:+.1f}%" if variation else "0.0%"
+
+    return pd.Series(variations)
 
 
 def bilan_nettoyage(soumissions, nettoyees, journal):

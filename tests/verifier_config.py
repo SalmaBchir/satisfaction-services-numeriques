@@ -5,6 +5,7 @@ verifier_config.py : vérifie la cohérence de src/config.py.
 import csv
 import re
 import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -14,40 +15,57 @@ sys.path.insert(0, str(RACINE))
 
 from src.config import (  # noqa: E402
     BORNES_TRANCHES_AGE,
+    BORNES_TRANCHES_RECENCE_JOURS,
     CODES_REPONSES,
+    COLONNE_A_CONTACTE_ASSISTANCE,
     COLONNE_CIBLE,
+    COLONNE_RECENCE_DERNIERE_COMMANDE,
+    COLONNES_CANDIDATES,
     COLONNES_EXCLUES,
-    COLONNES_EXPLICATIVES,
     CONDITIONS_COLLECTE,
+    COUVERTURE_THEMES_PAR_LA_GRILLE,
+    ECART_MINIMAL_THEMES_FORTS_FAIBLES,
     ECART_SATISFACTION_INTENTION,
     ECHELLE_MAX,
     ECHELLE_MIN,
+    EFFECTIF_MINIMAL_COMPARAISON_GROUPES,
     ENCODAGE_CSV,
+    ETIQUETTES_QUALIFICATION_CORRELATION,
     ETIQUETTES_TRANCHES_AGE,
+    ETIQUETTES_TRANCHES_RECENCE,
     FICHIER_DICTIONNAIRE,
     FORMAT_DATE,
     FORMAT_HORODATEUR,
     MOIS_COHERENCE_COMMANDE,
     MOTIFS_DONNEES_PERSONNELLES,
+    NATURES_VARIABLES,
+    NATURES_VARIABLES_DERIVEES,
     NB_COLONNES_ATTENDU,
+    NIVEAUX_COUVERTURE,
     NOMS_COLONNES_DATAFRAME,
     ORDRE_ORDINAL,
     PLAGES_VALIDES,
     RACINE as RACINE_CONFIG,
+    COMMENTAIRES_SANS_THEME,
     SEUIL_SATISFACTION,
+    SEUILS_QUALIFICATION_CORRELATION,
     SEUILS_VIGILANCE,
+    THEMES_COMMENTAIRES,
     VARIABLES_A_ENCODER_NUMERIQUEMENT,
     VARIABLES_DECIMALES_ACCEPTEES,
     VARIABLES_FACULTATIVES,
     VARIABLES_GRILLE_EVALUATION,
     VARIABLES_ORDINALES_LIKERT,
+    VARIABLES_PROFIL,
     VARIABLES_QUALITATIVES,
     VARIABLES_QUALITATIVES_NOMINALES,
     VARIABLES_QUALITATIVES_ORDINALES,
+    VARIABLES_QUANTITATIVES,
     VARIABLES_QUANTITATIVES_CONTINUES,
     VARIABLES_QUANTITATIVES_DISCRETES,
     VARIABLES_TEMPORELLES,
     VARIABLES_TEXTUELLES,
+    VARIABLES_USAGE,
 )
 
 
@@ -67,6 +85,15 @@ def verifier_dictionnaire():
         f"  config.py    : {NOMS_COLONNES_DATAFRAME}"
     )
 
+    # Tranches envisageables pour les graphiques mais non retenues dans le notebook 04 (leurs valeurs brutes sont comparées par Spearman) :
+    # le dictionnaire le dit, pour ne pas laisser penser que ces variables ne sont pas analysées.
+    par_variable = {ligne["variable"]: ligne for ligne in lignes}
+    for variable in ("nombre_commandes_12_mois", "nombre_problemes_12_mois", "duree_session_minutes"):
+        texte = par_variable[variable]["discretisation"]
+        assert "envisageables" in texte and "non retenues dans le notebook 04" in texte and "Spearman" in texte, (
+            f"{variable} : le dictionnaire doit dire que les tranches sont envisageables mais non retenues (valeurs brutes, Spearman) : « {texte} »."
+        )
+
     # Nature : début du texte attendu dans le dictionnaire, selon la famille définie dans config.py.
     nature_attendue = {}
     nature_attendue.update({c: "Date" for c in VARIABLES_TEMPORELLES})
@@ -80,15 +107,13 @@ def verifier_dictionnaire():
     for ligne in lignes:
         variable = ligne["variable"]
 
-        # Rôle : Cible, Exclue, Texte (analysé à part) ou Explicative.
+        # Rôle : Cible, Exclue ou Candidate (la sélection des variables vient après l'analyse descriptive).
         if variable == COLONNE_CIBLE:
             role_attendu = "Cible"
         elif variable in COLONNES_EXCLUES:
             role_attendu = "Exclue"
-        elif variable in VARIABLES_TEXTUELLES:
-            role_attendu = "Texte"
         else:
-            role_attendu = "Explicative"
+            role_attendu = "Candidate"
 
         assert ligne["nature"].startswith(nature_attendue[variable]), (
             f"Nature incohérente pour {variable} : dictionnaire « {ligne['nature']} », "
@@ -98,6 +123,24 @@ def verifier_dictionnaire():
             f"Rôle incohérent pour {variable} : dictionnaire « {ligne['role']} », "
             f"config.py attend « {role_attendu} »."
         )
+
+        # Famille : le rôle du dictionnaire précise « (profil) » ou « (usage) » comme VARIABLES_PROFIL et VARIABLES_USAGE.
+        # La récence est dérivée de date_derniere_commande : c'est cette colonne source qui porte le rôle dans le dictionnaire.
+        source_usage = {
+            "date_derniere_commande" if colonne == COLONNE_RECENCE_DERNIERE_COMMANDE else colonne for colonne in VARIABLES_USAGE
+        }
+        if variable in VARIABLES_PROFIL:
+            assert ligne["role"] == "Candidate (profil)", (
+                f"Rôle incohérent pour {variable} : dictionnaire « {ligne['role']} », attendu « Candidate (profil) » (VARIABLES_PROFIL)."
+            )
+        elif variable in source_usage:
+            assert ligne["role"].startswith("Candidate (usage"), (
+                f"Rôle incohérent pour {variable} : dictionnaire « {ligne['role']} », attendu « Candidate (usage… » (VARIABLES_USAGE)."
+            )
+        else:
+            assert "(profil)" not in ligne["role"] and "(usage" not in ligne["role"], (
+                f"{variable} n'est ni dans VARIABLES_PROFIL ni dans VARIABLES_USAGE : son rôle « {ligne['role']} » ne doit pas les citer."
+            )
 
         # Réponses et codes : « réponse → code / réponse → code » dans la colonne modalites du dictionnaire (CSV).
         if variable in CODES_REPONSES:
@@ -199,6 +242,19 @@ def verifier_dictionnaire():
         f"config.py {MOIS_COHERENCE_COMMANDE}."
     )
 
+    # Variables dérivées : le dictionnaire porte exactement les noms de config.py, et plus les anciens noms.
+    ligne_note_assistance = next(ligne for ligne in lignes if ligne["variable"] == "note_assistance")
+    assert COLONNE_RECENCE_DERNIERE_COMMANDE in ligne_date["encodage"] and "jours_depuis" not in ligne_date["encodage"], (
+        f"L'encodage de date_derniere_commande doit citer {COLONNE_RECENCE_DERNIERE_COMMANDE} (nom de config.py) : {ligne_date['encodage']}."
+    )
+    assert COLONNE_A_CONTACTE_ASSISTANCE in ligne_note_assistance["controle"] and "a_evalue_assistance" not in ligne_note_assistance["controle"], (
+        f"Le contrôle de note_assistance doit citer {COLONNE_A_CONTACTE_ASSISTANCE} (nom de config.py) : {ligne_note_assistance['controle']}."
+    )
+    for nom in (COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_CONTACTE_ASSISTANCE):
+        assert not any(ligne["variable"] == nom for ligne in lignes), (
+            f"{nom} est une variable dérivée : elle n'a pas de ligne propre dans le dictionnaire (une ligne par colonne du DataFrame)."
+        )
+
     # Écart de notes : « écart d’au moins N points » dans la colonne controle de satisfaction_globale et de intention_reutilisation (CSV).
     for variable in (COLONNE_CIBLE, "intention_reutilisation"):
         ligne_notes = next(ligne for ligne in lignes if ligne["variable"] == variable)
@@ -218,8 +274,103 @@ def verifier_dictionnaire():
 
 
 # ----------------------------------------------------------------------------------------
-# 2. COHÉRENCE INTERNE DE CONFIG.PY
+# 2. PARAMÈTRES DE L'ANALYSE DESCRIPTIVE (THÈMES DES COMMENTAIRES, SEUILS)
 # ----------------------------------------------------------------------------------------
+
+def verifier_parametres_analyse_descriptive():
+    """Vérifie les thèmes des commentaires, leur couverture par la grille et les seuils de l'analyse descriptive."""
+    assert THEMES_COMMENTAIRES and all(isinstance(theme, str) and theme for theme in THEMES_COMMENTAIRES), (
+        "THEMES_COMMENTAIRES doit contenir au moins un thème, nommé par un texte non vide."
+    )
+
+    deja_vus = {}
+    for theme, mots_cles in THEMES_COMMENTAIRES.items():
+        assert mots_cles, f"Le thème « {theme} » doit avoir au moins un mot-clé."
+        assert len(set(mots_cles)) == len(mots_cles), f"Le thème « {theme} » contient un mot-clé en double."
+
+        for mot in mots_cles:
+            # Un mot-clé est écrit sous la forme où le commentaire est mis avant la recherche :
+            # minuscules, sans accent, lettres et chiffres séparés par des espaces simples.
+            sans_accent = "".join(
+                caractere for caractere in unicodedata.normalize("NFD", mot) if not unicodedata.combining(caractere)
+            )
+            assert sans_accent == mot and re.fullmatch(r"[a-z0-9]+( [a-z0-9]+)*", mot), (
+                f"Mot-clé « {mot} » (thème « {theme} ») : attendu en minuscules, sans accent ni ponctuation, "
+                "avec des espaces simples."
+            )
+            assert mot not in deja_vus, (
+                f"Le mot-clé « {mot} » est dans deux thèmes (« {deja_vus[mot]} » et « {theme} ») : "
+                "un commentaire serait compté deux fois pour un seul mot."
+            )
+            deja_vus[mot] = theme
+
+    assert COMMENTAIRES_SANS_THEME and len(set(COMMENTAIRES_SANS_THEME)) == len(COMMENTAIRES_SANS_THEME), (
+        "COMMENTAIRES_SANS_THEME doit contenir au moins une réponse, sans doublon."
+    )
+    for reponse in COMMENTAIRES_SANS_THEME:
+        # Une réponse est écrite sous la forme normalisée des commentaires : comparée au commentaire entier, elle doit lui ressembler.
+        assert re.fullmatch(r"[a-z0-9]+( [a-z0-9]+)*", reponse), (
+            f"Réponse sans thème connu « {reponse} » : attendue en minuscules, sans accent ni ponctuation, avec des espaces simples."
+        )
+
+    assert NIVEAUX_COUVERTURE == ["Oui", "Partiellement", "Non"], (
+        f"Niveaux de couverture inattendus : {NIVEAUX_COUVERTURE}."
+    )
+    assert list(COUVERTURE_THEMES_PAR_LA_GRILLE) == list(THEMES_COMMENTAIRES), (
+        "Chaque thème des commentaires doit avoir sa couverture par la grille, dans le même ordre."
+    )
+
+    for theme, couverture in COUVERTURE_THEMES_PAR_LA_GRILLE.items():
+        assert set(couverture) == {"niveau", "variables", "critere"}, (
+            f"Couverture du thème « {theme} » : clés inattendues {sorted(couverture)}."
+        )
+        assert couverture["niveau"] in NIVEAUX_COUVERTURE, (
+            f"Couverture du thème « {theme} » : niveau « {couverture['niveau']} » inconnu."
+        )
+        assert set(couverture["variables"]) <= set(VARIABLES_GRILLE_EVALUATION), (
+            f"Couverture du thème « {theme} » : variables absentes de la grille : "
+            f"{sorted(set(couverture['variables']) - set(VARIABLES_GRILLE_EVALUATION))}."
+        )
+        assert couverture["critere"].strip(), f"Couverture du thème « {theme} » : critère à renseigner."
+
+        if couverture["niveau"] == "Non":
+            assert couverture["variables"] == [] and couverture["critere"] == "Aucun", (
+                f"Le thème « {theme} » n'est pas couvert : aucune variable de la grille, critère « Aucun »."
+            )
+        else:
+            assert couverture["variables"], (
+                f"Le thème « {theme} » est couvert (« {couverture['niveau']} ») : "
+                "il faut au moins une variable de la grille."
+            )
+
+    seuils = SEUILS_QUALIFICATION_CORRELATION
+    assert all(0 < seuil < 1 for seuil in seuils) and seuils == sorted(set(seuils)), (
+        f"Les seuils de qualification des corrélations doivent être strictement croissants et compris entre 0 et 1 : {seuils}."
+    )
+    assert len(ETIQUETTES_QUALIFICATION_CORRELATION) == len(seuils) + 1, (
+        "Il faut une étiquette de plus que de seuils de corrélation."
+    )
+    assert len(set(ETIQUETTES_QUALIFICATION_CORRELATION)) == len(ETIQUETTES_QUALIFICATION_CORRELATION) and all(
+        ETIQUETTES_QUALIFICATION_CORRELATION
+    ), "Les étiquettes de qualification des corrélations doivent être distinctes et non vides."
+
+    assert isinstance(EFFECTIF_MINIMAL_COMPARAISON_GROUPES, int) and EFFECTIF_MINIMAL_COMPARAISON_GROUPES >= 2, (
+        "L'effectif minimal d'un groupe doit être un entier au moins égal à 2."
+    )
+    assert isinstance(ECART_MINIMAL_THEMES_FORTS_FAIBLES, float) and 0 < ECART_MINIMAL_THEMES_FORTS_FAIBLES < 1, (
+        "L'écart minimal entre points forts et points faibles doit être une part strictement comprise entre 0 et 1."
+    )
+
+    print(
+        f"OK : analyse descriptive ({len(THEMES_COMMENTAIRES)} thèmes de commentaires sans mot-clé en double, "
+        f"{len(COMMENTAIRES_SANS_THEME)} réponses sans thème connu, couverture par la grille, seuils de corrélation {seuils}, effectif minimal d'un groupe, écart minimal des thèmes)."
+    )
+
+
+# ----------------------------------------------------------------------------------------
+# 3. COHÉRENCE INTERNE DE CONFIG.PY
+# ----------------------------------------------------------------------------------------
+
 
 def verifier_configuration():
     """Vérifie la cohérence des paramètres définis dans src/config.py."""
@@ -236,7 +387,8 @@ def verifier_configuration():
     # chaque colonne doit appartenir à une seule famille.
     familles = [
         VARIABLES_TEMPORELLES,
-        VARIABLES_A_ENCODER_NUMERIQUEMENT,
+        VARIABLES_QUANTITATIVES,
+        VARIABLES_ORDINALES_LIKERT,
         VARIABLES_QUALITATIVES,
         VARIABLES_TEXTUELLES,
     ]
@@ -258,6 +410,50 @@ def verifier_configuration():
         f"{sorted(set(toutes_les_colonnes) - set(NOMS_COLONNES_DATAFRAME))}"
     )
 
+    # Périmètre quantitatif et variables représentées numériquement : 4 quantitatives + 13 variables de type Likert = 17.
+    assert VARIABLES_QUANTITATIVES == VARIABLES_QUANTITATIVES_DISCRETES + VARIABLES_QUANTITATIVES_CONTINUES, (
+        "Les variables quantitatives sont les comptages puis les mesures."
+    )
+    assert len(VARIABLES_QUANTITATIVES) == 4 and len(VARIABLES_ORDINALES_LIKERT) == 13, (
+        f"4 variables quantitatives et 13 de type Likert attendues : {len(VARIABLES_QUANTITATIVES)} et {len(VARIABLES_ORDINALES_LIKERT)}."
+    )
+    assert VARIABLES_A_ENCODER_NUMERIQUEMENT == VARIABLES_QUANTITATIVES + VARIABLES_ORDINALES_LIKERT and len(VARIABLES_A_ENCODER_NUMERIQUEMENT) == 17, (
+        "Les 17 variables représentées numériquement pour la modélisation sont les 4 quantitatives et les 13 variables de type Likert."
+    )
+    assert not set(VARIABLES_QUANTITATIVES) & set(VARIABLES_ORDINALES_LIKERT), (
+        "Une variable de type Likert est ordinale : elle n'est pas quantitative, même si elle est représentée par des nombres."
+    )
+
+    # Nature de chaque colonne : un seul libellé par colonne, défini dans config.py (utilisé par les notebooks 02 et 04).
+    assert set(NATURES_VARIABLES) == set(NOMS_COLONNES_DATAFRAME) and len(NATURES_VARIABLES) == NB_COLONNES_ATTENDU, (
+        "NATURES_VARIABLES doit donner la nature des 26 colonnes du DataFrame, sans oubli ni doublon."
+    )
+    natures_attendues = {
+        "horodateur": "temporelle",
+        "date_derniere_commande": "temporelle",
+        "nombre_commandes_12_mois": "quantitative discrète",
+        "nombre_problemes_12_mois": "quantitative discrète",
+        "age": "quantitative continue",
+        "duree_session_minutes": "quantitative continue",
+        "aisance_numerique": "ordinale (Likert)",
+        "satisfaction_globale": "ordinale (Likert)",
+        "note_assistance": "ordinale (Likert)",
+        "statut_professionnel": "qualitative nominale",
+        "abonnement": "qualitative nominale",
+        "equipement_numerique": "qualitative nominale",
+        "zone_residence": "qualitative ordinale",
+        "frequence_utilisation": "qualitative ordinale",
+        "points_forts": "textuelle",
+        "points_faibles": "textuelle",
+    }
+    for colonne, nature in natures_attendues.items():
+        assert NATURES_VARIABLES[colonne] == nature, f"Nature de {colonne} : « {NATURES_VARIABLES[colonne]} » (attendu « {nature} »)."
+    assert NATURES_VARIABLES_DERIVEES == {
+        COLONNE_RECENCE_DERNIERE_COMMANDE: "quantitative continue (dérivée)",
+        COLONNE_A_CONTACTE_ASSISTANCE: "qualitative nominale binaire (dérivée)",
+    }, f"Nature des variables dérivées inattendue : {NATURES_VARIABLES_DERIVEES}."
+    assert not set(NATURES_VARIABLES_DERIVEES) & set(NATURES_VARIABLES), "Une variable dérivée n'est pas une colonne du DataFrame."
+
     # Vérification des rôles des variables
     assert COLONNE_CIBLE in NOMS_COLONNES_DATAFRAME, (
         "La variable cible n'existe pas dans la liste des colonnes."
@@ -267,20 +463,72 @@ def verifier_configuration():
         "Une variable exclue n'existe pas dans la liste des colonnes."
     )
 
-    assert COLONNE_CIBLE not in COLONNES_EXCLUES, (
-        "La variable cible ne doit pas figurer parmi les variables exclues."
+    assert COLONNE_CIBLE in COLONNES_EXCLUES, (
+        "La variable cible doit figurer parmi les variables exclues des variables explicatives."
+    )
+    assert COLONNE_CIBLE not in COLONNES_CANDIDATES, (
+        "La variable cible ne doit pas figurer parmi les variables candidates."
     )
 
-    assert COLONNE_CIBLE not in COLONNES_EXPLICATIVES, (
-        "La variable cible ne doit pas figurer parmi les variables explicatives."
+    assert not set(COLONNES_EXCLUES) & set(COLONNES_CANDIDATES), (
+        "Une variable exclue figure parmi les variables candidates."
     )
 
-    assert not set(COLONNES_EXCLUES) & set(COLONNES_EXPLICATIVES), (
-        "Une variable exclue figure parmi les variables explicatives."
+    assert set(COLONNES_CANDIDATES) | set(COLONNES_EXCLUES) == set(NOMS_COLONNES_DATAFRAME), (
+        "Chaque colonne doit être exclue ou candidate."
+    )
+    assert len(COLONNES_CANDIDATES) == len(NOMS_COLONNES_DATAFRAME) - len(COLONNES_EXCLUES), (
+        "Les variables candidates sont toutes les colonnes sauf les variables exclues."
     )
 
-    assert not set(VARIABLES_TEXTUELLES) & set(COLONNES_EXPLICATIVES), (
-        "Une variable textuelle figure parmi les variables explicatives."
+    # Exclusions décidées pour une raison de méthode : la cible, l'horodateur (métadonnée) et l'intention de réutilisation
+    # (mesurée en même temps que la cible, plutôt une conséquence de la satisfaction qu'un facteur explicatif).
+    # Les neuf critères, la note du service client et les commentaires libres restent candidats : ils sont examinés
+    # dans l'analyse descriptive avant d'être retenus ou écartés.
+    assert COLONNES_EXCLUES == [COLONNE_CIBLE, "horodateur", "intention_reutilisation"], (
+        f"Variables exclues inattendues : {COLONNES_EXCLUES}. Toute autre exclusion vient après l'analyse descriptive."
+    )
+    for variable in ("note_assistance", *VARIABLES_GRILLE_EVALUATION, *VARIABLES_TEXTUELLES):
+        assert variable in COLONNES_CANDIDATES, f"{variable} doit rester candidate : elle est examinée avant d'être retenue ou écartée."
+
+    # Familles profil et usage : chaque variable candidate étudiée appartient à une seule famille, sans oubli ni doublon.
+    # Le contact avec le service client, sa note, les neuf critères et les commentaires libres ont leurs propres groupes.
+    assert VARIABLES_PROFIL == ["age", "statut_professionnel", "zone_residence", "aisance_numerique", "abonnement"], (
+        f"Variables de profil inattendues : {VARIABLES_PROFIL}."
+    )
+    assert VARIABLES_USAGE == [
+        "equipement_numerique",
+        "frequence_utilisation",
+        "nombre_commandes_12_mois",
+        "duree_session_minutes",
+        "nombre_problemes_12_mois",
+        COLONNE_RECENCE_DERNIERE_COMMANDE,
+    ], f"Variables d'usage inattendues : {VARIABLES_USAGE}."
+    assert not set(VARIABLES_PROFIL) & set(VARIABLES_USAGE), (
+        f"Une variable ne peut pas être à la fois du profil et de l'usage : {sorted(set(VARIABLES_PROFIL) & set(VARIABLES_USAGE))}."
+    )
+    assert set(VARIABLES_PROFIL) | (set(VARIABLES_USAGE) - {COLONNE_RECENCE_DERNIERE_COMMANDE}) <= set(COLONNES_CANDIDATES), (
+        "Chaque variable de profil ou d'usage (sauf la récence, dérivée) doit être une variable candidate."
+    )
+    autres_groupes = (
+        {COLONNE_A_CONTACTE_ASSISTANCE, "note_assistance", "date_derniere_commande"}
+        | set(VARIABLES_GRILLE_EVALUATION)
+        | set(VARIABLES_TEXTUELLES)
+    )
+    assert not set(VARIABLES_PROFIL + VARIABLES_USAGE) & autres_groupes, (
+        "Le service client, les neuf critères, les commentaires libres et la date brute de dernière commande "
+        "ne sont ni du profil ni de l'usage."
+    )
+    assert set(COLONNES_CANDIDATES) == (
+        set(VARIABLES_PROFIL)
+        | (set(VARIABLES_USAGE) - {COLONNE_RECENCE_DERNIERE_COMMANDE} | {"date_derniere_commande"})
+        | (autres_groupes - {COLONNE_A_CONTACTE_ASSISTANCE})
+    ), "Chaque variable candidate doit appartenir à une famille : profil, usage, critères, service client ou commentaires."
+    assert set(VARIABLES_QUANTITATIVES_CONTINUES) == {"age", "duree_session_minutes"}, (
+        "L'âge et la durée d'une session sont les variables quantitatives continues (grandeurs mesurées)."
+    )
+    assert "age" in VARIABLES_PROFIL and "duree_session_minutes" in VARIABLES_USAGE, (
+        "L'âge est une variable de profil ; la durée d'une session est une variable d'usage."
     )
 
     # Vérification des variables facultatives
@@ -411,6 +659,32 @@ def verifier_configuration():
         "La dernière borne doit dépasser l'âge maximum (borne haute exclue)."
     )
 
+    # Tranches de récence de la dernière commande : bornes strictement croissantes, de zéro jour à l'infini (borne haute exclue).
+    assert len(BORNES_TRANCHES_RECENCE_JOURS) == len(ETIQUETTES_TRANCHES_RECENCE) + 1, (
+        "Le nombre de bornes ne correspond pas au nombre de tranches de récence."
+    )
+    assert all(
+        precedente < suivante
+        for precedente, suivante in zip(BORNES_TRANCHES_RECENCE_JOURS, BORNES_TRANCHES_RECENCE_JOURS[1:])
+    ), "Les bornes des tranches de récence doivent être strictement croissantes."
+    assert BORNES_TRANCHES_RECENCE_JOURS[0] == 0 and BORNES_TRANCHES_RECENCE_JOURS[-1] == float("inf"), (
+        "Les tranches de récence couvrent de 0 jour à l'infini : une commande ancienne ne doit échapper à aucune tranche."
+    )
+    assert len(set(ETIQUETTES_TRANCHES_RECENCE)) == len(ETIQUETTES_TRANCHES_RECENCE) and all(ETIQUETTES_TRANCHES_RECENCE), (
+        "Les étiquettes des tranches de récence doivent être distinctes et non vides."
+    )
+
+    # Variables dérivées : noms fixés une seule fois, différents de toute colonne du DataFrame et de l'autre variable dérivée.
+    assert COLONNE_RECENCE_DERNIERE_COMMANDE == "recence_derniere_commande_jours" and COLONNE_A_CONTACTE_ASSISTANCE == "a_contacte_assistance", (
+        "Noms des variables dérivées décidés avec le dictionnaire, le dossier de référence et les notebooks."
+    )
+    assert not {COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_CONTACTE_ASSISTANCE} & set(NOMS_COLONNES_DATAFRAME), (
+        "Une variable dérivée ne porte pas le nom d'une colonne du DataFrame."
+    )
+    assert {"date_derniere_commande", "note_assistance"} <= set(COLONNES_CANDIDATES), (
+        "Les colonnes sources date_derniere_commande et note_assistance restent des candidates (les variables dérivées s'en déduisent)."
+    )
+
     # Vérification des conditions de la collecte
     assert CONDITIONS_COLLECTE["taille_minimale_collecte"] > 0, (
         "La taille minimale de la collecte doit être strictement positive."
@@ -426,6 +700,8 @@ def verifier_configuration():
         assert 0 <= CONDITIONS_COLLECTE[cle] <= 1, (
             f"La condition {cle} doit être comprise entre 0 et 1."
         )
+
+    verifier_parametres_analyse_descriptive()
 
     # Comparaison avec le dictionnaire des variables, s'il existe
     if FICHIER_DICTIONNAIRE.exists():
@@ -470,7 +746,7 @@ def verifier_configuration():
     # Affichage du bilan de configuration
     print(
         f"OK : {NB_COLONNES_ATTENDU} colonnes du DataFrame | "
-        f"{len(VARIABLES_A_ENCODER_NUMERIQUEMENT)} numériques | "
+        f"{len(VARIABLES_A_ENCODER_NUMERIQUEMENT)} représentées numériquement ({len(VARIABLES_QUANTITATIVES)} quantitatives et {len(VARIABLES_ORDINALES_LIKERT)} de type Likert) | "
         f"{len(VARIABLES_QUALITATIVES)} qualitatives | "
         f"{len(VARIABLES_TEMPORELLES)} temporelles | "
         f"{len(VARIABLES_TEXTUELLES)} textuelles"
@@ -478,7 +754,7 @@ def verifier_configuration():
 
     print(
         f"Cible : {COLONNE_CIBLE} | "
-        f"explicatives : {len(COLONNES_EXPLICATIVES)} | "
+        f"candidates : {len(COLONNES_CANDIDATES)} | "
         f"exclues : {COLONNES_EXCLUES}"
     )
 
