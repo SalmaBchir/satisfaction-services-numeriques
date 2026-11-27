@@ -153,7 +153,7 @@ DECISIONS_NETTOYAGE = {
         "decision": f"Remplacement des données personnelles par {TEXTE_MASQUE} dans le commentaire",
         "justification": (
             "Le questionnaire est anonyme. \n Le reste du commentaire est conservé. "
-            "on retire seulement l'élément."
+            "On retire seulement l'élément."
         ),
     },
 }

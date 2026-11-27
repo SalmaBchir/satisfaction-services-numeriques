@@ -73,7 +73,7 @@ def ligne_valide(numero):
         "points_forts": "Livraison rapide.",
         "points_faibles": "",
     }
-    valeurs.update({variable: "3" for variable in VARIABLES_GRILLE_EVALUATION})
+    valeurs.update(dict.fromkeys(VARIABLES_GRILLE_EVALUATION, "3"))
     return valeurs
 
 

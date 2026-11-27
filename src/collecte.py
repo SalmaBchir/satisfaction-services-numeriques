@@ -153,10 +153,8 @@ def verifier_noms_colonnes_csv(soumissions):
     ecarts = [
         f"  colonne {numero} du CSV : trouvé « {nom_trouve} »\n"
         f"                     attendu « {nom_attendu} »"
-        for numero, (nom_trouve, nom_attendu)
-        in enumerate(zip(noms_trouves, noms_attendus), start=1)
-        if _normaliser_texte(nom_trouve)
-        != _normaliser_texte(nom_attendu)
+        for numero, (nom_trouve, nom_attendu) in enumerate(zip(noms_trouves, noms_attendus, strict=True), start=1)
+        if _normaliser_texte(nom_trouve) != _normaliser_texte(nom_attendu)
     ]
 
     if ecarts:

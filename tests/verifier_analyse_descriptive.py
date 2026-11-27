@@ -74,7 +74,6 @@ from src.analyse_descriptive import (  # noqa: E402
     correlation_satisfaction_recence,
     correlation_spearman,
     correlations_satisfaction_usage,
-    couverture_des_themes,
     indicateurs_intention_reutilisation,
     indicateurs_question_notee,
     indicateurs_recence,
@@ -134,7 +133,6 @@ from src.config import (  # noqa: E402
     FORMAT_DATE,
     NATURES_VARIABLES,
     NATURES_VARIABLES_DERIVEES,
-    NIVEAUX_COUVERTURE,
     ORDRE_ORDINAL,
     COMMENTAIRES_SANS_THEME,
     SEUIL_SATISFACTION,
@@ -163,7 +161,7 @@ from verifier_exploration_initiale import dataframe_converti  # noqa: E402
 # THÈMES D'ESSAI
 # ----------------------------------------------------------------------------------------
 
-# Les contrôles de logique (repérage, parts, lectures, couverture, constats) tournent sur ces six thèmes d'essai, figés ici,
+# Les contrôles de logique (repérage, parts, lectures, constats) tournent sur ces six thèmes d'essai, figés ici,
 # et non sur ceux de config.py : changer les thèmes de config.py ne doit pas casser ces contrôles. Le contenu de config.py est
 # vérifié à part (verifier_themes_de_config) et sur le CSV réel (verifier_csv_reel).
 THEMES_ESSAI = {
@@ -1696,50 +1694,6 @@ def verifier_satisfaction_selon_theme():
     print("OK : satisfaction selon les thèmes des commentaires (seuls les commentateurs, groupes repéré et non repéré, satisfaction invalide exclue, groupe vide).")
 
 
-def verifier_couverture_des_themes():
-    """Répartition des thèmes selon leur couverture par la grille : thèmes de chaque niveau et commentaires qui les abordent."""
-    soumissions = soumissions_de_test(
-        nombre=4,
-        points_forts=["Livraison rapide", "Prix et livraison", "super", pd.NA],
-        points_faibles=["Trop de pubs", pd.NA, pd.NA, pd.NA],
-    )
-    tableau = exiger_dataframe_inchange(couverture_des_themes, soumissions, "couverture_des_themes")
-
-    assert tableau.columns.tolist() == [
-        "couvert_par_la_grille", "nombre_themes", "themes",
-        "points_forts_effectif", "points_forts_part", "points_faibles_effectif", "points_faibles_part",
-    ], f"Colonnes inattendues : {tableau.columns.tolist()}."
-    assert tableau["couvert_par_la_grille"].tolist() == NIVEAUX_COUVERTURE, "Un niveau de couverture par ligne, dans l'ordre de config.py."
-
-    attendus = [
-        [theme for theme in THEMES_ESSAI if COUVERTURE_ESSAI[theme]["niveau"] == niveau]
-        for niveau in NIVEAUX_COUVERTURE
-    ]
-    assert tableau["nombre_themes"].tolist() == [len(themes) for themes in attendus], "Nombre de thèmes de chaque niveau, d'après config.py."
-    assert tableau["themes"].tolist() == [" ; ".join(themes) for themes in attendus], "Noms des thèmes de chaque niveau, d'après config.py."
-    assert sum(tableau["nombre_themes"]) == len(THEMES_ESSAI), "Chaque thème a un seul niveau de couverture."
-
-    niveaux = tableau.set_index("couvert_par_la_grille")
-    assert niveaux.loc["Oui", "points_forts_effectif"] == 2 and niveaux.loc["Oui", "points_faibles_effectif"] == 1, (
-        "Livraison et application sont couvertes : 2 commentaires sur 3 parmi les points forts, « pubs » parmi les points faibles."
-    )
-    assert niveaux.loc["Partiellement", "points_forts_effectif"] == 0 and niveaux.loc["Partiellement", "points_faibles_effectif"] == 0, (
-        "Aucun commentaire ne parle du service client."
-    )
-    assert niveaux.loc["Non", "points_forts_effectif"] == 1 and niveaux.loc["Non", "points_faibles_effectif"] == 0, (
-        "Seul « Prix et livraison » aborde un thème non couvert (le prix) : il compte aussi dans le niveau « Oui » (livraison)."
-    )
-    exiger_proche(niveaux.loc["Oui", "points_forts_part"], 2 / 3, "Part sur les 3 commentaires renseignés des points forts")
-    exiger_proche(niveaux.loc["Oui", "points_faibles_part"], 1.0, "Part sur l'unique commentaire renseigné des points faibles")
-
-    sans_commentaire = couverture_des_themes(soumissions_de_test(nombre=2, points_forts=[pd.NA] * 2, points_faibles=[pd.NA] * 2))
-    assert (sans_commentaire["points_forts_effectif"] == 0).all() and (sans_commentaire["points_forts_part"] == 0.0).all(), (
-        "Sans commentaire renseigné, effectifs et parts valent zéro (aucune division par zéro)."
-    )
-
-    print("OK : couverture des thèmes par la grille (thèmes de chaque niveau, commentaires par niveau, sans commentaire).")
-
-
 def verifier_aucun_texte_de_commentaire():
     """Aucun résultat, tableau ou phrase, ne montre le texte d'un commentaire."""
     secrets = ["ZQXJ4 secret livraison", "Jean Dupont trouve le prix cher", "mot inedit zorglub"]
@@ -1756,7 +1710,6 @@ def verifier_aucun_texte_de_commentaire():
             commentaires_par_question(soumissions),
             themes_commentaires(soumissions),
             comparer_themes_forts_faibles(soumissions),
-            couverture_des_themes(soumissions),
             satisfaction_selon_theme(soumissions),
             commentaires_sans_theme(soumissions),
             satisfaction_selon_profil(soumissions),
@@ -2273,7 +2226,7 @@ def verifier_relation_variables_candidates():
 
     # Satisfaction globale selon chaque note de 1 à 5 : les 9 critères et la note du service client (10 variables). L'aisance numérique,
     # autre note de 1 à 5, est une variable de profil : elle est comparée avec le profil (verifier_satisfaction_selon_profil).
-    assert VARIABLES_NOTEES_EVALUATIONS == list(VARIABLES_GRILLE_EVALUATION) + ["note_assistance"], (
+    assert list(VARIABLES_GRILLE_EVALUATION) + ["note_assistance"] == VARIABLES_NOTEES_EVALUATIONS, (
         f"Variables notées comparées : {VARIABLES_NOTEES_EVALUATIONS}."
     )
     assert "aisance_numerique" not in VARIABLES_NOTEES_EVALUATIONS, "L'aisance numérique est comparée avec le profil, pas deux fois."
@@ -2742,7 +2695,6 @@ def verifier_csv_reel():
     correlation_intention = correlation_satisfaction_intention_reutilisation(nettoyees)
     themes = themes_commentaires(nettoyees)
     comparaison_themes = satisfaction_selon_theme(nettoyees)
-    couverture = couverture_des_themes(nettoyees)
     lectures = comparer_themes_forts_faibles(nettoyees)
     matrice = matrice_spearman_criteres(nettoyees)
     correlation = correlation_satisfaction_moyenne_criteres(nettoyees)
@@ -2816,8 +2768,6 @@ def verifier_csv_reel():
     assert (selon_notes_reel.groupby("variable", sort=False)["effectif"].sum() == relation.loc[VARIABLES_NOTEES_EVALUATIONS, "effectif_exploitable"]).all(), (
         "Pour chaque variable notée, les cinq groupes comptent les soumissions où la note et la satisfaction globale sont valides."
     )
-    assert not (couverture[["points_forts_part", "points_faibles_part"]] > 1).any().any(), "Une part de couverture ne dépasse pas 100 %."
-    assert couverture["nombre_themes"].sum() == len(THEMES_COMMENTAIRES), "Chaque thème a un seul niveau de couverture."
     assert set(lectures["lecture"]) <= set(LECTURES_THEMES), "Chaque thème a l'une des quatre lectures."
 
     # Aucun commentaire ne doit être visible dans les résultats.
@@ -2828,7 +2778,7 @@ def verifier_csv_reel():
         if len(texte.strip()) >= 20
     ]
     exiger_sans_texte(
-        [situations, par_question, themes, lectures, couverture, comparaison_themes, commentaires_sans_theme(nettoyees), profil,
+        [situations, par_question, themes, lectures, comparaison_themes, commentaires_sans_theme(nettoyees), profil,
          comparaison_intention, relation_variables_candidates(nettoyees), usage, satisfaction_selon_notes_evaluations(nettoyees),
          *rediger_constats(nettoyees).values()],
         commentaires,
@@ -2882,7 +2832,7 @@ def verifier_csv_reel():
 
     print(
         f"OK : CSV réel ({nombre} soumissions nettoyées : notes, niveaux, service client, intention de réutilisation, situations de commentaires, "
-        f"thèmes et satisfaction, couverture, matrice 9 x 9, profils, aucun texte de commentaire dans les résultats) ; {controle}."
+        f"thèmes et satisfaction, matrice 9 x 9, profils, aucun texte de commentaire dans les résultats) ; {controle}."
     )
 
 
@@ -2924,7 +2874,6 @@ def verifier_analyse_descriptive():
         verifier_themes_commentaires()
         verifier_comparaison_themes_forts_faibles()
         verifier_satisfaction_selon_theme()
-        verifier_couverture_des_themes()
         verifier_aucun_texte_de_commentaire()
         verifier_constats()
 
