@@ -14,7 +14,6 @@ import pandas as pd
 
 from src.config import (
     COLONNE_CIBLE,
-    COLONNES_EXCLUES,
     ECART_SATISFACTION_INTENTION,
     ECHELLE_MAX,
     ECHELLE_MIN,
@@ -143,27 +142,15 @@ def _commentaire_renseigne(texte):
 
 
 # ----------------------------------------------------------------------------------------
-# 1. NATURE ET RÔLE DES VARIABLES
+# 1. NATURE DES VARIABLES
 # ----------------------------------------------------------------------------------------
 
 def decrire_variables():
-    """Décrit la nature, le rôle et le caractère facultatif de chaque variable.
-
-    Le rôle est « cible » (COLONNE_CIBLE), « exclue » (les autres variables de COLONNES_EXCLUES, config.py) ou « candidate » : une variable candidate
-    n'est pas encore retenue pour le modèle, la sélection vient après l'analyse descriptive.
-    """
-    def role(variable):
-        if variable == COLONNE_CIBLE:
-            return "cible"
-        if variable in COLONNES_EXCLUES:
-            return "exclue"
-        return "candidate"
-
+    """Décrit la nature et le caractère facultatif de chaque variable."""
     return pd.DataFrame(
         {
             "variable": NOMS_COLONNES_DATAFRAME,
             "nature": [NATURES_VARIABLES[variable] for variable in NOMS_COLONNES_DATAFRAME],
-            "role": [role(variable) for variable in NOMS_COLONNES_DATAFRAME],
             "facultative": [
                 "oui" if variable in VARIABLES_FACULTATIVES else "non"
                 for variable in NOMS_COLONNES_DATAFRAME
@@ -346,7 +333,7 @@ def detecter_soumissions_uniformes(soumissions):
 
 
 def detecter_doublons(soumissions):
-    """Repère les soumissions identiques et les doublons probables."""
+    """Repère les doublons probables : des soumissions identiques (hors horodateur) avec un commentaire renseigné."""
     colonnes = [colonne for colonne in soumissions.columns if colonne != "horodateur"]
 
     groupes = [
@@ -357,13 +344,11 @@ def detecter_doublons(soumissions):
     groupes.sort(key=lambda groupe: groupe[0])
 
     # Les lignes d'un groupe étant identiques, la première suffit pour lire les commentaires.
-    avec_commentaire = [
+    return [
         groupe
         for groupe in groupes
         if _commentaire_renseigne(soumissions.loc[groupe[0], VARIABLES_TEXTUELLES]).any()
     ]
-
-    return {"lignes_identiques": groupes, "doublons_probables": avec_commentaire}
 
 
 # ----------------------------------------------------------------------------------------
@@ -462,7 +447,7 @@ def synthese_anomalies(soumissions, anomalies_dates):
 
     nombre = len(soumissions)
 
-    index_probables = {index for groupe in doublons["doublons_probables"] for index in groupe}
+    index_probables = {index for groupe in doublons for index in groupe}
 
     def tableau(lignes):
         """Construit le tableau de synthèse d'une catégorie."""
@@ -568,7 +553,7 @@ def lister_doublons_a_retirer(soumissions):
     """Liste les soumissions retirées parmi les doublons probables : toutes sauf la première de chaque ensemble."""
     return [
         index
-        for ensemble in detecter_doublons(soumissions)["doublons_probables"]
+        for ensemble in detecter_doublons(soumissions)
         for index in ensemble[1:]
     ]
 

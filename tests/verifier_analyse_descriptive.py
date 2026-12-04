@@ -191,39 +191,6 @@ THEMES_ESSAI = {
     ],
 }
 
-COUVERTURE_ESSAI = {
-    "Livraison et colis": {
-        "niveau": "Oui",
-        "variables": ["qualite_service"],
-        "critere": "Qualité du service rendu (cite la livraison et le suivi)",
-    },
-    "Service client et assistance": {
-        "niveau": "Partiellement",
-        "variables": ["qualite_service"],
-        "critere": "Qualité du service rendu (retours et remboursements) ; l'assistance est notée à part (note_assistance)",
-    },
-    "Application et site": {
-        "niveau": "Oui",
-        "variables": ["facilite_utilisation", "facilite_navigation", "design_interface", "fiabilite"],
-        "critere": "Facilité d'utilisation, facilité de navigation, design et interface, fiabilité",
-    },
-    "Prix et promotions": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-    "Abonnement Prime": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-    "Choix et qualité des produits": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-}
-
 
 # ----------------------------------------------------------------------------------------
 # OUTILS DE FABRICATION DES JEUX DE TEST
@@ -1475,7 +1442,7 @@ def verifier_situations_commentaires():
 
 
 def verifier_themes_commentaires():
-    """Thèmes par colonne : effectifs, parts sur les commentaires renseignés, plusieurs thèmes, couverture par la grille."""
+    """Thèmes par colonne : effectifs, parts sur les commentaires renseignés et plusieurs thèmes."""
     soumissions = soumissions_de_test(
         nombre=4,
         points_forts=["Livraison rapide", "Prix et livraison", "super", pd.NA],
@@ -1484,17 +1451,10 @@ def verifier_themes_commentaires():
     tableau = exiger_dataframe_inchange(themes_commentaires, soumissions, "themes_commentaires")
 
     assert tableau.columns.tolist() == [
-        "theme", "couvert_par_la_grille", "critere_concerne",
+        "theme",
         "points_forts_effectif", "points_forts_part", "points_faibles_effectif", "points_faibles_part",
     ], f"Colonnes inattendues : {tableau.columns.tolist()}."
     assert tableau["theme"].tolist() == list(THEMES_ESSAI), "Les thèmes de config.py (ici, les thèmes d'essai), dans leur ordre."
-    assert tableau["couvert_par_la_grille"].tolist() == [c["niveau"] for c in COUVERTURE_ESSAI.values()], (
-        "La couverture par la grille vient de config.py."
-    )
-    assert tableau["critere_concerne"].tolist() == [c["critere"] for c in COUVERTURE_ESSAI.values()], (
-        "Le critère concerné vient de config.py."
-    )
-
     lignes = tableau.set_index("theme")
     assert lignes.loc["Livraison et colis", "points_forts_effectif"] == 2, "Deux commentaires sur trois parlent de livraison."
     assert lignes.loc["Prix et promotions", "points_forts_effectif"] == 1, (
@@ -1565,7 +1525,7 @@ def verifier_themes_commentaires():
         sans_commentaire["part_a_examiner"] == 0.0
     ).all(), "Sans commentaire renseigné, tout vaut zéro (aucune division par zéro)."
 
-    print("OK : thèmes des commentaires (effectifs, parts sur les commentaires renseignés, plusieurs thèmes, couverture de config.py, sans thème).")
+    print("OK : thèmes des commentaires (effectifs, parts sur les commentaires renseignés, plusieurs thèmes, sans thème).")
 
 
 def verifier_comparaison_themes_forts_faibles():
@@ -2291,7 +2251,7 @@ def verifier_constats():
         nombre=10, satisfaction_globale=notes, facilite_utilisation=notes, facilite_navigation=notes
     )
     phrase = constat_matrice_criteres(deux_criteres)
-    assert "calculables (1 paire)" in phrase and "elles sont toutes positives" in phrase and "facilite utilisation" in phrase, (
+    assert "calculables (1 paire)" in phrase and "elles sont toutes positives" in phrase and "entre la facilité d'utilisation et la facilité de navigation" in phrase, (
         f"Constat sur la matrice inattendu :\n{phrase}"
     )
     assert "Au moins un couple de critères atteint 0,7" in phrase, "Une paire à 1,00 dépasse le seuil de 0,7."
@@ -2316,7 +2276,7 @@ def verifier_constats():
     )
     with mock.patch.object(analyse_descriptive, "EFFECTIF_MINIMAL_COMPARAISON_GROUPES", 3):
         phrase = constat_profils(profils)
-    assert "selon abonnement" in phrase and "100,0 % pour sans abonnement (3 soumissions)" in phrase, f"Constat profils :\n{phrase}"
+    assert "selon l'abonnement Prime" in phrase and "100,0 % pour sans abonnement (3 soumissions)" in phrase, f"Constat profils :\n{phrase}"
     assert "66,7 % pour avec abonnement" in phrase and "33,3 points d'écart" in phrase and "pas une cause" in phrase, (
         f"Constat profils :\n{phrase}"
     )
@@ -2408,10 +2368,9 @@ def verifier_constats():
     for attendu in (
         "75,0 % des soumissions contiennent au moins un commentaire (3 sur 4)",
         "Pour les points forts (3 commentaires), le thème le plus repéré est « Livraison et colis » (2 commentaires, 66,7 %)",
-        "couvert par la grille : oui ; 33,3 % de ces commentaires n'ont aucun thème repéré.",
+        "(2 commentaires, 66,7 %) ; 33,3 % de ces commentaires n'ont aucun thème repéré.",
         "Pour les points faibles (1 commentaire), aucun thème n'a été repéré",
-        "(au moins 10 points), les 6 thèmes se répartissent ainsi : 2 davantage cités comme points forts, "
-        "0 davantage cités comme points faibles, 0 cités dans les deux à parts comparables et 4 non repérés",
+        "(au moins 10 points), les 6 thèmes se répartissent ainsi : 2 davantage cités comme points forts et 4 non repérés.",
         "pas forcément le sujet principal",
     ):
         assert attendu in phrase, f"Constat des commentaires : « {attendu} » attendu dans :\n{phrase}"
@@ -2505,7 +2464,7 @@ def verifier_constats():
         nombre=6, duree_session_minutes=["10", "12", "11", "9", "13", "400"]
     )
     phrase = constat_variables_numeriques(asymetrique)
-    assert "duree session minutes" in phrase and "maximum 400" in phrase and "au-dessus de la médiane" in phrase, (
+    assert "la durée d'une session" in phrase and "maximum 400" in phrase and "au-dessus de la médiane" in phrase, (
         f"Constat sur la variable la plus asymétrique :\n{phrase}"
     )
     assert "Aucune variable numérique" in constat_variables_numeriques(soumissions_vides()), "Sans valeur, le constat le dit."
@@ -2571,8 +2530,8 @@ def verifier_constats():
     )
     phrase = exiger_dataframe_inchange(constat_relation_variables_candidates, une_seule, "constat_relation_variables_candidates")
     assert phrase == (
-        "Sur les 18 variables mesurées par une corrélation de Spearman (1 calculable), la plus forte en valeur absolue est "
-        "facilite_utilisation (1,00, forte, positive) ; répartition par force : faible 0, modérée 0, assez forte 0, forte 1. "
+        "Sur les 18 variables mesurées par une corrélation de Spearman (1 calculable), la plus forte en valeur absolue concerne "
+        "la facilité d'utilisation (1,00, forte, positive) ; répartition par force : faible 0, modérée 0, assez forte 0, forte 1. "
         "Aucune des 4 variables mesurées par un écart entre groupes n'a deux groupes d'au moins 30 soumissions : aucun écart n'est commenté. "
         "Ces associations décrivent l'échantillon : ce ne sont pas des causes, les seuils de force sont indicatifs, "
         "et aucune variable n'est retenue ni écartée d'après un coefficient seul."
@@ -2587,7 +2546,7 @@ def verifier_constats():
         age=["30"] * 6,
     )
     phrase = constat_relation_variables_candidates(negative)
-    assert "(2 calculables), la plus forte en valeur absolue est facilite_utilisation (-1,00, forte, négative)" in phrase, (
+    assert "(2 calculables), la plus forte en valeur absolue concerne la facilité d'utilisation (-1,00, forte, négative)" in phrase, (
         f"La plus forte corrélation en valeur absolue est négative :\n{phrase}"
     )
 
@@ -2597,7 +2556,7 @@ def verifier_constats():
     for attendu in (
         "Sur les 18 variables mesurées par une corrélation de Spearman (8 calculables)",
         "répartition par force : faible 0, modérée 1, assez forte 0, forte 7.",
-        "Parmi les 4 variables mesurées par un écart entre groupes, le plus marqué s'observe selon equipement_numerique : "
+        "Parmi les 4 variables mesurées par un écart entre groupes, le plus marqué s'observe selon l'équipement numérique : "
         "66,7 % de satisfaction élevée pour ordinateur contre 0,0 % pour smartphone, soit 66,7 points d'écart.",
     ):
         assert attendu in phrase, f"Constat de la relation des variables candidates : « {attendu} » attendu dans :\n{phrase}"
@@ -2868,7 +2827,7 @@ def verifier_analyse_descriptive():
     verifier_formulations_des_ecarts()
 
     # La logique des thèmes est vérifiée sur les thèmes d'essai ; le contenu de config.py l'est à part.
-    with mock.patch.multiple(analyse_descriptive, THEMES_COMMENTAIRES=THEMES_ESSAI, COUVERTURE_THEMES_PAR_LA_GRILLE=COUVERTURE_ESSAI):
+    with mock.patch.object(analyse_descriptive, "THEMES_COMMENTAIRES", THEMES_ESSAI):
         verifier_normalisation_et_themes()
         verifier_situations_commentaires()
         verifier_themes_commentaires()

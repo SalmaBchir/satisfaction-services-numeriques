@@ -22,6 +22,7 @@ from src.config import (
     VARIABLES_TEMPORELLES,
     VARIABLES_TEXTUELLES,
 )
+from src.collecte import formater_pourcentage
 from src.exploration_initiale import (
     LIBELLE_ECART_SATISFACTION_INTENTION,
     LIBELLES_INCOHERENCES,
@@ -244,7 +245,7 @@ def reperer_points(soumissions):
 
     Les dates doivent avoir été converties au préalable. Les index sont ceux du DataFrame reçu.
     """
-    doublons = detecter_doublons(soumissions)["doublons_probables"]
+    doublons = detecter_doublons(soumissions)
 
     # Toutes les détections portent sur le DataFrame reçu : une règle ne dépend jamais du résultat d'une autre.
     return {
@@ -342,22 +343,22 @@ def nettoyer_soumissions(soumissions):
 # ----------------------------------------------------------------------------------------
 
 def ajouter_part_du_total(nombres, total):
-    """Écrit chaque nombre suivi de sa part du total entre parenthèses, par exemple « 9 (1.8%) »."""
-    return nombres.map(lambda nombre: f"{nombre} ({_part(nombre, total):.1%})")
+    """Écrit chaque nombre suivi de sa part du total entre parenthèses, par exemple « 9 (1,8 %) »."""
+    return nombres.map(lambda nombre: f"{nombre} ({formater_pourcentage(_part(nombre, total))})")
 
 
 def variation_apres_nettoyage(avant, apres):
     """Calcule, pour chaque ligne, la variation en pourcentage de son nombre de soumissions entre avant et après nettoyage.
 
     avant et apres : nombre de soumissions de chaque ligne (même index). La variation est écrite avec son signe,
-    par exemple « -0.5% » ; une ligne qui ne change pas vaut « 0.0% », y compris quand elle n'avait aucune soumission.
+    par exemple « -0,5 % » ; une ligne qui ne change pas vaut « 0,0 % », y compris quand elle n'avait aucune soumission.
     """
     variations = {}
 
     for ligne in avant.index:
         variation = round(100 * _part(apres.loc[ligne] - avant.loc[ligne], avant.loc[ligne]), 1)
-        # Une variation arrondie à zéro (même négative) s'écrit « 0.0% » : « -0.0% » ne s'affiche jamais.
-        variations[ligne] = f"{variation:+.1f}%" if variation else "0.0%"
+        # Une variation arrondie à zéro (même négative) s'écrit « 0,0 % » : « -0,0 % » ne s'affiche jamais.
+        variations[ligne] = f"{variation:+.1f} %".replace(".", ",") if variation else "0,0 %"
 
     return pd.Series(variations)
 

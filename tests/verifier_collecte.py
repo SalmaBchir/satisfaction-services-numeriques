@@ -23,6 +23,9 @@ from src.collecte import (  # noqa: E402
     convertir_dates,
     convertir_reponses_en_codes,
     detecter_ecarts_choix_questionnaire,
+    formater_decimal,
+    formater_nombre,
+    formater_pourcentage,
     noms_colonnes_csv_attendus,
     periode_collecte,
     renommer_colonnes_dataframe,
@@ -664,6 +667,18 @@ def afficher_bilan_collecte(fichier):
     )
 
 
+def verifier_ecriture_nombres():
+    """Contrôle l'écriture des nombres avec la virgule décimale."""
+    assert formater_decimal(3.5, 2) == "3,50", "Deux décimales demandées."
+    assert formater_decimal(-0.001, 2) == "0,00", "Un zéro s'écrit sans signe."
+    assert formater_pourcentage(0.73) == "73,0 %", "Une décimale par défaut."
+    assert formater_pourcentage(0.73, 0) == "73 %", "Sans décimale."
+    assert formater_nombre(4.0) == "4" and formater_nombre(3.5) == "3,5", "Pas de zéro inutile."
+    assert formater_nombre(float("nan")) == "—", "Une valeur manquante s'écrit « — »."
+
+    print("OK : écriture des nombres (virgule décimale, pourcentage, valeur manquante).")
+
+
 # ----------------------------------------------------------------------------------------
 # PROGRAMME PRINCIPAL
 # ----------------------------------------------------------------------------------------
@@ -680,6 +695,7 @@ def verifier_collecte():
     verifier_codes_et_ecarts()
     verifier_diversite()
     verifier_periode()
+    verifier_ecriture_nombres()
 
 
 if __name__ == "__main__":

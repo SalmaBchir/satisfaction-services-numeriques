@@ -23,7 +23,6 @@ from src.config import (  # noqa: E402
     COLONNES_CANDIDATES,
     COLONNES_EXCLUES,
     CONDITIONS_COLLECTE,
-    COUVERTURE_THEMES_PAR_LA_GRILLE,
     ECART_MINIMAL_THEMES_FORTS_FAIBLES,
     ECART_SATISFACTION_INTENTION,
     ECHELLE_MAX,
@@ -277,7 +276,7 @@ def verifier_dictionnaire():
 # ----------------------------------------------------------------------------------------
 
 def verifier_parametres_analyse_descriptive():
-    """Vérifie les thèmes des commentaires, leur couverture par la grille et les seuils de l'analyse descriptive."""
+    """Vérifie les thèmes des commentaires et les seuils de l'analyse descriptive."""
     assert THEMES_COMMENTAIRES and all(isinstance(theme, str) and theme for theme in THEMES_COMMENTAIRES), (
         "THEMES_COMMENTAIRES doit contenir au moins un thème, nommé par un texte non vide."
     )
@@ -312,33 +311,6 @@ def verifier_parametres_analyse_descriptive():
             f"Réponse sans thème connu « {reponse} » : attendue en minuscules, sans accent ni ponctuation, avec des espaces simples."
         )
 
-    assert list(COUVERTURE_THEMES_PAR_LA_GRILLE) == list(THEMES_COMMENTAIRES), (
-        "Chaque thème des commentaires doit avoir sa couverture par la grille, dans le même ordre."
-    )
-
-    for theme, couverture in COUVERTURE_THEMES_PAR_LA_GRILLE.items():
-        assert set(couverture) == {"niveau", "variables", "critere"}, (
-            f"Couverture du thème « {theme} » : clés inattendues {sorted(couverture)}."
-        )
-        assert couverture["niveau"] in ("Oui", "Partiellement", "Non"), (
-            f"Couverture du thème « {theme} » : niveau « {couverture['niveau']} » inconnu."
-        )
-        assert set(couverture["variables"]) <= set(VARIABLES_GRILLE_EVALUATION), (
-            f"Couverture du thème « {theme} » : variables absentes de la grille : "
-            f"{sorted(set(couverture['variables']) - set(VARIABLES_GRILLE_EVALUATION))}."
-        )
-        assert couverture["critere"].strip(), f"Couverture du thème « {theme} » : critère à renseigner."
-
-        if couverture["niveau"] == "Non":
-            assert couverture["variables"] == [] and couverture["critere"] == "Aucun", (
-                f"Le thème « {theme} » n'est pas couvert : aucune variable de la grille, critère « Aucun »."
-            )
-        else:
-            assert couverture["variables"], (
-                f"Le thème « {theme} » est couvert (« {couverture['niveau']} ») : "
-                "il faut au moins une variable de la grille."
-            )
-
     seuils = SEUILS_QUALIFICATION_CORRELATION
     assert all(0 < seuil < 1 for seuil in seuils) and seuils == sorted(set(seuils)), (
         f"Les seuils de qualification des corrélations doivent être strictement croissants et compris entre 0 et 1 : {seuils}."
@@ -359,7 +331,7 @@ def verifier_parametres_analyse_descriptive():
 
     print(
         f"OK : analyse descriptive ({len(THEMES_COMMENTAIRES)} thèmes de commentaires sans mot-clé en double, "
-        f"{len(COMMENTAIRES_SANS_THEME)} réponses sans thème connu, couverture par la grille, seuils de corrélation {seuils}, effectif minimal d'un groupe, écart minimal des thèmes)."
+        f"{len(COMMENTAIRES_SANS_THEME)} réponses sans thème connu, seuils de corrélation {seuils}, effectif minimal d'un groupe, écart minimal des thèmes)."
     )
 
 

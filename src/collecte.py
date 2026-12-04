@@ -13,6 +13,9 @@ Il réalise également le bilan de la collecte au regard des conditions définie
 - période de collecte ;
 - concordance des réponses avec les choix du questionnaire diffusé ;
 - diversité des profils des répondants.
+
+Il fournit enfin l'écriture des nombres à la française (virgule décimale),
+utilisée par les autres modules et par les notebooks.
 """
 
 import csv
@@ -345,3 +348,23 @@ def periode_collecte(soumissions_converties):
         "fin": fin,
         "nb_jours": nombre_jours,
     }
+
+
+# ----------------------------------------------------------------------------------------
+# ÉCRITURE DES NOMBRES
+# ----------------------------------------------------------------------------------------
+
+def formater_decimal(valeur, decimales):
+    """Écrit un nombre avec la virgule décimale et le nombre de décimales demandé (« 3,50 »)."""
+    valeur = round(valeur, decimales) + 0  # un zéro ne s'écrit jamais « -0,00 »
+    return f"{valeur:.{decimales}f}".replace(".", ",")
+
+
+def formater_pourcentage(part, decimales=1):
+    """Écrit une part (entre 0 et 1) en pourcentage (« 73,0 % »)."""
+    return f"{formater_decimal(100 * part, decimales)} %"
+
+
+def formater_nombre(valeur):
+    """Écrit un nombre sans zéro inutile (« 4 » ou « 3,5 »), et « — » s'il est manquant."""
+    return "—" if pd.isna(valeur) else f"{valeur:g}".replace(".", ",")

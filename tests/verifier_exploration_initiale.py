@@ -26,9 +26,6 @@ from src.collecte import (  # noqa: E402
     renommer_colonnes_dataframe,
 )
 from src.config import (  # noqa: E402
-    COLONNE_CIBLE,
-    COLONNES_CANDIDATES,
-    COLONNES_EXCLUES,
     ECART_SATISFACTION_INTENTION,
     FORMAT_HORODATEUR,
     NATURES_VARIABLES,
@@ -104,29 +101,13 @@ def verifier_description_variables():
     """Vérifie la description des 26 variables du DataFrame."""
     description = decrire_variables()
 
-    assert description.columns.tolist() == ["variable", "nature", "role", "facultative"], (
+    assert description.columns.tolist() == ["variable", "nature", "facultative"], (
         f"Colonnes de la description inattendues : {description.columns.tolist()}."
     )
     assert description["variable"].tolist() == NOMS_COLONNES_DATAFRAME, (
         "La description doit suivre l'ordre des 26 colonnes du DataFrame."
     )
-    assert description["role"].value_counts().to_dict() == {
-        "cible": 1,
-        "exclue": len(COLONNES_EXCLUES) - 1,
-        "candidate": len(COLONNES_CANDIDATES),
-    }, f"Répartition des rôles inattendue : {description['role'].value_counts().to_dict()}."
-
     lignes = table_par_variable(description)
-    assert lignes.loc[COLONNE_CIBLE, "role"] == "cible", "La cible est satisfaction_globale."
-    assert lignes.loc["horodateur", "role"] == "exclue", "L'horodateur est exclu des variables explicatives."
-    assert lignes.loc["intention_reutilisation", "role"] == "exclue", (
-        "intention_reutilisation est exclue des variables explicatives (elle reste étudiée dans l'analyse descriptive)."
-    )
-    for commentaire in ("points_forts", "points_faibles"):
-        assert lignes.loc[commentaire, "role"] == "candidate", (
-            f"{commentaire} (commentaire libre) reste candidat : son usage se décide après l'analyse de ses thèmes."
-        )
-
     natures = {
         "horodateur": "temporelle",
         "nombre_commandes_12_mois": "quantitative discrète",
@@ -437,7 +418,7 @@ def verifier_soumissions_uniformes():
 
 
 def verifier_doublons():
-    """Vérifie le repérage des soumissions identiques et des doublons probables."""
+    """Vérifie le repérage des doublons probables."""
     soumissions, _ = dataframe_converti(
         nombre=10,
         age=["30", "30", "31", "31", "31", "32", "33", "33", "34", "34"],
@@ -447,19 +428,16 @@ def verifier_doublons():
     )
     resultat = exiger_dataframe_inchange(detecter_doublons, soumissions, "detecter_doublons")
 
-    assert resultat == {
-        "lignes_identiques": [[0, 1], [2, 3, 4], [6, 7]],
-        "doublons_probables": [[0, 1]],
-    }, (
+    assert resultat == [[0, 1]], (
         "Soumissions 0 et 1 identiques avec un commentaire : doublon probable ; 2, 3 et 4 identiques sans commentaire ; "
         "6 et 7 avec un commentaire de simples espaces : pas de doublon probable ; 8 et 9 diffèrent par une cellule "
         f"vide contre une note : pas identiques. Obtenu : {resultat}"
     )
 
     aucun = detecter_doublons(dataframe_converti()[0])
-    assert aucun == {"lignes_identiques": [], "doublons_probables": []}, f"Aucune soumission identique attendue : {aucun}."
+    assert aucun == [], f"Aucun doublon probable attendu : {aucun}."
 
-    print("OK : doublons (identiques hors horodateur, doublon probable avec commentaire, commentaire d'espaces ignoré, aucune ligne supprimée).")
+    print("OK : doublons probables (identiques hors horodateur avec un commentaire, commentaire d'espaces ignoré, aucune ligne supprimée).")
 
 
 def verifier_elements_personnels():
@@ -557,7 +535,7 @@ def verifier_sans_soumission():
     )
     assert retirees_vide.empty, "Aucune exclusion à simuler sans soumission."
     assert detecter_incoherences(vide) == {regle: [] for regle in LIBELLES_INCOHERENCES}, "Aucune incohérence sans soumission."
-    assert detecter_doublons(vide) == {"lignes_identiques": [], "doublons_probables": []}, "Aucun doublon sans soumission."
+    assert detecter_doublons(vide) == [], "Aucun doublon sans soumission."
     assert (
         detecter_ecarts_satisfaction_intention(vide) == []
         and detecter_soumissions_uniformes(vide) == []
@@ -855,7 +833,7 @@ def verifier_fichier_factice(dossier):
         {"index": 77, "colonne": "points_forts", "type": "téléphone"},
         {"index": 58, "colonne": "points_faibles", "type": "e-mail"},
     ], f"Téléphone injecté à la position 77, e-mail à la position 58 : {donnees_personnelles}."
-    assert detecter_doublons(soumissions) == {"lignes_identiques": [], "doublons_probables": []}, "Aucune soumission identique."
+    assert detecter_doublons(soumissions) == [], "Aucune soumission identique."
 
     manquantes = table_par_variable(compter_valeurs_manquantes(soumissions, anomalies_dates))
     obligatoires_vides = manquantes.index[manquantes["statut_manquants"] == "absence non autorisée"].tolist()

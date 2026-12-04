@@ -241,7 +241,7 @@ COLONNES_CANDIDATES = [
 
 # Variables dérivées de colonnes candidates, dont les noms sont fixés ici une seule fois (dictionnaire, notebooks, documents) :
 # - recence_derniere_commande_jours : nombre de jours entre la date de la dernière commande (date_derniere_commande) et la date de
-#   soumission du questionnaire (horodateur, c'est la date de réponse) ; elle décrit l'ancienneté de l'expérience d'achat, avant
+#   soumission du questionnaire (horodateur) ; elle décrit l'ancienneté de l'expérience d'achat, avant
 #   l'évaluation de la satisfaction ; une date de dernière commande neutralisée par le nettoyage donne une récence manquante ;
 # - a_contacte_assistance : 1 si le répondant a une note du service client valide (note_assistance), 0 sinon ; la question demande de
 #   laisser la note vide si l'on n'a jamais contacté le service client, une note vide est donc lue comme « pas de contact ».
@@ -572,82 +572,6 @@ COMMENTAIRES_SANS_THEME = [
     "je ne vois pas", "je n ai rien a redire", "aucun probleme jusqu ici", "auucn probleme",
     "quelques rates mais rien de grave", "ca pourrait etre mieux", "ca prrait etre mieux",
 ]
-
-# Couverture de chaque thème par la grille d'évaluation (VARIABLES_GRILLE_EVALUATION), fixée d'après la formulation
-# du questionnaire. « Couvert » ne veut pas dire « entièrement mesuré » : la grille ne note que des critères généraux.
-# - Oui : un critère de la grille porte directement sur ce thème ;
-# - Partiellement : un critère de la grille en couvre une partie seulement ;
-# - Non : aucun critère de la grille ne porte sur ce thème.
-# Un critère de la grille n'est rattaché qu'à un seul thème, sauf qualite_service (livraison et service client) :
-# facilite_navigation relève de la recherche, temps_reponse (affichage, recherche, paiement) de l'utilisation du site.
-# Cette couverture sert à interpréter les thèmes ; leur éventuel usage comme variables du modèle se décide après leur analyse.
-COUVERTURE_THEMES_PAR_LA_GRILLE = {
-    "Livraison et réception des commandes": {
-        "niveau": "Oui",
-        "variables": ["qualite_service"],
-        "critere": "Qualité du service rendu (cite la livraison et le suivi)",
-    },
-    "Qualité du service client": {
-        "niveau": "Partiellement",
-        "variables": ["qualite_service"],
-        "critere": "Qualité du service rendu (cite les retours et les remboursements) ; l'assistance est notée à part (note_assistance)",
-    },
-    "Qualité des produits et fiabilité des vendeurs": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-    "Variété et disponibilité des produits": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-    "Recherche et accès aux produits": {
-        "niveau": "Oui",
-        "variables": ["facilite_navigation"],
-        "critere": "Facilité de navigation (trouver un produit)",
-    },
-    "Qualité des avis clients": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-    "Prix, promotions et frais": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-    "Abonnement Prime et services associés": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-    "Utilisation du site et de l'application": {
-        "niveau": "Oui",
-        "variables": [
-            "facilite_utilisation", "temps_reponse", "disponibilite", "design_interface", "accessibilite", "fiabilite",
-        ],
-        "critere": (
-            "Facilité d'utilisation, temps de réponse (affichage, recherche, paiement), disponibilité, design et interface, "
-            "accessibilité, fiabilité"
-        ),
-    },
-    "Publicités et sollicitations commerciales": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-    "Confiance et sécurité des achats": {
-        "niveau": "Partiellement",
-        "variables": ["securite_percue"],
-        "critere": "Sécurité perçue (paiement, données) ; la confiance dans le service et l'ancienneté ne sont pas notées",
-    },
-    "Impact environnemental et social d'Amazon": {
-        "niveau": "Non",
-        "variables": [],
-        "critere": "Aucun",
-    },
-}
 
 # Qualification de la force d'une corrélation de Spearman, d'après sa valeur absolue.
 # Seuils indicatifs, pas universels : ils servent à écrire les constats avec les mêmes mots partout.

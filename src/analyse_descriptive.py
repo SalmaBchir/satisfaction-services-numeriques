@@ -28,7 +28,7 @@ Valeurs manquantes ou invalides : une seule politique pour tous les tableaux, gr
   les soumissions pour base, car l'absence de note du service client ou de commentaire est une information, pas une valeur manquante.
 
 Les commentaires libres ne sont jamais renvoyés tels quels : seuls des effectifs et des parts le sont.
-Les thèmes, leur couverture par la grille, les seuils de qualification et l'écart minimal entre points forts et points faibles
+Les thèmes, les seuils de qualification et l'écart minimal entre points forts et points faibles
 sont définis une seule fois, dans config.py.
 """
 
@@ -41,7 +41,12 @@ from numbers import Integral
 
 import pandas as pd
 
-from src.collecte import convertir_reponses_en_codes
+from src.collecte import (
+    convertir_reponses_en_codes,
+    formater_decimal,
+    formater_nombre,
+    formater_pourcentage,
+)
 from src.config import (
     BORNES_TRANCHES_AGE,
     BORNES_TRANCHES_RECENCE_JOURS,
@@ -50,7 +55,6 @@ from src.config import (
     COLONNE_CIBLE,
     COLONNE_RECENCE_DERNIERE_COMMANDE,
     COMMENTAIRES_SANS_THEME,
-    COUVERTURE_THEMES_PAR_LA_GRILLE,
     ECART_MINIMAL_THEMES_FORTS_FAIBLES,
     ECHELLE_MAX,
     ECHELLE_MIN,
@@ -184,12 +188,32 @@ GROUPES_VARIABLES_CANDIDATES = [
 # elle est comparée entre ses cinq notes avec les autres variables de profil (satisfaction_selon_profil).
 VARIABLES_NOTEES_EVALUATIONS = list(VARIABLES_GRILLE_EVALUATION) + ["note_assistance"]
 
-# Noms lisibles, dans une phrase, des variables de comparaison dont le nom de colonne ne se lit pas tel quel ; les autres variables gardent
-# leur nom sans tirets bas.
-NOMS_VARIABLES_COMPARAISON = {
+# Noms des variables écrits dans les phrases des constats.
+NOMS_VARIABLES_PHRASES = {
+    "age": "l'âge",
     COLONNE_TRANCHE_AGE: "la tranche d'âge",
-    COLONNE_TRANCHE_RECENCE: "la tranche de récence de la dernière commande",
+    "statut_professionnel": "le statut professionnel",
+    "zone_residence": "la zone de résidence",
     "aisance_numerique": "l'aisance numérique",
+    "abonnement": "l'abonnement Prime",
+    "equipement_numerique": "l'équipement numérique",
+    "frequence_utilisation": "la fréquence d'utilisation",
+    "nombre_commandes_12_mois": "le nombre de commandes",
+    "duree_session_minutes": "la durée d'une session",
+    "nombre_problemes_12_mois": "le nombre de problèmes",
+    COLONNE_RECENCE_DERNIERE_COMMANDE: "la récence de la dernière commande",
+    COLONNE_TRANCHE_RECENCE: "la tranche de récence de la dernière commande",
+    "facilite_utilisation": "la facilité d'utilisation",
+    "facilite_navigation": "la facilité de navigation",
+    "temps_reponse": "le temps de réponse",
+    "disponibilite": "la disponibilité",
+    "design_interface": "le design et l'interface",
+    "securite_percue": "la sécurité perçue",
+    "accessibilite": "l'accessibilité",
+    "fiabilite": "la fiabilité",
+    "qualite_service": "la qualité du service rendu",
+    COLONNE_SERVICE_CLIENT: "la note du service client",
+    COLONNE_A_CONTACTE_ASSISTANCE: "le recours au service client",
 }
 
 MESURE_SPEARMAN = "corrélation de Spearman"
@@ -298,30 +322,22 @@ def _repartition_notes(notes):
     )
 
 
-def _nombre_francais(valeur, decimales):
-    """Écrit un nombre avec la virgule décimale, pour les phrases des constats."""
-    return f"{valeur:.{decimales}f}".replace(".", ",")
-
-
-def _nombre_court(valeur):
-    """Écrit un nombre avec la virgule décimale et sans zéro inutile (« 4 » ou « 3,5 »), pour les médianes et les modes des constats."""
-    return f"{valeur:g}".replace(".", ",")
-
-
-def _pourcentage(part):
-    """Écrit une part (entre 0 et 1) en pourcentage avec une décimale, pour les phrases des constats."""
-    return f"{_nombre_francais(100 * part, 1)} %"
-
-
 def _accord(nombre, mot):
     """Écrit un nombre suivi d'un nom, au pluriel à partir de deux (« 1 soumission », « 2 soumissions »)."""
     return f"{nombre} {mot}{'s' if nombre > 1 else ''}"
 
 
+def _enumerer(elements):
+    """Écrit une énumération : « a », « a et b » ou « a, b et c »."""
+    if len(elements) == 1:
+        return elements[0]
+    return f"{', '.join(elements[:-1])} et {elements[-1]}"
+
+
 def _points(valeur):
     """Écrit un écart en points de pourcentage (« 1,8 point », « 2,0 points ») : singulier tant que la valeur arrondie est inférieure à deux."""
     arrondie = round(valeur, 1)
-    return f"{_nombre_francais(arrondie, 1)} point{'s' if abs(arrondie) >= 2 else ''}"
+    return f"{formater_decimal(arrondie, 1)} point{'s' if abs(arrondie) >= 2 else ''}"
 
 
 def _libelle(nom):
@@ -338,9 +354,9 @@ def _nommer_modalite(modalite):
     return LIBELLES_MODALITES_AMBIGUES.get(modalite, _libelle(modalite))
 
 
-def _nommer_variable_comparaison(variable):
-    """Rend lisible, dans une phrase, une variable de comparaison (« la tranche d'âge », « l'aisance numérique », « statut professionnel »)."""
-    return NOMS_VARIABLES_COMPARAISON.get(variable, _libelle(variable))
+def _nommer_variable(variable):
+    """Donne le nom d'une variable tel qu'il s'écrit dans une phrase (« la fréquence d'utilisation »)."""
+    return NOMS_VARIABLES_PHRASES[variable]
 
 
 def _nommer_groupe_comparaison(groupe):
@@ -394,14 +410,14 @@ def _themes_par_commentaire(soumissions, colonne):
 def _phrase_niveaux(sujet, part_elevee, part_faible):
     """Écrit les parts de notes élevées et de notes faibles à modérées d'une question notée (pour les constats)."""
     return (
-        f"{_pourcentage(part_elevee)} donnent une {sujet} {NIVEAU_ELEVE} (note de {SEUIL_SATISFACTION} à {ECHELLE_MAX}) et "
-        f"{_pourcentage(part_faible)} une {sujet} {NIVEAU_FAIBLE} (note de {ECHELLE_MIN} à {SEUIL_SATISFACTION - 1})"
+        f"{formater_pourcentage(part_elevee)} donnent une {sujet} {NIVEAU_ELEVE} (note de {SEUIL_SATISFACTION} à {ECHELLE_MAX}) et "
+        f"{formater_pourcentage(part_faible)} une {sujet} {NIVEAU_FAIBLE} (note de {ECHELLE_MIN} à {SEUIL_SATISFACTION - 1})"
     )
 
 
 def _phrase_mediane_mode(indicateurs):
     """Écrit la médiane et le mode d'une question notée (pour les constats)."""
-    return f"la médiane est de {_nombre_court(indicateurs['mediane'])} et le mode de {_nombre_court(indicateurs['mode'])}"
+    return f"la médiane est de {formater_nombre(indicateurs['mediane'])} et le mode de {formater_nombre(indicateurs['mode'])}"
 
 
 # ----------------------------------------------------------------------------------------
@@ -965,7 +981,7 @@ def commentaires_par_question(soumissions):
 
 
 def themes_commentaires(soumissions):
-    """Compte, pour chaque thème, les commentaires qui l'abordent, avec sa couverture par la grille d'évaluation.
+    """Compte, pour chaque thème, les commentaires qui l'abordent.
 
     Un commentaire peut aborder plusieurs thèmes : les parts ne totalisent pas 100 %. La part se calcule séparément pour
     chaque question, sur les commentaires renseignés de sa colonne. Seuls des effectifs et des parts sont renvoyés, jamais le
@@ -975,12 +991,7 @@ def themes_commentaires(soumissions):
     lignes = []
 
     for theme in THEMES_COMMENTAIRES:
-        couverture = COUVERTURE_THEMES_PAR_LA_GRILLE[theme]
-        ligne = {
-            "theme": theme,
-            "couvert_par_la_grille": couverture["niveau"],
-            "critere_concerne": couverture["critere"],
-        }
+        ligne = {"theme": theme}
 
         for colonne in VARIABLES_TEXTUELLES:
             effectif = sum(theme in themes for themes in themes_trouves[colonne])
@@ -1234,7 +1245,7 @@ def _ligne_relation_spearman(groupe, variable, nature, soumissions, valeurs):
         association = "aucune tendance (rho = 0,00)"
     else:
         association = (
-            f"corrélation {resultat['sens']} {resultat['qualification']} (rho = {_nombre_francais(resultat['rho'], 2)})"
+            f"corrélation {resultat['sens']} {resultat['qualification']} (rho = {formater_decimal(resultat['rho'], 2)})"
         )
 
     return {
@@ -1297,7 +1308,7 @@ def _ligne_relation_groupes(groupe, variable, nature, manquantes, tableau):
             "part_bas": ecart["part_bas"],
             "association_observee": (
                 f"écart de {_points(100 * ecart['ecart'])} entre {_nommer_modalite(ecart['groupe_haut'])} "
-                f"({_pourcentage(ecart['part_haut'])}) et {_nommer_modalite(ecart['groupe_bas'])} ({_pourcentage(ecart['part_bas'])})"
+                f"({formater_pourcentage(ecart['part_haut'])}) et {_nommer_modalite(ecart['groupe_bas'])} ({formater_pourcentage(ecart['part_bas'])})"
             ),
         }
     )
@@ -1361,7 +1372,7 @@ def satisfaction_selon_notes_evaluations(soumissions):
 # 10. CONSTATS ÉCRITS À PARTIR DES RÉSULTATS
 # ----------------------------------------------------------------------------------------
 
-def _constat_plus_grand_ecart(tableau, sans_ecart, nommer_variable=_libelle, nommer_groupe=_nommer_modalite, precision=""):
+def _constat_plus_grand_ecart(tableau, sans_ecart, nommer_variable=_nommer_variable, nommer_groupe=_nommer_modalite, precision=""):
     """Écrit le constat de l'écart de satisfaction élevée le plus marqué d'un tableau de comparaison (COLONNES_COMPARAISON).
 
     sans_ecart est la phrase écrite quand aucune variable n'a deux groupes comparables ; nommer_variable et nommer_groupe
@@ -1375,8 +1386,8 @@ def _constat_plus_grand_ecart(tableau, sans_ecart, nommer_variable=_libelle, nom
     return (
         f"Parmi les groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} soumissions, l'écart de satisfaction "
         f"{NIVEAU_ELEVE} le plus marqué s'observe selon {nommer_variable(ecart['variable'])} : "
-        f"{_pourcentage(ecart['part_haut'])} pour {nommer_groupe(ecart['groupe_haut'])} ({_accord(ecart['effectif_haut'], 'soumission')}) "
-        f"contre {_pourcentage(ecart['part_bas'])} pour {nommer_groupe(ecart['groupe_bas'])} ({_accord(ecart['effectif_bas'], 'soumission')}), "
+        f"{formater_pourcentage(ecart['part_haut'])} pour {nommer_groupe(ecart['groupe_haut'])} ({_accord(ecart['effectif_haut'], 'soumission')}) "
+        f"contre {formater_pourcentage(ecart['part_bas'])} pour {nommer_groupe(ecart['groupe_bas'])} ({_accord(ecart['effectif_bas'], 'soumission')}), "
         f"soit {_points(100 * ecart['ecart'])} d'écart. "
         f"C'est une association observée dans cet échantillon, pas une cause.{precision}"
     )
@@ -1403,7 +1414,7 @@ def _constat_correlation(resultat, quantite, lecture_positive, lecture_negative,
 
     return (
         f"La corrélation de Spearman entre la satisfaction globale et {quantite} est de "
-        f"{_nombre_francais(resultat['rho'], 2)} ({resultat['qualification']}, {resultat['sens']}), "
+        f"{formater_decimal(resultat['rho'], 2)} ({resultat['qualification']}, {resultat['sens']}), "
         f"sur {_accord(resultat['n'], 'soumission')} : {sens}. "
         "C'est une association observée, pas une cause, et la qualification repose sur des seuils indicatifs."
     )
@@ -1419,9 +1430,9 @@ def constat_variables_numeriques(soumissions):
     variable = tableau["asymetrie"].abs().idxmax()
     ligne = tableau.loc[variable]
     phrase = (
-        f"La variable la plus asymétrique est {_libelle(variable)} (asymétrie {_nombre_francais(ligne['asymetrie'], 1)}) : "
-        f"médiane {_nombre_francais(ligne['mediane'], 1)}, moyenne {_nombre_francais(ligne['moyenne'], 1)}, "
-        f"maximum {_nombre_francais(ligne['maximum'], 0)}."
+        f"La variable la plus asymétrique est {_nommer_variable(variable)} (asymétrie {formater_decimal(ligne['asymetrie'], 1)}) : "
+        f"médiane {formater_decimal(ligne['mediane'], 1)}, moyenne {formater_decimal(ligne['moyenne'], 1)}, "
+        f"maximum {formater_decimal(ligne['maximum'], 0)}."
     )
 
     if ligne["asymetrie"] > 0 and ligne["moyenne"] > ligne["mediane"]:
@@ -1447,7 +1458,7 @@ def constat_satisfaction(soumissions):
     return (
         f"Sur {_accord(total, 'soumission')}, {niveaux}. "
         f"Les deux notes les moins fréquentes sont la note {note_a} ({_accord(effectif_a, 'soumission')}) et la note "
-        f"{note_b} ({_accord(effectif_b, 'soumission')}) : ensemble, {_pourcentage((effectif_a + effectif_b) / total)} "
+        f"{note_b} ({_accord(effectif_b, 'soumission')}) : ensemble, {formater_pourcentage((effectif_a + effectif_b) / total)} "
         "des soumissions."
     )
 
@@ -1480,17 +1491,17 @@ def constat_matrice_criteres(soumissions):
     seuil_fort = SEUILS_QUALIFICATION_CORRELATION[-1]
 
     if resume["maximum"] < seuil_fort:
-        redondance = f"Aucune n'atteint {_nombre_francais(seuil_fort, 1)} : aucun couple de critères n'est quasi redondant."
+        redondance = f"Aucune n'atteint {formater_decimal(seuil_fort, 1)} : aucun couple de critères n'est quasi redondant."
     else:
         redondance = (
-            f"Au moins un couple de critères atteint {_nombre_francais(seuil_fort, 1)} : "
+            f"Au moins un couple de critères atteint {formater_decimal(seuil_fort, 1)} : "
             "ces critères sont très liés entre eux."
         )
 
     return (
         f"Entre les critères, les corrélations de Spearman calculables ({_accord(resume['nombre_paires'], 'paire')}) vont de "
-        f"{_nombre_francais(resume['minimum'], 2)} ({_libelle(premier_min)} et {_libelle(second_min)}) à "
-        f"{_nombre_francais(resume['maximum'], 2)} ({_libelle(premier_max)} et {_libelle(second_max)}) ; {signes}. "
+        f"{formater_decimal(resume['minimum'], 2)} (entre {_nommer_variable(premier_min)} et {_nommer_variable(second_min)}) à "
+        f"{formater_decimal(resume['maximum'], 2)} (entre {_nommer_variable(premier_max)} et {_nommer_variable(second_max)}) ; {signes}. "
         f"La plus forte est qualifiée de « {qualifier_correlation(resume['maximum'])} ». {redondance}"
     )
 
@@ -1501,7 +1512,6 @@ def constat_profils(soumissions):
         satisfaction_selon_profil(soumissions),
         f"Aucune variable de profil n'a deux groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} "
         "soumissions : aucun écart n'est commenté.",
-        nommer_variable=_nommer_variable_comparaison,
         nommer_groupe=_nommer_groupe_comparaison,
     )
 
@@ -1512,7 +1522,6 @@ def constat_usage(soumissions):
         satisfaction_selon_usage(soumissions),
         f"Aucune variable d'usage n'a deux groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} "
         "soumissions : aucun écart n'est commenté.",
-        nommer_variable=_nommer_variable_comparaison,
         nommer_groupe=_nommer_groupe_comparaison,
         precision=(
             " Le nombre de commandes, le nombre de problèmes et la durée d'une session n'ont pas de tranches : "
@@ -1534,7 +1543,7 @@ def constat_service_client(soumissions):
     niveaux = _phrase_niveaux("satisfaction", indicateurs["part_elevee"], indicateurs["part_faible_a_moderee"])
 
     return (
-        f"{_pourcentage(renseignees / nombre)} des soumissions contiennent une note du service client ({renseignees} sur {nombre}). "
+        f"{formater_pourcentage(renseignees / nombre)} des soumissions contiennent une note du service client ({renseignees} sur {nombre}). "
         f"Parmi les soumissions qui contiennent cette note, {niveaux} ; {_phrase_mediane_mode(indicateurs)}. "
         "Une note non renseignée signifie, principalement, l'absence de contact avec le service client : "
         "elle n'est pas comptée comme une mauvaise note."
@@ -1555,11 +1564,11 @@ def constat_recours_service_client(soumissions):
         )
 
     return (
-        f"La satisfaction globale {NIVEAU_ELEVE} concerne {_pourcentage(avec['part_elevee'])} des répondants avec recours au service client "
-        f"({_accord(int(avec['effectif']), 'soumission')}) contre {_pourcentage(sans['part_elevee'])} de ceux sans recours "
+        f"La satisfaction globale {NIVEAU_ELEVE} concerne {formater_pourcentage(avec['part_elevee'])} des répondants avec recours au service client "
+        f"({_accord(int(avec['effectif']), 'soumission')}) contre {formater_pourcentage(sans['part_elevee'])} de ceux sans recours "
         f"({_accord(int(sans['effectif']), 'soumission')}), soit {_points(100 * abs(avec['part_elevee'] - sans['part_elevee']))} "
-        f"d'écart ; la médiane de la satisfaction globale est de {_nombre_court(avec['mediane'])} avec recours et de "
-        f"{_nombre_court(sans['mediane'])} sans recours. "
+        f"d'écart ; la médiane de la satisfaction globale est de {formater_nombre(avec['mediane'])} avec recours et de "
+        f"{formater_nombre(sans['mediane'])} sans recours. "
         "C'est une association observée dans cet échantillon, pas une cause : les répondants qui contactent le service client "
         "ont pu rencontrer un problème particulier."
     )
@@ -1616,7 +1625,7 @@ def constat_commentaires(soumissions):
     themes = themes_commentaires(soumissions).set_index("theme")
     sans_theme = commentaires_sans_theme(soumissions).set_index("variable")
     phrases = [
-        f"{_pourcentage(avec_commentaire / nombre)} des soumissions contiennent au moins un commentaire "
+        f"{formater_pourcentage(avec_commentaire / nombre)} des soumissions contiennent au moins un commentaire "
         f"({avec_commentaire} sur {nombre})."
     ]
 
@@ -1637,19 +1646,27 @@ def constat_commentaires(soumissions):
 
         phrases.append(
             f"Pour les {nom} ({_accord(renseignes, 'commentaire')}), le thème le plus repéré est "
-            f"« {theme} » ({_accord(effectif, 'commentaire')}, {_pourcentage(effectif / renseignes)}), "
-            f"couvert par la grille : {themes.loc[theme, 'couvert_par_la_grille'].lower()} ; "
-            f"{_pourcentage(sans_theme.loc[colonne, 'part_sans_theme'])} de ces commentaires n'ont aucun thème repéré."
+            f"« {theme} » ({_accord(effectif, 'commentaire')}, {formater_pourcentage(effectif / renseignes)}) ; "
+            f"{formater_pourcentage(sans_theme.loc[colonne, 'part_sans_theme'])} de ces commentaires n'ont aucun thème repéré."
         )
 
     lectures = comparer_themes_forts_faibles(soumissions)["lecture"].value_counts()
+    # Chaque lecture : (formulation au singulier, formulation au pluriel) ; une lecture sans aucun thème n'est pas citée.
+    formulations = {
+        LECTURE_THEME_FORT: ("davantage cité comme point fort", "davantage cités comme points forts"),
+        LECTURE_THEME_FAIBLE: ("davantage cité comme point faible", "davantage cités comme points faibles"),
+        LECTURE_THEME_DEUX: ("cité dans les deux à parts comparables", "cités dans les deux à parts comparables"),
+        LECTURE_THEME_AUCUN: ("non repéré", "non repérés"),
+    }
+    repartition = [
+        f"{lectures[lecture]} {pluriel if lectures[lecture] > 1 else singulier}"
+        for lecture, (singulier, pluriel) in formulations.items()
+        if lectures.get(lecture, 0) > 0
+    ]
     phrases.append(
         f"Selon l'écart entre leurs parts dans les points forts et dans les points faibles (au moins "
-        f"{_nombre_francais(100 * ECART_MINIMAL_THEMES_FORTS_FAIBLES, 0)} points), les {len(THEMES_COMMENTAIRES)} thèmes se répartissent ainsi : "
-        f"{lectures.get(LECTURE_THEME_FORT, 0)} davantage cités comme points forts, "
-        f"{lectures.get(LECTURE_THEME_FAIBLE, 0)} davantage cités comme points faibles, "
-        f"{lectures.get(LECTURE_THEME_DEUX, 0)} cités dans les deux à parts comparables et "
-        f"{lectures.get(LECTURE_THEME_AUCUN, 0)} non repérés."
+        f"{formater_decimal(100 * ECART_MINIMAL_THEMES_FORTS_FAIBLES, 0)} points), les {len(THEMES_COMMENTAIRES)} thèmes se répartissent ainsi : "
+        f"{_enumerer(repartition)}."
     )
     phrases.append("Un thème repéré par un mot-clé n'est pas forcément le sujet principal du commentaire.")
     return " ".join(phrases)
@@ -1674,7 +1691,7 @@ def constat_themes_satisfaction(soumissions):
 
 def _jours(valeur):
     """Écrit un nombre de jours, au singulier sous 2 (« 1 jour », « 1,5 jour », « 21 jours »), pour les constats."""
-    return f"{_nombre_court(valeur)} jour{'s' if abs(valeur) >= 2 else ''}"
+    return f"{formater_nombre(valeur)} jour{'s' if abs(valeur) >= 2 else ''}"
 
 
 def constat_recence(soumissions):
@@ -1737,8 +1754,8 @@ def constat_relation_variables_candidates(soumissions):
         phrases.append(
             f"Sur les {len(spearman)} variables mesurées par une corrélation de Spearman "
             f"({len(calculables)} calculable{'s' if len(calculables) > 1 else ''}), "
-            f"la plus forte en valeur absolue est {plus_forte['variable']} "
-            f"({_nombre_francais(plus_forte['rho'], 2)}, {plus_forte['qualification']}, {plus_forte['sens']}) ; "
+            f"la plus forte en valeur absolue concerne {_nommer_variable(plus_forte['variable'])} "
+            f"({formater_decimal(plus_forte['rho'], 2)}, {plus_forte['qualification']}, {plus_forte['sens']}) ; "
             f"répartition par force : {forces}."
         )
 
@@ -1750,11 +1767,13 @@ def constat_relation_variables_candidates(soumissions):
         )
     else:
         plus_grand = avec_ecart.loc[avec_ecart["ecart_part_elevee"].idxmax()]
+        # Les groupes du recours au service client se nomment déjà « sans recours… » et « avec recours… » : pas de « pour » devant.
+        lien = "" if plus_grand["variable"] == COLONNE_A_CONTACTE_ASSISTANCE else "pour "
         phrases.append(
             f"Parmi les {len(ecarts)} variables mesurées par un écart entre groupes, le plus marqué s'observe selon "
-            f"{plus_grand['variable']} : {_pourcentage(plus_grand['part_haut'])} de satisfaction {NIVEAU_ELEVE} pour "
-            f"{_nommer_modalite(plus_grand['groupe_haut'])} contre {_pourcentage(plus_grand['part_bas'])} pour "
-            f"{_nommer_modalite(plus_grand['groupe_bas'])}, soit {_points(100 * plus_grand['ecart_part_elevee'])} d'écart."
+            f"{_nommer_variable(plus_grand['variable'])} : {formater_pourcentage(plus_grand['part_haut'])} de satisfaction {NIVEAU_ELEVE} "
+            f"{lien}{_nommer_modalite(plus_grand['groupe_haut'])} contre {formater_pourcentage(plus_grand['part_bas'])} "
+            f"{lien}{_nommer_modalite(plus_grand['groupe_bas'])}, soit {_points(100 * plus_grand['ecart_part_elevee'])} d'écart."
         )
 
     phrases.append(

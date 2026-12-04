@@ -18,6 +18,7 @@ from verifier_collecte import dataframe_renomme, exiger_dataframe_inchange, exig
 from src.collecte import (  # noqa: E402
     charger_soumissions_brutes,
     convertir_dates,
+    formater_pourcentage,
     renommer_colonnes_dataframe,
 )
 from src.config import (  # noqa: E402
@@ -295,7 +296,7 @@ def verifier_doublons():
 
     # Soumissions identiques sans aucun commentaire : pas un doublon probable, donc aucune soumission retirée.
     sans_commentaire = dataframe_a_nettoyer(3, points_forts=[pd.NA] * 3)
-    assert detecter_doublons(sans_commentaire)["lignes_identiques"] == [[0, 1, 2]], "Jeu de test : trois soumissions identiques attendues."
+    assert len(sans_commentaire.drop(columns="horodateur").drop_duplicates()) == 1, "Jeu de test : trois soumissions identiques attendues."
     nettoyees, journal = nettoyer_soumissions(sans_commentaire)
     assert len(nettoyees) == 3 and journal.empty, "Des soumissions identiques sans commentaire ne doivent pas être retirées."
 
@@ -443,7 +444,7 @@ def verifier_dataframe_nettoye_coherent():
     assert all(len(indices) == 0 for indices in detecter_incoherences(nettoyees).values()), (
         f"Incohérences restantes : {detecter_incoherences(nettoyees)}."
     )
-    assert detecter_doublons(nettoyees)["doublons_probables"] == [], "Doublon probable restant après nettoyage."
+    assert detecter_doublons(nettoyees) == [], "Doublon probable restant après nettoyage."
     assert detecter_donnees_personnelles(nettoyees) == [], "Donnée personnelle restante après nettoyage."
 
     print("OK : DataFrame nettoyé (plus d'incohérence, de doublon probable ni de donnée personnelle détectables).")
@@ -603,16 +604,16 @@ def verifier_part_du_total():
     avant = nombres.copy()
     resultat = ajouter_part_du_total(nombres, 498)
 
-    assert resultat.tolist() == ["9 (1.8%)", "0 (0.0%)", "2 (0.4%)", "498 (100.0%)"], f"Nombres avec leur part : {resultat.tolist()}."
+    assert resultat.tolist() == ["9 (1,8 %)", "0 (0,0 %)", "2 (0,4 %)", "498 (100,0 %)"], f"Nombres avec leur part : {resultat.tolist()}."
     assert nombres.equals(avant), "Les nombres reçus ne doivent pas être modifiés."
     assert resultat.index.equals(nombres.index) and resultat.name == nombres.name, "L'index et le nom de la colonne sont conservés."
-    assert ajouter_part_du_total(pd.Series([0]), 0).tolist() == ["0 (0.0%)"], "Sans soumission : une part nulle, sans division par zéro."
+    assert ajouter_part_du_total(pd.Series([0]), 0).tolist() == ["0 (0,0 %)"], "Sans soumission : une part nulle, sans division par zéro."
 
     # Les tableaux du notebook : la part se calcule sur les soumissions du DataFrame de départ.
     soumissions = bilan_de_reference()
     decisions = resumer_decisions(soumissions)
     avec_parts = ajouter_part_du_total(decisions["Nombre de soumissions concernées"], len(soumissions))
-    assert avec_parts.tolist() == [f"{nombre} ({nombre / len(soumissions):.1%})" for nombre in decisions["Nombre de soumissions concernées"]], (
+    assert avec_parts.tolist() == [f"{nombre} ({formater_pourcentage(nombre / len(soumissions))})" for nombre in decisions["Nombre de soumissions concernées"]], (
         "Chaque ligne du tableau des décisions : le nombre de soumissions concernées et sa part des soumissions de départ."
     )
 
@@ -627,26 +628,26 @@ def verifier_variation_apres_nettoyage():
     copies = avant.copy(), apres.copy()
     resultat = variation_apres_nettoyage(avant, apres)
 
-    assert resultat.tolist() == ["-50.0%", "0.0%", "+25.0%"], f"Variations inattendues : {resultat.tolist()}."
+    assert resultat.tolist() == ["-50,0 %", "0,0 %", "+25,0 %"], f"Variations inattendues : {resultat.tolist()}."
     assert resultat.index.equals(avant.index), "Le résultat garde l'index des lignes reçues."
     assert avant.equals(copies[0]) and apres.equals(copies[1]), "Les nombres reçus ne doivent pas être modifiés."
 
     # Une ligne dont le nombre ne change pas vaut 0 %, même si le total des autres lignes diminue.
-    assert variation_apres_nettoyage(pd.Series([23, 205]), pd.Series([23, 204])).tolist() == ["0.0%", "-0.5%"], (
+    assert variation_apres_nettoyage(pd.Series([23, 205]), pd.Series([23, 204])).tolist() == ["0,0 %", "-0,5 %"], (
         "23 -> 23 : 0 % ; 205 -> 204 : -1 / 205 = -0,49 %, arrondi à -0,5 %."
     )
     # Retirer la moitié de chaque ligne : -50 % partout (la variation porte sur les nombres, pas sur les parts).
-    assert variation_apres_nettoyage(pd.Series([10, 20]), pd.Series([5, 10])).tolist() == ["-50.0%", "-50.0%"], (
+    assert variation_apres_nettoyage(pd.Series([10, 20]), pd.Series([5, 10])).tolist() == ["-50,0 %", "-50,0 %"], (
         "La variation se calcule sur le nombre de soumissions de chaque ligne, divisé par son nombre avant nettoyage."
     )
 
     # Un zéro négatif ne s'affiche jamais : 100 000 -> 99 999 varie de -0,001 %.
-    assert variation_apres_nettoyage(pd.Series([100000]), pd.Series([99999])).tolist() == ["0.0%"], (
-        "Une variation arrondie à zéro s'écrit « 0.0% », sans signe."
+    assert variation_apres_nettoyage(pd.Series([100000]), pd.Series([99999])).tolist() == ["0,0 %"], (
+        "Une variation arrondie à zéro s'écrit « 0,0 % », sans signe."
     )
 
     # Une ligne sans soumission avant nettoyage : 0 %, sans division par zéro.
-    assert variation_apres_nettoyage(pd.Series([0, 5]), pd.Series([0, 5])).tolist() == ["0.0%", "0.0%"], (
+    assert variation_apres_nettoyage(pd.Series([0, 5]), pd.Series([0, 5])).tolist() == ["0,0 %", "0,0 %"], (
         "Sans soumission avant nettoyage : une variation nulle, sans division par zéro."
     )
 
@@ -655,12 +656,12 @@ def verifier_variation_apres_nettoyage():
     nettoyees, journal = nettoyer_soumissions(soumissions)
     bilan = bilan_nettoyage(soumissions, nettoyees, journal)
     notes = variation_apres_nettoyage(bilan["notes_avant"], bilan["notes_apres"])
-    assert notes.index.tolist() == [1, 2, 3, 4, 5] and notes.tolist() == ["0.0%", "0.0%", "0.0%", "0.0%", "-33.3%"], (
+    assert notes.index.tolist() == [1, 2, 3, 4, 5] and notes.tolist() == ["0,0 %", "0,0 %", "0,0 %", "0,0 %", "-33,3 %"], (
         f"Variations des cinq notes (la note 5 passe de 3 à 2 soumissions : -33,3 %) : {notes.tolist()}."
     )
     # Deux niveaux : faible à modérée 4 -> 4 ; élevée 6 -> 5 (-16,7 %).
     niveaux = variation_apres_nettoyage(bilan["niveaux_avant"], bilan["niveaux_apres"])
-    assert niveaux.index.tolist() == ["faible à modérée", "élevée"] and niveaux.tolist() == ["0.0%", "-16.7%"], (
+    assert niveaux.index.tolist() == ["faible à modérée", "élevée"] and niveaux.tolist() == ["0,0 %", "-16,7 %"], (
         f"Variations des deux niveaux : {niveaux.tolist()}."
     )
 
@@ -706,7 +707,7 @@ def verifier_csv_reel():
         "Chaque soumission doit avoir une note de satisfaction globale."
     )
     assert all(len(indices) == 0 for indices in detecter_incoherences(nettoyees).values()), "Incohérence restante après nettoyage."
-    assert detecter_donnees_personnelles(nettoyees) == [] and detecter_doublons(nettoyees)["doublons_probables"] == [], (
+    assert detecter_donnees_personnelles(nettoyees) == [] and detecter_doublons(nettoyees) == [], (
         "Donnée personnelle ou doublon probable restant après nettoyage."
     )
 
