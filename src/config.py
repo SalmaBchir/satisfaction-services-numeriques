@@ -131,12 +131,10 @@ VARIABLES_QUALITATIVES_NOMINALES = [
     "equipement_numerique",
 ]
 
-# Variables catégorielles ordinales
-# zone_residence : l'ordre rural < ville moyenne < grande ville traduit un gradient d'urbanisation.
-# Les niveaux représentent des types de territoires distincts, sans garantir des écarts équivalents entre deux niveaux successifs.
-# La préparation des données prévoit donc deux encodages :
-# ordinal (0, 1, 2) et one-hot. Leur pertinence est ensuite évaluée lors de l'entraînement et de la comparaison des modèles
-# afin de retenir l'approche la plus adaptée.
+# Variables catégorielles ordinales : leurs modalités ont un ordre (ORDRE_ORDINAL), sans garantir des écarts égaux entre
+# deux niveaux successifs (zone_residence : rural < ville moyenne < grande ville ; frequence_utilisation : d'occasionnelle
+# à quotidienne). La préparation des données prévoit donc deux encodages pour ces deux variables, ordinal et one-hot ;
+# la modélisation compare « les deux en ordinal » et « les deux en one-hot » sur le jeu d'apprentissage.
 VARIABLES_QUALITATIVES_ORDINALES = [
     "zone_residence",
     "frequence_utilisation",
@@ -383,11 +381,9 @@ ECHELLE_MAX = 5
 # 7. SEUIL DE SATISFACTION, TRANCHES D'ÂGE ET CONDITIONS DE LA COLLECTE
 # ----------------------------------------------------------------------------------------
 
-# Seuil utilisé uniquement pour une classification binaire complémentaire (satisfaction élevée / faible à modérée).
-# Objectif principal : prédire la note de satisfaction de 1 à 5 ; la cible reste COLONNE_CIBLE sur toute son échelle.
+# Seuil utilisé uniquement pour la classification binaire complémentaire (satisfaction élevée / faible à modérée) :
 # satisfaction élevée = 1 si satisfaction_globale >= SEUIL_SATISFACTION, sinon 0 (faible à modérée : note inférieure au seuil).
-# La distribution des notes est observée lors de l'analyse descriptive ; la forme de la cible est décidée lors de la modélisation.
-# La classification binaire répond à l'objectif de distinguer une satisfaction élevée d'une satisfaction faible à modérée.
+# La cible principale reste la note de satisfaction globale de 1 à 5 (COLONNE_CIBLE), traitée comme une note ordonnée.
 SEUIL_SATISFACTION = 4
 
 # Tranches d'âge utilisées pour la description de l'échantillon.
@@ -596,3 +592,66 @@ EFFECTIF_MINIMAL_COMPARAISON_GROUPES = 30
 # pour dire qu'il est davantage cité d'un côté. En dessous, le thème est cité dans les deux de façon comparable.
 # Seuil indicatif, pas universel : il sert à écrire la lecture des thèmes avec les mêmes mots partout.
 ECART_MINIMAL_THEMES_FORTS_FAIBLES = 0.10
+
+
+# ----------------------------------------------------------------------------------------
+# 11. PRÉPARATION DES DONNÉES POUR LE MACHINE LEARNING
+# ----------------------------------------------------------------------------------------
+
+# Colonne de la cible binaire complémentaire, créée à la préparation des données (1 : élevée, 0 : faible à modérée).
+COLONNE_SATISFACTION_ELEVEE = "satisfaction_elevee"
+
+# Découpage unique en jeu d'apprentissage et jeu de test, stratifié sur la note de satisfaction globale (1 à 5).
+# La graine fixe le tirage : le même découpage est retrouvé à chaque exécution.
+PART_TEST = 0.30
+GRAINE_DECOUPAGE = 42
+
+# Scénarios emboîtés, comparés sur les mêmes soumissions et le même découpage :
+# - A : profil, usage et a_note_assistance (ce que le répondant dit de lui et de son passé avec Amazon) ;
+# - B : A, les neuf critères de la grille et note_assistance (évaluations données en même temps que la satisfaction globale) ;
+# - C : B et les indicateurs de thèmes des commentaires gardés d'après le jeu d'apprentissage (leur liste dépend des données :
+#   elle n'est donc pas écrite ici).
+VARIABLES_SCENARIO_A = VARIABLES_PROFIL + VARIABLES_USAGE + [COLONNE_A_NOTE_ASSISTANCE]
+VARIABLES_SCENARIO_B = VARIABLES_SCENARIO_A + VARIABLES_GRILLE_EVALUATION + ["note_assistance"]
+
+# Valeurs manquantes : celles de ces variables sont remplacées par la médiane du jeu d'apprentissage.
+VARIABLES_COMPLETEES_PAR_LA_MEDIANE = [
+    "nombre_commandes_12_mois",
+    "nombre_problemes_12_mois",
+    COLONNE_RECENCE_DERNIERE_COMMANDE,
+]
+# Une note du service client non renseignée vaut 0 ; a_note_assistance garde cette information.
+VALEUR_NOTE_ASSISTANCE_ABSENTE = 0
+
+# Variables très étirées vers les grandes valeurs : transformation log(1 + x) avant la mise à l'échelle Min-Max.
+# Leurs valeurs extrêmes, plausibles, sont conservées.
+VARIABLES_TRANSFORMEES_PAR_LOG = [
+    "nombre_commandes_12_mois",
+    "duree_session_minutes",
+    "nombre_problemes_12_mois",
+    COLONNE_RECENCE_DERNIERE_COMMANDE,
+]
+
+# Indicateurs de thèmes des commentaires : un par question et par thème, nommés point_fort_<nom court> et
+# point_faible_<nom court> (1 : thème repéré dans le commentaire ; 0 : thème non repéré, y compris sans commentaire).
+PREFIXES_INDICATEURS_THEMES = {
+    "points_forts": "point_fort_",
+    "points_faibles": "point_faible_",
+}
+NOMS_COURTS_THEMES = {
+    "Livraison et réception des commandes": "livraison",
+    "Qualité du service client": "service_client",
+    "Qualité des produits et fiabilité des vendeurs": "produits_vendeurs",
+    "Variété et disponibilité des produits": "variete",
+    "Recherche et accès aux produits": "recherche",
+    "Qualité des avis clients": "avis",
+    "Prix, promotions et frais": "prix",
+    "Abonnement Prime et services associés": "prime",
+    "Utilisation du site et de l'application": "site_appli",
+    "Publicités et sollicitations commerciales": "publicite",
+    "Confiance et sécurité des achats": "confiance",
+    "Impact environnemental et social d'Amazon": "impact",
+}
+# Un indicateur de thème, en point fort ou en point faible, est gardé s'il vaut 1 dans au moins
+# EFFECTIF_MINIMAL_INDICATEUR_THEME soumissions d'apprentissage : en dessous, il y a trop peu de cas pour apprendre.
+EFFECTIF_MINIMAL_INDICATEUR_THEME = 10

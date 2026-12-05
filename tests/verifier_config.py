@@ -20,6 +20,7 @@ from src.config import (  # noqa: E402
     COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_CIBLE,
     COLONNE_RECENCE_DERNIERE_COMMANDE,
+    COLONNE_SATISFACTION_ELEVEE,
     COLONNES_CANDIDATES,
     COLONNES_EXCLUES,
     CONDITIONS_COLLECTE,
@@ -28,6 +29,7 @@ from src.config import (  # noqa: E402
     ECHELLE_MAX,
     ECHELLE_MIN,
     EFFECTIF_MINIMAL_COMPARAISON_GROUPES,
+    EFFECTIF_MINIMAL_INDICATEUR_THEME,
     ENCODAGE_CSV,
     ETIQUETTES_QUALIFICATION_CORRELATION,
     ETIQUETTES_TRANCHES_AGE,
@@ -35,21 +37,27 @@ from src.config import (  # noqa: E402
     FICHIER_DICTIONNAIRE,
     FORMAT_DATE,
     FORMAT_HORODATEUR,
+    GRAINE_DECOUPAGE,
     MOIS_COHERENCE_COMMANDE,
     MOTIFS_DONNEES_PERSONNELLES,
     NATURES_VARIABLES,
     NATURES_VARIABLES_DERIVEES,
     NB_COLONNES_ATTENDU,
     NOMS_COLONNES_DATAFRAME,
+    NOMS_COURTS_THEMES,
     ORDRE_ORDINAL,
+    PART_TEST,
     PLAGES_VALIDES,
+    PREFIXES_INDICATEURS_THEMES,
     RACINE as RACINE_CONFIG,
     COMMENTAIRES_SANS_THEME,
     SEUIL_SATISFACTION,
     SEUILS_QUALIFICATION_CORRELATION,
     SEUILS_VIGILANCE,
     THEMES_COMMENTAIRES,
+    VALEUR_NOTE_ASSISTANCE_ABSENTE,
     VARIABLES_A_ENCODER_NUMERIQUEMENT,
+    VARIABLES_COMPLETEES_PAR_LA_MEDIANE,
     VARIABLES_DECIMALES_ACCEPTEES,
     VARIABLES_FACULTATIVES,
     VARIABLES_GRILLE_EVALUATION,
@@ -61,8 +69,11 @@ from src.config import (  # noqa: E402
     VARIABLES_QUANTITATIVES,
     VARIABLES_QUANTITATIVES_CONTINUES,
     VARIABLES_QUANTITATIVES_DISCRETES,
+    VARIABLES_SCENARIO_A,
+    VARIABLES_SCENARIO_B,
     VARIABLES_TEMPORELLES,
     VARIABLES_TEXTUELLES,
+    VARIABLES_TRANSFORMEES_PAR_LOG,
     VARIABLES_USAGE,
 )
 
@@ -265,9 +276,33 @@ def verifier_dictionnaire():
             f"config.py {ECART_SATISFACTION_INTENTION}."
         )
 
+    # Préparation : l'encodage annonce la médiane et log(1 + x) pour les mêmes variables que config.py
+    # (la récence, dérivée, est décrite par sa colonne source date_derniere_commande).
+    for traitement, variables in (
+        ("médiane du jeu d’apprentissage", VARIABLES_COMPLETEES_PAR_LA_MEDIANE),
+        ("log(1 + x)", VARIABLES_TRANSFORMEES_PAR_LOG),
+    ):
+        attendues = {
+            "date_derniere_commande" if variable == COLONNE_RECENCE_DERNIERE_COMMANDE else variable for variable in variables
+        }
+        citees = {ligne["variable"] for ligne in lignes if traitement in ligne["encodage"]}
+        assert citees == attendues, (
+            f"Variables dont l'encodage cite « {traitement} » : dictionnaire {sorted(citees)}, config.py {sorted(attendues)}."
+        )
+
+    assert COLONNE_SATISFACTION_ELEVEE in par_variable[COLONNE_CIBLE]["encodage"], (
+        f"L'encodage de {COLONNE_CIBLE} doit citer {COLONNE_SATISFACTION_ELEVEE} (nom de config.py)."
+    )
+    for source, prefixe in PREFIXES_INDICATEURS_THEMES.items():
+        encodage = par_variable[source]["encodage"]
+        assert prefixe in encodage and f"au moins {EFFECTIF_MINIMAL_INDICATEUR_THEME} soumissions" in encodage, (
+            f"L'encodage de {source} doit citer le préfixe {prefixe} et l'effectif minimal "
+            f"{EFFECTIF_MINIMAL_INDICATEUR_THEME} de config.py : {encodage}."
+        )
+
     print(
         "Dictionnaire des variables : noms, ordre, natures, rôles, codes, plages, "
-        "variables facultatives, seuils de vigilance, mois de cohérence et écart des notes cohérents."
+        "variables facultatives, seuils de vigilance, mois de cohérence, écart des notes et préparation cohérents."
     )
 
 
@@ -336,7 +371,63 @@ def verifier_parametres_analyse_descriptive():
 
 
 # ----------------------------------------------------------------------------------------
-# 3. COHÉRENCE INTERNE DE CONFIG.PY
+# 3. PARAMÈTRES DE LA PRÉPARATION DES DONNÉES ET SCÉNARIOS
+# ----------------------------------------------------------------------------------------
+
+def verifier_parametres_preparation():
+    """Vérifie les paramètres de la préparation des données et les scénarios de modélisation."""
+    assert COLONNE_SATISFACTION_ELEVEE not in NOMS_COLONNES_DATAFRAME, (
+        "La cible binaire est une colonne créée : son nom ne doit pas exister parmi les colonnes du questionnaire."
+    )
+    assert 0 < PART_TEST < 0.5, "La part de test doit laisser la majorité des soumissions à l'apprentissage."
+    assert isinstance(GRAINE_DECOUPAGE, int), "La graine du découpage doit être un nombre entier."
+
+    # Scénarios : 12 puis 22 variables, emboîtés, sans cible, variable exclue, texte brut ni date brute.
+    for variables, nombre in ((VARIABLES_SCENARIO_A, 12), (VARIABLES_SCENARIO_B, 22)):
+        assert len(variables) == len(set(variables)) == nombre, f"{nombre} variables distinctes attendues : {variables}."
+    assert set(VARIABLES_SCENARIO_A) < set(VARIABLES_SCENARIO_B), "Le scénario A doit être inclus dans le scénario B."
+    assert set(VARIABLES_SCENARIO_B) - set(VARIABLES_SCENARIO_A) == set(VARIABLES_GRILLE_EVALUATION) | {"note_assistance"}, (
+        "Le scénario B ajoute à A les neuf critères de la grille et note_assistance, rien d'autre."
+    )
+    assert set(VARIABLES_SCENARIO_B) <= set(COLONNES_CANDIDATES) | set(NATURES_VARIABLES_DERIVEES), (
+        "Un scénario ne contient que des variables candidates ou dérivées."
+    )
+    interdites = set(COLONNES_EXCLUES) | set(VARIABLES_TEXTUELLES) | set(VARIABLES_TEMPORELLES)
+    assert not set(VARIABLES_SCENARIO_B) & interdites, (
+        f"Variables interdites dans un scénario : {sorted(set(VARIABLES_SCENARIO_B) & interdites)}."
+    )
+
+    # Médiane et logarithme : des variables numériques du scénario A.
+    numeriques_a = set(VARIABLES_SCENARIO_A) & (set(VARIABLES_QUANTITATIVES) | {COLONNE_RECENCE_DERNIERE_COMMANDE})
+    for variables in (VARIABLES_COMPLETEES_PAR_LA_MEDIANE, VARIABLES_TRANSFORMEES_PAR_LOG):
+        assert variables and len(variables) == len(set(variables)) and set(variables) <= numeriques_a, (
+            f"Liste attendue : des variables numériques du scénario A, sans doublon : {variables}."
+        )
+    assert VALEUR_NOTE_ASSISTANCE_ABSENTE < ECHELLE_MIN, (
+        "La valeur d'une note du service client absente doit être hors de l'échelle, pour ne pas ressembler à une note."
+    )
+
+    # Indicateurs de thèmes : un nom court par thème (dans le même ordre) et un préfixe par question ouverte.
+    assert list(NOMS_COURTS_THEMES) == list(THEMES_COMMENTAIRES), "Il faut un nom court par thème, dans le même ordre."
+    noms = list(NOMS_COURTS_THEMES.values())
+    assert len(set(noms)) == len(noms) and all(re.fullmatch(r"[a-z]+(_[a-z]+)*", nom) for nom in noms), (
+        f"Noms courts attendus distincts, en minuscules, sans accent, avec des tirets bas : {noms}."
+    )
+    assert list(PREFIXES_INDICATEURS_THEMES) == VARIABLES_TEXTUELLES, "Il faut un préfixe par question ouverte."
+    assert len(set(PREFIXES_INDICATEURS_THEMES.values())) == len(PREFIXES_INDICATEURS_THEMES), "Les préfixes doivent différer."
+    assert isinstance(EFFECTIF_MINIMAL_INDICATEUR_THEME, int) and EFFECTIF_MINIMAL_INDICATEUR_THEME >= 1, (
+        "L'effectif minimal d'un indicateur de thème doit être un entier positif."
+    )
+
+    print(
+        f"OK : préparation (scénarios A de {len(VARIABLES_SCENARIO_A)} et B de {len(VARIABLES_SCENARIO_B)} variables, "
+        f"part de test {PART_TEST * 100:.0f} %, graine {GRAINE_DECOUPAGE}, {len(noms)} noms courts de thèmes, "
+        f"effectif minimal d'un indicateur {EFFECTIF_MINIMAL_INDICATEUR_THEME})."
+    )
+
+
+# ----------------------------------------------------------------------------------------
+# 4. COHÉRENCE INTERNE DE CONFIG.PY
 # ----------------------------------------------------------------------------------------
 
 
@@ -670,6 +761,7 @@ def verifier_configuration():
         )
 
     verifier_parametres_analyse_descriptive()
+    verifier_parametres_preparation()
 
     # Comparaison avec le dictionnaire des variables, s'il existe
     if FICHIER_DICTIONNAIRE.exists():
