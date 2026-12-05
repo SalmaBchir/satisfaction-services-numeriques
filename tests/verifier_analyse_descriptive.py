@@ -25,8 +25,6 @@ from src.analyse_descriptive import (  # noqa: E402
     COLONNE_TRANCHE_RECENCE,
     COLONNES_COMPARAISON,
     COLONNES_RELATION_CANDIDATES,
-    GROUPE_AVEC_RECOURS,
-    GROUPE_SANS_RECOURS,
     GROUPE_THEME_NON_REPERE,
     GROUPE_THEME_REPERE,
     GROUPES_VARIABLES_CANDIDATES,
@@ -41,10 +39,11 @@ from src.analyse_descriptive import (  # noqa: E402
     NIVEAU_FAIBLE,
     NOMS_COMMENTAIRES,
     SITUATIONS_COMMENTAIRES,
+    SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE,
+    SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE,
     SITUATIONS_SERVICE_CLIENT,
     TEXTE_NON_APPLICABLE,
     TEXTE_NON_CALCULABLE,
-    VARIABLE_RECOURS,
     VARIABLES_NOTEES_EVALUATIONS,
     VARIABLES_NUMERIQUES_HORS_NOTES,
     VARIABLES_NUMERIQUES_PROFIL,
@@ -54,6 +53,7 @@ from src.analyse_descriptive import (  # noqa: E402
     commentaires_par_question,
     commentaires_sans_theme,
     comparer_themes_forts_faibles,
+    constat_a_note_assistance,
     constat_commentaires,
     constat_correlation_criteres,
     constat_correlation_intention,
@@ -61,7 +61,6 @@ from src.analyse_descriptive import (  # noqa: E402
     constat_matrice_criteres,
     constat_profils,
     constat_recence,
-    constat_recours_service_client,
     constat_relation_variables_candidates,
     constat_satisfaction,
     constat_satisfaction_intention,
@@ -87,7 +86,6 @@ from src.analyse_descriptive import (  # noqa: E402
     plus_grand_ecart_groupes,
     qualifier_correlation,
     recence_derniere_commande,
-    recours_service_client,
     rediger_constats,
     relation_variables_candidates,
     repartition_intention_reutilisation,
@@ -97,13 +95,14 @@ from src.analyse_descriptive import (  # noqa: E402
     repartition_tranches_age,
     repartition_tranches_recence,
     resumer_matrice_spearman,
+    satisfaction_selon_a_note_assistance,
     satisfaction_selon_intention,
     satisfaction_selon_notes_evaluations,
     satisfaction_selon_profil,
-    satisfaction_selon_recours,
     satisfaction_selon_theme,
     satisfaction_selon_usage,
     situations_commentaires,
+    situations_note_service_client,
     statistiques_numeriques,
     tableau_notes,
     tableau_qualitatives,
@@ -118,7 +117,7 @@ from src.collecte import (  # noqa: E402
 )
 from src.config import (  # noqa: E402
     CODES_REPONSES,
-    COLONNE_A_CONTACTE_ASSISTANCE,
+    COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_CIBLE,
     COLONNE_RECENCE_DERNIERE_COMMANDE,
     COLONNES_CANDIDATES,
@@ -1040,19 +1039,19 @@ REPONSES_SERVICE_CLIENT = ["5", "4", "4", "3", "1", "2", "5", "abc", pd.NA, "6",
 
 
 def verifier_service_client():
-    """Service client : recours, répartition des cinq notes et indicateurs calculés sur les seules notes renseignées."""
+    """Service client : note renseignée ou non, répartition des cinq notes et indicateurs calculés sur les seules notes renseignées."""
     echelle = list(range(ECHELLE_MIN, ECHELLE_MAX + 1))
     soumissions = soumissions_de_test(nombre=12, note_assistance=REPONSES_SERVICE_CLIENT)
 
-    recours = exiger_dataframe_inchange(recours_service_client, soumissions, "recours_service_client")
-    assert recours.columns.tolist() == ["situation", "effectif", "part"], f"Colonnes inattendues : {recours.columns.tolist()}."
-    assert recours["situation"].tolist() == SITUATIONS_SERVICE_CLIENT, "Note renseignée, puis note non renseignée."
-    assert recours["effectif"].tolist() == [7, 5], (
+    situations_note = exiger_dataframe_inchange(situations_note_service_client, soumissions, "situations_note_service_client")
+    assert situations_note.columns.tolist() == ["situation", "effectif", "part"], f"Colonnes inattendues : {situations_note.columns.tolist()}."
+    assert situations_note["situation"].tolist() == SITUATIONS_SERVICE_CLIENT, "Note renseignée, puis note non renseignée."
+    assert situations_note["effectif"].tolist() == [7, 5], (
         "7 notes valides ; les 2 cellules vides et les 3 valeurs invalides (abc, 6, 3,5) ne sont pas des notes renseignées : "
-        f"{recours['effectif'].tolist()}."
+        f"{situations_note['effectif'].tolist()}."
     )
-    assert recours["effectif"].sum() == 12, "Les deux situations s'excluent : leurs effectifs font le nombre de soumissions."
-    assert recours["part"].tolist() == [7 / 12, 5 / 12], "Ici, la part est celle de toutes les soumissions (12)."
+    assert situations_note["effectif"].sum() == 12, "Les deux situations s'excluent : leurs effectifs font le nombre de soumissions."
+    assert situations_note["part"].tolist() == [7 / 12, 5 / 12], "Ici, la part est celle de toutes les soumissions (12)."
 
     repartition = exiger_dataframe_inchange(repartition_service_client, soumissions, "repartition_service_client")
     assert repartition.columns.tolist() == ["note", "niveau", "effectif", "part"], f"Colonnes inattendues : {repartition.columns.tolist()}."
@@ -1111,8 +1110,8 @@ def verifier_service_client():
 
     # Aucune note renseignée : effectifs à zéro, mais médiane, mode et part de satisfaction manquants (jamais 0 %).
     aucune = soumissions_de_test(nombre=4)
-    assert recours_service_client(aucune)["effectif"].tolist() == [0, 4], "Aucune note renseignée : 0 et 4."
-    assert recours_service_client(aucune)["part"].tolist() == [0.0, 1.0], "Aucune note renseignée : 0 % et 100 %."
+    assert situations_note_service_client(aucune)["effectif"].tolist() == [0, 4], "Aucune note renseignée : 0 et 4."
+    assert situations_note_service_client(aucune)["part"].tolist() == [0.0, 1.0], "Aucune note renseignée : 0 % et 100 %."
     assert repartition_service_client(aucune)["effectif"].tolist() == [0] * 5, "Aucune note renseignée : cinq effectifs à zéro."
     assert repartition_service_client(aucune)["part"].tolist() == [0.0] * 5, "Aucune note renseignée : aucune division par zéro."
     sans_note = indicateurs_service_client(aucune)
@@ -1123,8 +1122,8 @@ def verifier_service_client():
     assert pd.isna(sans_note["part_faible_a_moderee"]), "Sans note, la part faible à modérée est manquante (et non 0 %)."
 
     sans_soumission = soumissions_vides()
-    assert recours_service_client(sans_soumission)["effectif"].tolist() == [0, 0], "Sans soumission : deux effectifs à zéro."
-    assert recours_service_client(sans_soumission)["part"].tolist() == [0.0, 0.0], "Sans soumission : aucune division par zéro."
+    assert situations_note_service_client(sans_soumission)["effectif"].tolist() == [0, 0], "Sans soumission : deux effectifs à zéro."
+    assert situations_note_service_client(sans_soumission)["part"].tolist() == [0.0, 0.0], "Sans soumission : aucune division par zéro."
     assert indicateurs_service_client(sans_soumission)["n"] == 0, "Sans soumission : aucune note."
 
     # La note du service client n'est jamais une dixième dimension de la grille : elle ne modifie pas la moyenne des neuf critères.
@@ -1149,71 +1148,71 @@ def verifier_service_client():
     )
 
     print(
-        "OK : service client (recours, cinq notes sur les seules notes renseignées, médiane, mode, part de satisfaction élevée, "
+        "OK : service client (note renseignée ou non, cinq notes sur les seules notes renseignées, médiane, mode, part de satisfaction élevée, "
         "seuil de config.py, sans note, jamais dans la moyenne des neuf critères)."
     )
 
 
-# 8 soumissions : « avec recours » = lignes 0, 1, 4 et 7 ; la ligne 6 (« abc » n'est pas une note valide) est sans recours.
+# 8 soumissions : note du service client renseignée aux lignes 0, 1, 4 et 7 ; la ligne 6 (« abc ») n'a pas de note valide.
 # La satisfaction globale de la ligne 7 est une cellule vide : elle n'est comptée dans aucun groupe.
-SATISFACTION_RECOURS = ["5", "2", "3", "4", "3", "1", "5", pd.NA]
-NOTES_RECOURS = ["5", "2", pd.NA, pd.NA, "3", pd.NA, "abc", "4"]
+SATISFACTION_NOTE_ASSISTANCE = ["5", "2", "3", "4", "3", "1", "5", pd.NA]
+NOTES_NOTE_ASSISTANCE = ["5", "2", pd.NA, pd.NA, "3", pd.NA, "abc", "4"]
 
 
-def verifier_satisfaction_selon_recours():
-    """Satisfaction globale selon le recours au service client : deux groupes, effectif, médiane, parts, effectif minimal."""
-    soumissions = soumissions_de_test(nombre=8, satisfaction_globale=SATISFACTION_RECOURS, note_assistance=NOTES_RECOURS)
-    comparaison = exiger_dataframe_inchange(satisfaction_selon_recours, soumissions, "satisfaction_selon_recours")
+def verifier_satisfaction_selon_a_note_assistance():
+    """Satisfaction globale selon que la note du service client est renseignée ou non : deux groupes, effectif, médiane, parts, effectif minimal."""
+    soumissions = soumissions_de_test(nombre=8, satisfaction_globale=SATISFACTION_NOTE_ASSISTANCE, note_assistance=NOTES_NOTE_ASSISTANCE)
+    comparaison = exiger_dataframe_inchange(satisfaction_selon_a_note_assistance, soumissions, "satisfaction_selon_a_note_assistance")
 
     exiger_tableau_comparaison(
-        comparaison, VARIABLE_RECOURS, [GROUPE_SANS_RECOURS, GROUPE_AVEC_RECOURS], "satisfaction_selon_recours"
+        comparaison, COLONNE_A_NOTE_ASSISTANCE, [SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE, SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE], "satisfaction_selon_a_note_assistance"
     )
     sans, avec = comparaison.iloc[0], comparaison.iloc[1]
     assert (sans["effectif"], avec["effectif"]) == (4, 3), (
-        "Sans recours : lignes 2, 3, 5 et 6 (« abc » n'est pas une note du service client) ; avec recours : lignes 0, 1, 4 et 7, "
+        "Sans note : lignes 2, 3, 5 et 6 (« abc » n'est pas une note du service client) ; avec note : lignes 0, 1, 4 et 7, "
         "mais la satisfaction globale de la ligne 7 est vide : elle n'est comptée dans aucun groupe. "
         f"Obtenu : {sans['effectif']} et {avec['effectif']}."
     )
     assert (sans["mediane"], avec["mediane"]) == (3.5, 3.0), (
-        f"Satisfaction globale 3, 4, 1, 5 sans recours (médiane 3,5) et 5, 2, 3 avec recours (médiane 3) : {sans['mediane']}, {avec['mediane']}."
+        f"Satisfaction globale 3, 4, 1, 5 sans note (médiane 3,5) et 5, 2, 3 avec note (médiane 3) : {sans['mediane']}, {avec['mediane']}."
     )
     assert (sans["part_elevee"], avec["part_elevee"]) == (2 / 4, 1 / 3), (
-        f"Notes 4 et 5 : 2 sur 4 sans recours, 1 sur 3 avec recours : {sans['part_elevee']}, {avec['part_elevee']}."
+        f"Notes 4 et 5 : 2 sur 4 sans note, 1 sur 3 avec note : {sans['part_elevee']}, {avec['part_elevee']}."
     )
     assert (sans["part_faible_a_moderee"], avec["part_faible_a_moderee"]) == (2 / 4, 2 / 3), "Les notes de 1 à 3 font le complément."
 
     # L'effectif minimal de config.py est lu à chaque appel et inclus : à 4, le groupe de 4 est comparable, celui de 3 ne l'est pas.
     assert comparaison["comparable"].tolist() == ["non", "non"], "Avec 30 soumissions au minimum, aucun des deux groupes n'est comparable."
     with mock.patch.object(analyse_descriptive, "EFFECTIF_MINIMAL_COMPARAISON_GROUPES", 4):
-        assert satisfaction_selon_recours(soumissions)["comparable"].tolist() == ["oui", "non"], "Effectif minimal inclus."
+        assert satisfaction_selon_a_note_assistance(soumissions)["comparable"].tolist() == ["oui", "non"], "Effectif minimal inclus."
     with mock.patch.object(analyse_descriptive, "EFFECTIF_MINIMAL_COMPARAISON_GROUPES", 3):
-        assert satisfaction_selon_recours(soumissions)["comparable"].tolist() == ["oui", "oui"], "Effectif minimal de 3."
+        assert satisfaction_selon_a_note_assistance(soumissions)["comparable"].tolist() == ["oui", "oui"], "Effectif minimal de 3."
 
-    # Le seuil est celui de config.py : à 5, seules les notes de 5 sont élevées (1 sur 4 sans recours, 1 sur 3 avec recours).
+    # Le seuil est celui de config.py : à 5, seules les notes de 5 sont élevées (1 sur 4 sans note, 1 sur 3 avec note).
     with mock.patch.object(analyse_descriptive, "SEUIL_SATISFACTION", 5):
-        seuil = satisfaction_selon_recours(soumissions)
+        seuil = satisfaction_selon_a_note_assistance(soumissions)
         assert (seuil.loc[0, "part_elevee"], seuil.loc[1, "part_elevee"]) == (1 / 4, 1 / 3), "Le seuil de config.py doit s'appliquer."
 
-    # Quand toutes les satisfactions sont valides, les deux groupes ont les effectifs du recours (sans, puis avec).
+    # Quand toutes les satisfactions sont valides, les deux groupes ont les effectifs des deux situations (sans note, puis avec).
     valides = soumissions_de_test(
-        nombre=8, satisfaction_globale=["5", "2", "3", "4", "3", "1", "5", "2"], note_assistance=NOTES_RECOURS
+        nombre=8, satisfaction_globale=["5", "2", "3", "4", "3", "1", "5", "2"], note_assistance=NOTES_NOTE_ASSISTANCE
     )
-    recours = recours_service_client(valides)
-    assert satisfaction_selon_recours(valides)["effectif"].tolist() == [recours.loc[1, "effectif"], recours.loc[0, "effectif"]], (
+    situations_note = situations_note_service_client(valides)
+    assert satisfaction_selon_a_note_assistance(valides)["effectif"].tolist() == [situations_note.loc[1, "effectif"], situations_note.loc[0, "effectif"]], (
         "Les groupes doivent compter les soumissions sans et avec note du service client."
     )
 
-    # Aucun recours : le groupe avec recours est vide, ses indicateurs sont manquants (et non 0 %) et il n'est pas comparable.
-    aucun = satisfaction_selon_recours(soumissions_de_test(nombre=4))
-    assert aucun.loc[0, "effectif"] == 4 and aucun.loc[1, "effectif"] == 0, f"Sans note du service client : tout le monde est sans recours : {aucun}."
-    exiger_tableau_comparaison(aucun, VARIABLE_RECOURS, [GROUPE_SANS_RECOURS, GROUPE_AVEC_RECOURS], "satisfaction_selon_recours (sans recours)")
+    # Aucune note renseignée : le groupe avec note est vide, ses indicateurs sont manquants (et non 0 %) et il n'est pas comparable.
+    aucun = satisfaction_selon_a_note_assistance(soumissions_de_test(nombre=4))
+    assert aucun.loc[0, "effectif"] == 4 and aucun.loc[1, "effectif"] == 0, f"Sans note du service client : tout le monde est dans le groupe sans note : {aucun}."
+    exiger_tableau_comparaison(aucun, COLONNE_A_NOTE_ASSISTANCE, [SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE, SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE], "satisfaction_selon_a_note_assistance (sans note)")
 
-    sans_soumission = satisfaction_selon_recours(soumissions_vides())
+    sans_soumission = satisfaction_selon_a_note_assistance(soumissions_vides())
     assert sans_soumission["effectif"].tolist() == [0, 0] and sans_soumission["comparable"].tolist() == ["non", "non"], (
         "Sans soumission, les deux groupes sont vides et non comparables."
     )
 
-    print("OK : satisfaction selon le recours au service client (forme commune, deux groupes, effectifs, médiane, parts, effectif minimal inclus, seuil de config.py, groupe vide).")
+    print("OK : satisfaction selon la note du service client renseignée ou non (forme commune, deux groupes, effectifs, médiane, parts, effectif minimal inclus, seuil de config.py, groupe vide).")
 
 
 # ----------------------------------------------------------------------------------------
@@ -1673,7 +1672,7 @@ def verifier_aucun_texte_de_commentaire():
             satisfaction_selon_theme(soumissions),
             commentaires_sans_theme(soumissions),
             satisfaction_selon_profil(soumissions),
-            satisfaction_selon_recours(soumissions),
+            satisfaction_selon_a_note_assistance(soumissions),
             satisfaction_selon_intention(soumissions),
             tableau_notes(soumissions),
             tableau_qualitatives(soumissions),
@@ -1986,7 +1985,7 @@ def verifier_formulations_des_ecarts():
         f"Association observée de l'équipement, groupe bas : {ligne['association_observee']}"
     )
 
-    # Écart de 1,8 point : « 1,8 point d'écart » dans les quatre phrases qui écrivent un écart entre groupes (profil, usage, recours, relation).
+    # Écart de 1,8 point : « 1,8 point d'écart » dans les quatre phrases qui écrivent un écart entre groupes (profil, usage, note du service client, relation).
     ecart = {
         "variable": "abonnement", "groupe_haut": "avec_abonnement", "effectif_haut": 40, "part_haut": 0.75,
         "groupe_bas": "sans_abonnement", "effectif_bas": 35, "part_bas": 0.732, "ecart": 0.018,
@@ -1997,23 +1996,23 @@ def verifier_formulations_des_ecarts():
     assert "soit 1,8 point d'écart." in phrase, f"Constat des profils, écart de 1,8 point :\n{phrase}"
     assert "soit 1,8 point d'écart." in phrase_usage, f"Constat de l'usage, écart de 1,8 point :\n{phrase_usage}"
 
-    # Les deux autres constats qui écrivent un écart : recours au service client, puis relation des variables candidates.
-    tableau_recours = pd.DataFrame(
+    # Les deux autres constats qui écrivent un écart : note du service client renseignée ou non, puis relation des variables candidates.
+    tableau_note_assistance = pd.DataFrame(
         [
-            {"variable": VARIABLE_RECOURS, "modalite": GROUPE_SANS_RECOURS, "effectif": 40, "mediane": 4.0, "part_elevee": 0.75,
+            {"variable": COLONNE_A_NOTE_ASSISTANCE, "modalite": SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE, "effectif": 40, "mediane": 4.0, "part_elevee": 0.75,
              "part_faible_a_moderee": 0.25, "comparable": "oui"},
-            {"variable": VARIABLE_RECOURS, "modalite": GROUPE_AVEC_RECOURS, "effectif": 35, "mediane": 4.0, "part_elevee": 0.732,
+            {"variable": COLONNE_A_NOTE_ASSISTANCE, "modalite": SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE, "effectif": 35, "mediane": 4.0, "part_elevee": 0.732,
              "part_faible_a_moderee": 0.268, "comparable": "oui"},
         ],
         columns=COLONNES_COMPARAISON,
     )
-    with mock.patch.object(analyse_descriptive, "satisfaction_selon_recours", return_value=tableau_recours):
-        phrase = constat_recours_service_client(equipements)
-    assert "soit 1,8 point d'écart ;" in phrase, f"Constat du recours, écart de 1,8 point :\n{phrase}"
-    tableau_recours.loc[:, "part_elevee"] = [0.75, 0.5]
-    with mock.patch.object(analyse_descriptive, "satisfaction_selon_recours", return_value=tableau_recours):
-        phrase = constat_recours_service_client(equipements)
-    assert "soit 25,0 points d'écart ;" in phrase, f"Constat du recours, écart de 25 points :\n{phrase}"
+    with mock.patch.object(analyse_descriptive, "satisfaction_selon_a_note_assistance", return_value=tableau_note_assistance):
+        phrase = constat_a_note_assistance(equipements)
+    assert "soit 1,8 point d'écart ;" in phrase, f"Constat de la note renseignée, écart de 1,8 point :\n{phrase}"
+    tableau_note_assistance.loc[:, "part_elevee"] = [0.75, 0.5]
+    with mock.patch.object(analyse_descriptive, "satisfaction_selon_a_note_assistance", return_value=tableau_note_assistance):
+        phrase = constat_a_note_assistance(equipements)
+    assert "soit 25,0 points d'écart ;" in phrase, f"Constat de la note renseignée, écart de 25 points :\n{phrase}"
 
     with mock.patch.object(analyse_descriptive, "EFFECTIF_MINIMAL_COMPARAISON_GROUPES", 3):
         phrase = constat_relation_variables_candidates(equipements)
@@ -2042,7 +2041,7 @@ def verifier_relation_variables_candidates():
     # Les 22 variables étudiées : les candidates de config.py, sans les commentaires libres (étudiés par thèmes) ni la date brute
     # (remplacée par sa récence), plus les deux variables dérivées. Aucune variable exclue, aucune en double.
     candidates = (set(COLONNES_CANDIDATES) - set(VARIABLES_TEXTUELLES) - {"date_derniere_commande"}) | {
-        COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_CONTACTE_ASSISTANCE,
+        COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_NOTE_ASSISTANCE,
     }
     assert len(variables) == len(set(variables)) == 22 and set(variables) == candidates, (
         f"Variables étudiées : {sorted(set(variables) ^ candidates)} en écart avec les candidates de config.py."
@@ -2054,9 +2053,7 @@ def verifier_relation_variables_candidates():
     assert dict(GROUPES_VARIABLES_CANDIDATES)["profil"] == VARIABLES_PROFIL and dict(GROUPES_VARIABLES_CANDIDATES)["usage"] == VARIABLES_USAGE, (
         "Les groupes profil et usage sont les listes de config.py."
     )
-    assert COLONNE_A_CONTACTE_ASSISTANCE == "a_contacte_assistance" and VARIABLE_RECOURS == "a_contacte_assistance", (
-        "Le nom a_contacte_assistance est le même partout."
-    )
+    assert COLONNE_A_NOTE_ASSISTANCE == "a_note_assistance", "Le nom a_note_assistance est le même partout."
 
     soumissions = jeu_relations()
     tableau = exiger_dataframe_inchange(relation_variables_candidates, soumissions, "relation_variables_candidates")
@@ -2064,7 +2061,7 @@ def verifier_relation_variables_candidates():
     assert tableau["variable"].tolist() == variables and tableau["groupe"].tolist() == groupes, "Une ligne par variable, dans l'ordre des groupes."
     ligne = tableau.set_index("variable")
 
-    nominales = {"equipement_numerique", "statut_professionnel", "abonnement", COLONNE_A_CONTACTE_ASSISTANCE}
+    nominales = {"equipement_numerique", "statut_professionnel", "abonnement", COLONNE_A_NOTE_ASSISTANCE}
     for variable in variables:
         # La nature affichée est celle de config.py (NATURES_VARIABLES, ou NATURES_VARIABLES_DERIVEES pour les deux variables dérivées).
         attendue = NATURES_VARIABLES_DERIVEES[variable] if variable in NATURES_VARIABLES_DERIVEES else NATURES_VARIABLES[variable]
@@ -2086,7 +2083,7 @@ def verifier_relation_variables_candidates():
         "abonnement": "qualitative nominale",
         "equipement_numerique": "qualitative nominale",
         COLONNE_RECENCE_DERNIERE_COMMANDE: "quantitative continue (dérivée)",
-        COLONNE_A_CONTACTE_ASSISTANCE: "qualitative nominale binaire (dérivée)",
+        COLONNE_A_NOTE_ASSISTANCE: "qualitative nominale binaire (dérivée)",
     }
     for variable, libelle_attendu in libelles.items():
         assert ligne.loc[variable, "nature"] == libelle_attendu, f"Nature de {variable} : {ligne.loc[variable, 'nature']} (attendu {libelle_attendu})."
@@ -2172,13 +2169,13 @@ def verifier_relation_variables_candidates():
     assert equipement["association_observee"] == "écart de 66,7 points entre ordinateur (66,7 %) et smartphone (0,0 %)", (
         equipement["association_observee"]
     )
-    # Recours : sans recours (lignes 1 et 3, satisfaction 2 et 4 : 1 sur 2) contre avec recours (lignes 0, 2 et 4, satisfaction 1, 3 et 5 : 1 sur 3).
-    recours = petit_minimum.loc[COLONNE_A_CONTACTE_ASSISTANCE]
-    assert (recours["groupe_haut"], recours["groupe_bas"]) == (GROUPE_SANS_RECOURS, GROUPE_AVEC_RECOURS), f"Groupes : {recours.to_dict()}."
-    exiger_proche(recours["ecart_part_elevee"], 0.5 - 1 / 3, "Écart selon le recours")
-    assert recours["association_observee"] == (
-        f"écart de 16,7 points entre {GROUPE_SANS_RECOURS} (50,0 %) et {GROUPE_AVEC_RECOURS} (33,3 %)"
-    ), recours["association_observee"]
+    # a_note_assistance : sans note (lignes 1 et 3, satisfaction 2 et 4 : 1 sur 2) contre avec note (lignes 0, 2 et 4, satisfaction 1, 3 et 5 : 1 sur 3).
+    ligne_note = petit_minimum.loc[COLONNE_A_NOTE_ASSISTANCE]
+    assert (ligne_note["groupe_haut"], ligne_note["groupe_bas"]) == (SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE, SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE), f"Groupes : {ligne_note.to_dict()}."
+    exiger_proche(ligne_note["ecart_part_elevee"], 0.5 - 1 / 3, "Écart selon la note renseignée ou non")
+    assert ligne_note["association_observee"] == (
+        f"écart de 16,7 points entre {SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE} (50,0 %) et {SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE} (33,3 %)"
+    ), ligne_note["association_observee"]
     # Statut et abonnement n'ont qu'un groupe : pas d'écart, même avec un effectif minimal de 2.
     assert petit_minimum.loc["statut_professionnel", "association_observee"] == "aucun couple de groupes d'au moins 2 soumissions", (
         "L'effectif minimal est lu dans config.py à chaque appel, et un seul groupe ne se compare pas."
@@ -2330,33 +2327,37 @@ def verifier_constats():
         "Une médiane décimale s'écrit avec la virgule, et le mode est la plus petite note en cas d'égalité."
     )
 
-    recours = soumissions_de_test(nombre=8, satisfaction_globale=SATISFACTION_RECOURS, note_assistance=NOTES_RECOURS)
+    notees = soumissions_de_test(nombre=8, satisfaction_globale=SATISFACTION_NOTE_ASSISTANCE, note_assistance=NOTES_NOTE_ASSISTANCE)
     with mock.patch.object(analyse_descriptive, "EFFECTIF_MINIMAL_COMPARAISON_GROUPES", 3):
-        phrase = exiger_dataframe_inchange(constat_recours_service_client, recours, "constat_recours_service_client")
-        plus_haut = constat_recours_service_client(
-            soumissions_de_test(nombre=8, satisfaction_globale=["5", "5", "3", "1", "5", "1", "1", pd.NA], note_assistance=NOTES_RECOURS)
+        phrase = exiger_dataframe_inchange(constat_a_note_assistance, notees, "constat_a_note_assistance")
+        plus_haut = constat_a_note_assistance(
+            soumissions_de_test(nombre=8, satisfaction_globale=["5", "5", "3", "1", "5", "1", "1", pd.NA], note_assistance=NOTES_NOTE_ASSISTANCE)
         )
     for attendu in (
-        "33,3 % des répondants avec recours au service client (3 soumissions)", "50,0 % de ceux sans recours (4 soumissions)",
-        "soit 16,7 points d'écart", "médiane de la satisfaction globale est de 3 avec recours et de 3,5 sans recours",
+        "33,3 % des soumissions avec une note du service client renseignée (3 soumissions)",
+        "50,0 % des soumissions sans cette note (4 soumissions)",
+        "soit 16,7 points d'écart", "médiane de la satisfaction globale est de 3 avec la note et de 3,5 sans la note",
         "association observée", "pas une cause", "problème particulier",
     ):
-        assert attendu in phrase, f"Constat du recours au service client : « {attendu} » attendu dans :\n{phrase}"
-    assert "100,0 % des répondants avec recours" in plus_haut and "0,0 % de ceux sans recours" in plus_haut and "soit 100,0 points d'écart" in plus_haut, (
-        f"Écart écrit en valeur positive, même quand le groupe sans recours est le moins satisfait :\n{plus_haut}"
+        assert attendu in phrase, f"Constat de la note renseignée : « {attendu} » attendu dans :\n{phrase}"
+    assert "100,0 % des soumissions avec une note" in plus_haut and "0,0 % des soumissions sans cette note" in plus_haut, (
+        f"Chaque part est donnée avec son groupe :\n{plus_haut}"
     )
-    petit = constat_recours_service_client(recours)
-    assert "moins de 30 soumissions" in petit and "sans recours : 4 soumissions ; avec recours : 3 soumissions" in petit, (
+    assert "soit 100,0 points d'écart" in plus_haut, (
+        f"Écart écrit en valeur positive, même quand le groupe sans note est le moins satisfait :\n{plus_haut}"
+    )
+    petit = constat_a_note_assistance(notees)
+    assert "moins de 30 soumissions" in petit and "note du service client non renseignée : 4 soumissions ; note du service client renseignée : 3 soumissions" in petit, (
         f"Avec des groupes de moins de 30 soumissions, le constat le dit :\n{petit}"
     )
     assert "aucun écart de satisfaction globale n'est commenté" in petit and "pas une cause" not in petit, (
         "Sans groupe comparable, aucun écart n'est commenté."
     )
-    assert "moins de 30 soumissions" in constat_recours_service_client(soumissions_vides()), "Sans soumission, le constat le dit."
+    assert "moins de 30 soumissions" in constat_a_note_assistance(soumissions_vides()), "Sans soumission, le constat le dit."
     with mock.patch.object(analyse_descriptive, "EFFECTIF_MINIMAL_COMPARAISON_GROUPES", 4):
-        un_seul = constat_recours_service_client(recours)
+        un_seul = constat_a_note_assistance(notees)
     assert "moins de 4 soumissions" in un_seul and "pas une cause" not in un_seul, (
-        f"Un seul groupe trop petit (3 soumissions avec recours) suffit pour ne commenter aucun écart :\n{un_seul}"
+        f"Un seul groupe trop petit (3 soumissions avec note) suffit pour ne commenter aucun écart :\n{un_seul}"
     )
 
     commentaires = soumissions_de_test(
@@ -2572,7 +2573,7 @@ def verifier_constats():
         assert list(constats) == [
             "Variables numériques", "Satisfaction globale", "Satisfaction globale et critères", "Critères entre eux",
             "Satisfaction selon le profil", "Satisfaction selon l'usage", "Récence de la dernière commande",
-            "Service client", "Satisfaction selon le recours au service client",
+            "Service client", "Satisfaction selon la note du service client renseignée ou non",
             "Intention de réutilisation", "Satisfaction selon l'intention de réutilisation",
             "Satisfaction globale et intention de réutilisation", "Commentaires libres",
             "Satisfaction selon les thèmes des commentaires",
@@ -2625,7 +2626,7 @@ TOTAUX_ATTENDUS = {
             "equipement_numerique": ("les_deux", "ordinateur", 0.018),
             "statut_professionnel": ("etudiant", "emploi", 0.021),
             "abonnement": ("sans_abonnement", "avec_abonnement", 0.028),
-            "a_contacte_assistance": (GROUPE_SANS_RECOURS, GROUPE_AVEC_RECOURS, 0.052),
+            "a_note_assistance": (SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE, SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE, 0.052),
         },
     },
 }
@@ -2646,8 +2647,8 @@ def verifier_csv_reel():
     indicateurs = indicateurs_satisfaction_globale(nettoyees)
     situations = situations_commentaires(nettoyees)
     par_question = commentaires_par_question(nettoyees)
-    recours = recours_service_client(nettoyees)
-    comparaison_recours = satisfaction_selon_recours(nettoyees)
+    situations_note = situations_note_service_client(nettoyees)
+    comparaison_note_assistance = satisfaction_selon_a_note_assistance(nettoyees)
     notes_service_client = repartition_service_client(nettoyees)
     intention = repartition_intention_reutilisation(nettoyees)
     comparaison_intention = satisfaction_selon_intention(nettoyees)
@@ -2673,14 +2674,14 @@ def verifier_csv_reel():
         effectifs_situations["points forts seulement"] + effectifs_situations["points forts et points faibles"],
         effectifs_situations["points faibles seulement"] + effectifs_situations["points forts et points faibles"],
     ], "Les commentaires de chaque question doivent être ceux des situations qui la contiennent."
-    assert recours["effectif"].sum() == nombre, "Une soumission a une note du service client, ou n'en a pas."
-    assert comparaison_recours["effectif"].tolist() == [recours.loc[1, "effectif"], recours.loc[0, "effectif"]], (
-        "Les groupes sans recours et avec recours doivent compter les soumissions sans et avec note du service client."
+    assert situations_note["effectif"].sum() == nombre, "Une soumission a une note du service client, ou n'en a pas."
+    assert comparaison_note_assistance["effectif"].tolist() == [situations_note.loc[1, "effectif"], situations_note.loc[0, "effectif"]], (
+        "Les deux groupes doivent compter les soumissions sans et avec note du service client."
     )
-    assert notes_service_client["effectif"].sum() == recours.loc[0, "effectif"], (
+    assert notes_service_client["effectif"].sum() == situations_note.loc[0, "effectif"], (
         "Les cinq notes du service client doivent totaliser les notes renseignées."
     )
-    assert tableau_notes(nettoyees).loc[COLONNE_SERVICE_CLIENT, "manquantes"] == recours.loc[1, "effectif"], (
+    assert tableau_notes(nettoyees).loc[COLONNE_SERVICE_CLIENT, "manquantes"] == situations_note.loc[1, "effectif"], (
         "Les valeurs manquantes de la section 1 doivent être les notes non renseignées du service client."
     )
     assert intention["effectif"].sum() == nombre and comparaison_intention["effectif"].sum() == nombre, (
@@ -2718,10 +2719,10 @@ def verifier_csv_reel():
         assert groupes["effectif"].sum() <= nombre, f"Les groupes de {variable} comptent au plus une fois chaque soumission."
     relation = relation_variables_candidates(nettoyees).set_index("variable")
     assert len(relation) == 22 and (relation["effectif_exploitable"] <= nombre).all(), "22 variables, au plus une valeur par soumission."
-    assert relation.loc["note_assistance", "effectif_exploitable"] == recours.loc[0, "effectif"], (
-        "Les notes du service client exploitables sont celles des répondants avec recours."
+    assert relation.loc["note_assistance", "effectif_exploitable"] == situations_note.loc[0, "effectif"], (
+        "Les notes du service client exploitables sont les notes renseignées."
     )
-    assert relation.loc[COLONNE_A_CONTACTE_ASSISTANCE, "effectif_exploitable"] == nombre, "Tout répondant est avec ou sans recours."
+    assert relation.loc[COLONNE_A_NOTE_ASSISTANCE, "effectif_exploitable"] == nombre, "Toute soumission a une valeur pour a_note_assistance."
     assert not (relation["rho"].abs() > 1).any(), "Une corrélation est comprise entre -1 et 1."
     selon_notes_reel = satisfaction_selon_notes_evaluations(nettoyees)
     assert (selon_notes_reel.groupby("variable", sort=False)["effectif"].sum() == relation.loc[VARIABLES_NOTEES_EVALUATIONS, "effectif_exploitable"]).all(), (
@@ -2750,8 +2751,8 @@ def verifier_csv_reel():
         assert repartition["effectif"].tolist() == totaux["notes"], f"Notes : {repartition['effectif'].tolist()} (attendu {totaux['notes']})."
         niveaux = [indicateurs["effectif_faible"], indicateurs["effectif_eleve"]]
         assert niveaux == totaux["niveaux"], f"Niveaux : {niveaux} (attendu {totaux['niveaux']})."
-        assert recours["effectif"].tolist() == totaux["service_client"], (
-            f"Notes du service client renseignées et non renseignées : {recours['effectif'].tolist()} (attendu {totaux['service_client']})."
+        assert situations_note["effectif"].tolist() == totaux["service_client"], (
+            f"Notes du service client renseignées et non renseignées : {situations_note['effectif'].tolist()} (attendu {totaux['service_client']})."
         )
         assert situations["effectif"].tolist() == totaux["situations"], (
             f"Situations des commentaires : {situations['effectif'].tolist()} (attendu {totaux['situations']})."
@@ -2820,7 +2821,7 @@ def verifier_analyse_descriptive():
     verifier_correlations_usage()
     verifier_plus_grand_ecart_groupes()
     verifier_service_client()
-    verifier_satisfaction_selon_recours()
+    verifier_satisfaction_selon_a_note_assistance()
     verifier_intention_reutilisation()
     verifier_recence()
     verifier_relation_variables_candidates()

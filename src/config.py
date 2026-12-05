@@ -243,16 +243,17 @@ COLONNES_CANDIDATES = [
 # - recence_derniere_commande_jours : nombre de jours entre la date de la dernière commande (date_derniere_commande) et la date de
 #   soumission du questionnaire (horodateur) ; elle décrit l'ancienneté de l'expérience d'achat, avant
 #   l'évaluation de la satisfaction ; une date de dernière commande neutralisée par le nettoyage donne une récence manquante ;
-# - a_contacte_assistance : 1 si le répondant a une note du service client valide (note_assistance), 0 sinon ; la question demande de
-#   laisser la note vide si l'on n'a jamais contacté le service client, une note vide est donc lue comme « pas de contact ».
-# a_contacte_assistance indique si le service client a déjà été contacté ; note_assistance dit comment il est évalué.
+# - a_note_assistance : 1 si la note du service client (note_assistance) est renseignée et valide, 0 sinon. La question, facultative,
+#   demande de la laisser vide si l'on n'a jamais contacté le service client ; aucune question ne porte directement sur ce contact,
+#   que cette variable ne fait donc qu'approcher.
+# a_note_assistance dit si la note est renseignée ; note_assistance dit comment le service client est évalué.
 COLONNE_RECENCE_DERNIERE_COMMANDE = "recence_derniere_commande_jours"
-COLONNE_A_CONTACTE_ASSISTANCE = "a_contacte_assistance"
+COLONNE_A_NOTE_ASSISTANCE = "a_note_assistance"
 
 # Nature des deux variables dérivées (le libellé de la nature de leur colonne d'origine, suivi de « dérivée »).
 NATURES_VARIABLES_DERIVEES = {
     COLONNE_RECENCE_DERNIERE_COMMANDE: f"{NATURE_QUANTITATIVE_CONTINUE} (dérivée)",
-    COLONNE_A_CONTACTE_ASSISTANCE: f"{NATURE_QUALITATIVE_NOMINALE} binaire (dérivée)",
+    COLONNE_A_NOTE_ASSISTANCE: f"{NATURE_QUALITATIVE_NOMINALE} binaire (dérivée)",
 }
 
 # Deux familles de variables candidates, dans l'ordre du questionnaire (dictionnaire des variables). Elles servent à regrouper
@@ -263,7 +264,7 @@ NATURES_VARIABLES_DERIVEES = {
 # - usage : comment le répondant utilise Amazon : l'équipement numérique, la fréquence d'utilisation, le nombre de commandes et le
 #   nombre de problèmes des 12 derniers mois, la durée d'une session, et la récence de la dernière commande (variable dérivée de
 #   date_derniere_commande, ci-dessus).
-# Le contact avec le service client (a_contacte_assistance) et sa note (note_assistance) forment un groupe à part (assistance) ;
+# La note du service client (note_assistance) et l'indicateur a_note_assistance forment un groupe à part (assistance) ;
 # les neuf critères de la grille forment aussi un groupe à part ; les commentaires libres sont étudiés sous forme d'indicateurs de thèmes.
 VARIABLES_PROFIL = [
     "age",

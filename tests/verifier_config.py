@@ -17,7 +17,7 @@ from src.config import (  # noqa: E402
     BORNES_TRANCHES_AGE,
     BORNES_TRANCHES_RECENCE_JOURS,
     CODES_REPONSES,
-    COLONNE_A_CONTACTE_ASSISTANCE,
+    COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_CIBLE,
     COLONNE_RECENCE_DERNIERE_COMMANDE,
     COLONNES_CANDIDATES,
@@ -245,10 +245,10 @@ def verifier_dictionnaire():
     assert COLONNE_RECENCE_DERNIERE_COMMANDE in ligne_date["encodage"] and "jours_depuis" not in ligne_date["encodage"], (
         f"L'encodage de date_derniere_commande doit citer {COLONNE_RECENCE_DERNIERE_COMMANDE} (nom de config.py) : {ligne_date['encodage']}."
     )
-    assert COLONNE_A_CONTACTE_ASSISTANCE in ligne_note_assistance["controle"] and "a_evalue_assistance" not in ligne_note_assistance["controle"], (
-        f"Le contrôle de note_assistance doit citer {COLONNE_A_CONTACTE_ASSISTANCE} (nom de config.py) : {ligne_note_assistance['controle']}."
+    assert COLONNE_A_NOTE_ASSISTANCE in ligne_note_assistance["controle"] and "a_evalue_assistance" not in ligne_note_assistance["controle"], (
+        f"Le contrôle de note_assistance doit citer {COLONNE_A_NOTE_ASSISTANCE} (nom de config.py) : {ligne_note_assistance['controle']}."
     )
-    for nom in (COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_CONTACTE_ASSISTANCE):
+    for nom in (COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_NOTE_ASSISTANCE):
         assert not any(ligne["variable"] == nom for ligne in lignes), (
             f"{nom} est une variable dérivée : elle n'a pas de ligne propre dans le dictionnaire (une ligne par colonne du DataFrame)."
         )
@@ -418,7 +418,7 @@ def verifier_configuration():
         assert NATURES_VARIABLES[colonne] == nature, f"Nature de {colonne} : « {NATURES_VARIABLES[colonne]} » (attendu « {nature} »)."
     assert NATURES_VARIABLES_DERIVEES == {
         COLONNE_RECENCE_DERNIERE_COMMANDE: "quantitative continue (dérivée)",
-        COLONNE_A_CONTACTE_ASSISTANCE: "qualitative nominale binaire (dérivée)",
+        COLONNE_A_NOTE_ASSISTANCE: "qualitative nominale binaire (dérivée)",
     }, f"Nature des variables dérivées inattendue : {NATURES_VARIABLES_DERIVEES}."
     assert not set(NATURES_VARIABLES_DERIVEES) & set(NATURES_VARIABLES), "Une variable dérivée n'est pas une colonne du DataFrame."
 
@@ -460,7 +460,7 @@ def verifier_configuration():
         assert variable in COLONNES_CANDIDATES, f"{variable} doit rester candidate : elle est examinée avant d'être retenue ou écartée."
 
     # Familles profil et usage : chaque variable candidate étudiée appartient à une seule famille, sans oubli ni doublon.
-    # Le contact avec le service client, sa note, les neuf critères et les commentaires libres ont leurs propres groupes.
+    # La note du service client, son indicateur, les neuf critères et les commentaires libres ont leurs propres groupes.
     assert VARIABLES_PROFIL == ["age", "statut_professionnel", "zone_residence", "aisance_numerique", "abonnement"], (
         f"Variables de profil inattendues : {VARIABLES_PROFIL}."
     )
@@ -479,7 +479,7 @@ def verifier_configuration():
         "Chaque variable de profil ou d'usage (sauf la récence, dérivée) doit être une variable candidate."
     )
     autres_groupes = (
-        {COLONNE_A_CONTACTE_ASSISTANCE, "note_assistance", "date_derniere_commande"}
+        {COLONNE_A_NOTE_ASSISTANCE, "note_assistance", "date_derniere_commande"}
         | set(VARIABLES_GRILLE_EVALUATION)
         | set(VARIABLES_TEXTUELLES)
     )
@@ -490,7 +490,7 @@ def verifier_configuration():
     assert set(COLONNES_CANDIDATES) == (
         set(VARIABLES_PROFIL)
         | (set(VARIABLES_USAGE) - {COLONNE_RECENCE_DERNIERE_COMMANDE} | {"date_derniere_commande"})
-        | (autres_groupes - {COLONNE_A_CONTACTE_ASSISTANCE})
+        | (autres_groupes - {COLONNE_A_NOTE_ASSISTANCE})
     ), "Chaque variable candidate doit appartenir à une famille : profil, usage, critères, service client ou commentaires."
     assert set(VARIABLES_QUANTITATIVES_CONTINUES) == {"age", "duree_session_minutes"}, (
         "L'âge et la durée d'une session sont les variables quantitatives continues (grandeurs mesurées)."
@@ -643,10 +643,10 @@ def verifier_configuration():
     )
 
     # Variables dérivées : noms fixés une seule fois, différents de toute colonne du DataFrame et de l'autre variable dérivée.
-    assert COLONNE_RECENCE_DERNIERE_COMMANDE == "recence_derniere_commande_jours" and COLONNE_A_CONTACTE_ASSISTANCE == "a_contacte_assistance", (
+    assert COLONNE_RECENCE_DERNIERE_COMMANDE == "recence_derniere_commande_jours" and COLONNE_A_NOTE_ASSISTANCE == "a_note_assistance", (
         "Noms des variables dérivées décidés avec le dictionnaire, le dossier de référence et les notebooks."
     )
-    assert not {COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_CONTACTE_ASSISTANCE} & set(NOMS_COLONNES_DATAFRAME), (
+    assert not {COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_NOTE_ASSISTANCE} & set(NOMS_COLONNES_DATAFRAME), (
         "Une variable dérivée ne porte pas le nom d'une colonne du DataFrame."
     )
     assert {"date_derniere_commande", "note_assistance"} <= set(COLONNES_CANDIDATES), (

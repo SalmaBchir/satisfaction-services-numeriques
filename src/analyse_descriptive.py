@@ -8,7 +8,7 @@ Elles décrivent les données : aucune règle de nettoyage n'est changée et rie
 Les mêmes outils servent à toutes les analyses, pour que chacune ait les mêmes tableaux, les mêmes termes et les mêmes phrases :
 - la répartition et les indicateurs d'une question notée de 1 à 5 (repartition_question_notee, indicateurs_question_notee) ;
 - un seul tableau pour comparer la satisfaction globale entre groupes de répondants (COLONNES_COMPARAISON) : profil, usage,
-  recours au service client, intention de réutilisation et thèmes des commentaires ;
+  note du service client renseignée ou non, intention de réutilisation et thèmes des commentaires ;
 - la corrélation de Spearman entre la satisfaction globale et une autre mesure ;
 - les phrases des constats (niveaux, médiane et mode, plus grand écart entre groupes, corrélation).
 
@@ -24,7 +24,7 @@ Valeurs manquantes ou invalides : une seule politique pour tous les tableaux, gr
 - Chaque indicateur se calcule sur les soumissions qui ont une valeur valide pour la ou les variables concernées : le nombre de valeurs valides (n)
   est la base des parts, et les valeurs manquantes sont comptées à part, jamais comme une modalité ni comme 0 (leur part est « non applicable »).
 - Pour deux variables étudiées ensemble, seules les soumissions où les deux valeurs sont valides sont utilisées.
-- Exception voulue : une variable dérivée qui est renseignée pour toutes les soumissions (a_contacte_assistance, situations de commentaires) a toutes
+- Exception voulue : une variable dérivée qui est renseignée pour toutes les soumissions (a_note_assistance, situations de commentaires) a toutes
   les soumissions pour base, car l'absence de note du service client ou de commentaire est une information, pas une valeur manquante.
 
 Les commentaires libres ne sont jamais renvoyés tels quels : seuls des effectifs et des parts le sont.
@@ -51,7 +51,7 @@ from src.config import (
     BORNES_TRANCHES_AGE,
     BORNES_TRANCHES_RECENCE_JOURS,
     CODES_REPONSES,
-    COLONNE_A_CONTACTE_ASSISTANCE,
+    COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_CIBLE,
     COLONNE_RECENCE_DERNIERE_COMMANDE,
     COMMENTAIRES_SANS_THEME,
@@ -103,7 +103,7 @@ TEXTE_NON_APPLICABLE = "—"
 POINTS_FORTS = "points_forts"
 POINTS_FAIBLES = "points_faibles"
 
-# Note du service client : question facultative, posée aux seuls répondants qui l'ont contacté.
+# Note du service client : question facultative, destinée aux répondants qui l'ont déjà contacté.
 # Elle n'entre jamais dans la moyenne des neuf critères de la grille (VARIABLES_GRILLE_EVALUATION).
 COLONNE_SERVICE_CLIENT = "note_assistance"
 
@@ -131,12 +131,6 @@ COLONNES_COMPARAISON = [
     "part_faible_a_moderee",
     "comparable",
 ]
-
-# Deux groupes de répondants selon le recours au service client : avec recours = a une note valide du service client.
-# La variable porte le nom de la variable dérivée a_contacte_assistance (config.py) : 0 = sans recours, 1 = avec recours.
-VARIABLE_RECOURS = COLONNE_A_CONTACTE_ASSISTANCE
-GROUPE_SANS_RECOURS = "sans recours au service client"
-GROUPE_AVEC_RECOURS = "avec recours au service client"
 
 # Deux groupes de répondants selon qu'un thème est repéré ou non dans leur commentaire.
 GROUPE_THEME_REPERE = "thème repéré"
@@ -175,12 +169,12 @@ VARIABLES_NUMERIQUES_HORS_NOTES = VARIABLES_NUMERIQUES_PROFIL + VARIABLES_NUMERI
 # Relation de chaque variable candidate avec la satisfaction globale : les variables sont présentées par groupe, profil puis usage
 # (comme dans les sections 2 et 3 du notebook), puis les évaluations de la grille et l'assistance. Les commentaires libres sont étudiés
 # à part (thèmes) ; la date de la dernière commande est remplacée par sa récence ; la note du service client est suivie de la variable
-# dérivée a_contacte_assistance.
+# dérivée a_note_assistance.
 GROUPES_VARIABLES_CANDIDATES = [
     ("profil", VARIABLES_PROFIL),
     ("usage", VARIABLES_USAGE),
     ("évaluations de la grille", VARIABLES_GRILLE_EVALUATION),
-    ("assistance", ["note_assistance", COLONNE_A_CONTACTE_ASSISTANCE]),
+    ("assistance", ["note_assistance", COLONNE_A_NOTE_ASSISTANCE]),
 ]
 
 # Variables notées de 1 à 5 dont la satisfaction globale est comparée entre les cinq notes (satisfaction_selon_notes_evaluations) :
@@ -213,7 +207,7 @@ NOMS_VARIABLES_PHRASES = {
     "fiabilite": "la fiabilité",
     "qualite_service": "la qualité du service rendu",
     COLONNE_SERVICE_CLIENT: "la note du service client",
-    COLONNE_A_CONTACTE_ASSISTANCE: "le recours au service client",
+    COLONNE_A_NOTE_ASSISTANCE: "la présence d'une note du service client",
 }
 
 MESURE_SPEARMAN = "corrélation de Spearman"
@@ -776,7 +770,7 @@ def satisfaction_selon_usage(soumissions):
 def plus_grand_ecart_groupes(tableau):
     """Trouve la variable dont les groupes comparables diffèrent le plus par leur part de satisfaction élevée.
 
-    Le tableau suit COLONNES_COMPARAISON (profil, usage, recours, intention, thème). Seuls les groupes « comparables » sont retenus.
+    Le tableau suit COLONNES_COMPARAISON (profil, usage, note du service client, intention, thème). Seuls les groupes « comparables » sont retenus.
     Renvoie None si aucune variable n'a deux groupes comparables.
     """
     meilleur = None
@@ -808,11 +802,11 @@ def plus_grand_ecart_groupes(tableau):
 # 5. SERVICE CLIENT (NOTE_ASSISTANCE)
 # ----------------------------------------------------------------------------------------
 
-def recours_service_client(soumissions):
+def situations_note_service_client(soumissions):
     """Compte les soumissions qui ont une note du service client et celles qui n'en ont pas, avec leur part de toutes les soumissions.
 
-    La question est facultative : une note non renseignée signifie, principalement, que le répondant n'a pas contacté le service
-    client. Ce n'est pas une mauvaise note. Après le nettoyage, une note non renseignée est une note manquante ;
+    La question est facultative : elle demande de laisser la note vide si l'on n'a jamais contacté le service client. Une note
+    non renseignée n'est donc pas une mauvaise note. Après le nettoyage, une note non renseignée est une note manquante ;
     avant, elle peut aussi être invalide. Les deux effectifs s'additionnent au nombre de soumissions.
     """
     nombre = len(soumissions)
@@ -839,23 +833,26 @@ def repartition_service_client(soumissions):
 def indicateurs_service_client(soumissions):
     """Résume la note du service client (voir indicateurs_question_notee), parmi les seules notes valides.
 
-    Une note non renseignée signifie, principalement, l'absence de contact avec le service client : ce n'est pas une mauvaise note.
+    Une note non renseignée n'est pas une mauvaise note : la question est facultative.
     """
     return indicateurs_question_notee(soumissions, COLONNE_SERVICE_CLIENT)
 
 
-def satisfaction_selon_recours(soumissions):
-    """Compare la satisfaction globale des répondants sans recours et avec recours au service client.
+def satisfaction_selon_a_note_assistance(soumissions):
+    """Compare la satisfaction globale selon que la note du service client est renseignée ou non.
 
-    Un répondant est « avec recours » s'il a une note valide du service client, « sans recours » sinon. Le tableau suit
-    COLONNES_COMPARAISON, avec VARIABLE_RECOURS comme variable. Un écart entre les deux groupes est une association observée
-    dans l'échantillon, jamais une cause : un répondant qui contacte le service client a pu rencontrer un problème particulier.
+    Le tableau suit COLONNES_COMPARAISON, avec la variable dérivée a_note_assistance comme variable : le groupe « non renseignée »,
+    puis le groupe « renseignée ». Un écart entre les deux groupes est une association observée dans l'échantillon, jamais une
+    cause : un répondant qui a noté le service client a pu rencontrer un problème particulier.
     """
-    avec_recours = _notes_service_client(soumissions).notna()
-    groupes = [(GROUPE_SANS_RECOURS, ~avec_recours), (GROUPE_AVEC_RECOURS, avec_recours)]
+    renseignee = _notes_service_client(soumissions).notna()
+    groupes = [
+        (SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE, ~renseignee),
+        (SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE, renseignee),
+    ]
 
     return pd.DataFrame(
-        _lignes_satisfaction_par_groupe(_notes_satisfaction(soumissions), VARIABLE_RECOURS, groupes),
+        _lignes_satisfaction_par_groupe(_notes_satisfaction(soumissions), COLONNE_A_NOTE_ASSISTANCE, groupes),
         columns=COLONNES_COMPARAISON,
     )
 
@@ -1320,7 +1317,7 @@ def relation_variables_candidates(soumissions):
 
     Les variables quantitatives (y compris la récence de la dernière commande), les notes de type Likert et les variables qualitatives
     ordinales se classent : la mesure est la corrélation de Spearman avec la satisfaction globale (soumissions où les deux valeurs sont
-    valides). Les variables qualitatives nominales et a_contacte_assistance n'ont pas de sens de variation : la mesure est le plus grand écart de part de satisfaction
+    valides). Les variables qualitatives nominales et a_note_assistance n'ont pas de sens de variation : la mesure est le plus grand écart de part de satisfaction
     élevée entre deux groupes d'au moins l'effectif minimal de config.py. « effectif_exploitable » compte les soumissions où la
     variable et la satisfaction globale sont valides ; « valeurs_manquantes » celles où la variable n'a pas de valeur valide.
 
@@ -1330,15 +1327,15 @@ def relation_variables_candidates(soumissions):
     """
     groupes = {**_groupes_profil(soumissions), **_groupes_usage(soumissions)}
     comparaison_groupes = pd.concat([satisfaction_selon_profil(soumissions), satisfaction_selon_usage(soumissions)], ignore_index=True)
-    comparaison_recours = satisfaction_selon_recours(soumissions)
+    comparaison_note_assistance = satisfaction_selon_a_note_assistance(soumissions)
     lignes = []
 
     for groupe, variables in GROUPES_VARIABLES_CANDIDATES:
         for variable in variables:
             nature = _nature_candidate(variable)
 
-            if variable == COLONNE_A_CONTACTE_ASSISTANCE:
-                lignes.append(_ligne_relation_groupes(groupe, variable, nature, 0, comparaison_recours))
+            if variable == COLONNE_A_NOTE_ASSISTANCE:
+                lignes.append(_ligne_relation_groupes(groupe, variable, nature, 0, comparaison_note_assistance))
             elif nature == NATURE_QUALITATIVE_NOMINALE:
                 tableau = comparaison_groupes[comparaison_groupes["variable"] == variable]
                 manquantes = int(groupes[variable][0].isna().sum())
@@ -1531,10 +1528,10 @@ def constat_usage(soumissions):
 
 
 def constat_service_client(soumissions):
-    """Écrit un constat sur le recours au service client et sur la note qu'il reçoit (parmi les seules notes renseignées)."""
-    recours = recours_service_client(soumissions).set_index("situation")
-    nombre = int(recours["effectif"].sum())
-    renseignees = int(recours.loc[SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE, "effectif"])
+    """Écrit un constat sur la présence d'une note du service client et sur cette note (parmi les seules notes renseignées)."""
+    situations = situations_note_service_client(soumissions).set_index("situation")
+    nombre = int(situations["effectif"].sum())
+    renseignees = int(situations.loc[SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE, "effectif"])
 
     if renseignees == 0:
         return "Aucune note du service client n'est renseignée : il n'y a rien à décrire."
@@ -1545,31 +1542,31 @@ def constat_service_client(soumissions):
     return (
         f"{formater_pourcentage(renseignees / nombre)} des soumissions contiennent une note du service client ({renseignees} sur {nombre}). "
         f"Parmi les soumissions qui contiennent cette note, {niveaux} ; {_phrase_mediane_mode(indicateurs)}. "
-        "Une note non renseignée signifie, principalement, l'absence de contact avec le service client : "
-        "elle n'est pas comptée comme une mauvaise note."
+        "La question est facultative : une note non renseignée n'est pas comptée comme une mauvaise note."
     )
 
 
-def constat_recours_service_client(soumissions):
-    """Écrit un constat sur l'écart de satisfaction globale entre les répondants sans recours et avec recours au service client."""
-    groupes = satisfaction_selon_recours(soumissions).set_index("modalite")
-    sans = groupes.loc[GROUPE_SANS_RECOURS]
-    avec = groupes.loc[GROUPE_AVEC_RECOURS]
+def constat_a_note_assistance(soumissions):
+    """Écrit un constat sur l'écart de satisfaction globale selon que la note du service client est renseignée ou non."""
+    groupes = satisfaction_selon_a_note_assistance(soumissions).set_index("modalite")
+    sans = groupes.loc[SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE]
+    avec = groupes.loc[SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE]
 
     if sans["comparable"] == "non" or avec["comparable"] == "non":
         return (
             f"Au moins un des deux groupes compte moins de {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} soumissions "
-            f"(sans recours : {_accord(int(sans['effectif']), 'soumission')} ; avec recours : {_accord(int(avec['effectif']), 'soumission')}) : "
+            f"({SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE} : {_accord(int(sans['effectif']), 'soumission')} ; "
+            f"{SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE} : {_accord(int(avec['effectif']), 'soumission')}) : "
             "aucun écart de satisfaction globale n'est commenté."
         )
 
     return (
-        f"La satisfaction globale {NIVEAU_ELEVE} concerne {formater_pourcentage(avec['part_elevee'])} des répondants avec recours au service client "
-        f"({_accord(int(avec['effectif']), 'soumission')}) contre {formater_pourcentage(sans['part_elevee'])} de ceux sans recours "
-        f"({_accord(int(sans['effectif']), 'soumission')}), soit {_points(100 * abs(avec['part_elevee'] - sans['part_elevee']))} "
-        f"d'écart ; la médiane de la satisfaction globale est de {formater_nombre(avec['mediane'])} avec recours et de "
-        f"{formater_nombre(sans['mediane'])} sans recours. "
-        "C'est une association observée dans cet échantillon, pas une cause : les répondants qui contactent le service client "
+        f"La satisfaction globale {NIVEAU_ELEVE} concerne {formater_pourcentage(avec['part_elevee'])} des soumissions avec une note "
+        f"du service client renseignée ({_accord(int(avec['effectif']), 'soumission')}) contre {formater_pourcentage(sans['part_elevee'])} "
+        f"des soumissions sans cette note ({_accord(int(sans['effectif']), 'soumission')}), soit "
+        f"{_points(100 * abs(avec['part_elevee'] - sans['part_elevee']))} d'écart ; la médiane de la satisfaction globale est de "
+        f"{formater_nombre(avec['mediane'])} avec la note et de {formater_nombre(sans['mediane'])} sans la note. "
+        "C'est une association observée dans cet échantillon, pas une cause : les répondants qui ont noté le service client "
         "ont pu rencontrer un problème particulier."
     )
 
@@ -1767,13 +1764,13 @@ def constat_relation_variables_candidates(soumissions):
         )
     else:
         plus_grand = avec_ecart.loc[avec_ecart["ecart_part_elevee"].idxmax()]
-        # Les groupes du recours au service client se nomment déjà « sans recours… » et « avec recours… » : pas de « pour » devant.
-        lien = "" if plus_grand["variable"] == COLONNE_A_CONTACTE_ASSISTANCE else "pour "
+        # Les groupes « note du service client renseignée / non renseignée » sont des expressions : ils sont cités entre guillemets.
+        avant, apres = ("pour le groupe « ", " »") if plus_grand["variable"] == COLONNE_A_NOTE_ASSISTANCE else ("pour ", "")
         phrases.append(
             f"Parmi les {len(ecarts)} variables mesurées par un écart entre groupes, le plus marqué s'observe selon "
             f"{_nommer_variable(plus_grand['variable'])} : {formater_pourcentage(plus_grand['part_haut'])} de satisfaction {NIVEAU_ELEVE} "
-            f"{lien}{_nommer_modalite(plus_grand['groupe_haut'])} contre {formater_pourcentage(plus_grand['part_bas'])} "
-            f"{lien}{_nommer_modalite(plus_grand['groupe_bas'])}, soit {_points(100 * plus_grand['ecart_part_elevee'])} d'écart."
+            f"{avant}{_nommer_modalite(plus_grand['groupe_haut'])}{apres} contre {formater_pourcentage(plus_grand['part_bas'])} "
+            f"{avant}{_nommer_modalite(plus_grand['groupe_bas'])}{apres}, soit {_points(100 * plus_grand['ecart_part_elevee'])} d'écart."
         )
 
     phrases.append(
@@ -1794,7 +1791,7 @@ def rediger_constats(soumissions):
         "Satisfaction selon l'usage": constat_usage(soumissions),
         "Récence de la dernière commande": constat_recence(soumissions),
         "Service client": constat_service_client(soumissions),
-        "Satisfaction selon le recours au service client": constat_recours_service_client(soumissions),
+        "Satisfaction selon la note du service client renseignée ou non": constat_a_note_assistance(soumissions),
         "Intention de réutilisation": constat_intention_reutilisation(soumissions),
         "Satisfaction selon l'intention de réutilisation": constat_satisfaction_intention(soumissions),
         "Satisfaction globale et intention de réutilisation": constat_correlation_intention(soumissions),
