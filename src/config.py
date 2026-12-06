@@ -204,8 +204,8 @@ NATURES_VARIABLES = {
 #    pas une sélection des variables du modèle.
 # 2. Pendant l'analyse descriptive : examiner les variables candidates (distribution, valeurs manquantes,
 #    variabilité, relation avec la satisfaction globale, redondances entre variables).
-# 3. Après l'analyse : établir une première sélection argumentée des variables candidates, ensuite évaluée
-#    et éventuellement ajustée lors des expérimentations.
+# 3. Après l'analyse : répartir les variables candidates en scénarios emboîtés (section 11 de ce module), comparés
+#    lors des expérimentations.
 
 # Variable cible : satisfaction globale à prédire
 COLONNE_CIBLE = "satisfaction_globale"
@@ -225,7 +225,8 @@ COLONNES_EXCLUES = [
 ]
 
 # Variables candidates à la modélisation : toutes les colonnes sauf les variables exclues.
-# Être candidate ne veut pas dire être retenue : la sélection argumentée vient après l'analyse descriptive.
+# Être candidate ne veut pas dire être retenue : les variables des modèles sont réparties en scénarios après l'analyse
+# descriptive (section 11 de ce module).
 # Les commentaires libres (points_forts, points_faibles) sont candidats tant qu'ils n'ont pas été analysés : leur usage dans
 # la modélisation se décide d'après les résultats de leur analyse (thèmes repérés) et leur nature (texte écrit en même temps
 # que la satisfaction globale). Ils ne pourraient entrer dans un modèle que sous forme d'indicateurs, par exemple les thèmes repérés.
@@ -607,12 +608,15 @@ PART_TEST = 0.30
 GRAINE_DECOUPAGE = 42
 
 # Scénarios emboîtés, comparés sur les mêmes soumissions et le même découpage :
-# - A : profil, usage et a_note_assistance (ce que le répondant dit de lui et de son passé avec Amazon) ;
-# - B : A, les neuf critères de la grille et note_assistance (évaluations données en même temps que la satisfaction globale) ;
-# - C : B et les indicateurs de thèmes des commentaires gardés d'après le jeu d'apprentissage (leur liste dépend des données :
-#   elle n'est donc pas écrite ici).
-VARIABLES_SCENARIO_A = VARIABLES_PROFIL + VARIABLES_USAGE + [COLONNE_A_NOTE_ASSISTANCE]
-VARIABLES_SCENARIO_B = VARIABLES_SCENARIO_A + VARIABLES_GRILLE_EVALUATION + ["note_assistance"]
+# - A : profil et usage (ce que le répondant dit de lui et de son usage d'Amazon) ;
+# - B : A, les neuf critères de la grille, a_note_assistance et note_assistance (évaluations données en même temps que la
+#   satisfaction globale ; a_note_assistance dit seulement si la question facultative sur le service client a été remplie) ;
+# - C : B et les indicateurs de thèmes des commentaires assez fréquents dans les données sur lesquelles la préparation
+#   s'ajuste (leur liste dépend des données : elle n'est donc pas écrite ici).
+VARIABLES_SCENARIO_A = VARIABLES_PROFIL + VARIABLES_USAGE
+VARIABLES_SCENARIO_B = (
+    VARIABLES_SCENARIO_A + VARIABLES_GRILLE_EVALUATION + [COLONNE_A_NOTE_ASSISTANCE, "note_assistance"]
+)
 
 # Valeurs manquantes : celles de ces variables sont remplacées par la médiane du jeu d'apprentissage.
 VARIABLES_COMPLETEES_PAR_LA_MEDIANE = [
@@ -653,5 +657,8 @@ NOMS_COURTS_THEMES = {
     "Impact environnemental et social d'Amazon": "impact",
 }
 # Un indicateur de thème, en point fort ou en point faible, est gardé s'il vaut 1 dans au moins
-# EFFECTIF_MINIMAL_INDICATEUR_THEME soumissions d'apprentissage : en dessous, il y a trop peu de cas pour apprendre.
+# EFFECTIF_MINIMAL_INDICATEUR_THEME soumissions sur EFFECTIF_REFERENCE_INDICATEUR_THEME (le jeu d'apprentissage) :
+# en dessous, l'indicateur est considéré comme trop rare pour être retenu par la règle de sélection.
+# Sur un autre effectif (un pli de la validation croisée), le seuil garde la même proportion, arrondie au-dessus.
 EFFECTIF_MINIMAL_INDICATEUR_THEME = 10
+EFFECTIF_REFERENCE_INDICATEUR_THEME = 350

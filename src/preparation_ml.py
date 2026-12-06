@@ -1,12 +1,16 @@
 """
 preparation_ml.py : prépare les soumissions nettoyées pour le machine learning (variables, découpage, transformations).
 
-Les valeurs apprises (médianes, minimums et maximums, indicateurs de thèmes gardés) viennent du jeu d'apprentissage seul.
+Les valeurs apprises (médianes, minimums et maximums, indicateurs de thèmes gardés) viennent des seules données
+d'ajustement : le jeu d'apprentissage, ou la partie d'apprentissage d'un pli de la validation croisée.
 Aucun modèle n'est entraîné ici, et le texte des commentaires n'est jamais renvoyé.
 """
 
+import math
+
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
@@ -24,6 +28,7 @@ from src.config import (
     ECHELLE_MAX,
     ECHELLE_MIN,
     EFFECTIF_MINIMAL_INDICATEUR_THEME,
+    EFFECTIF_REFERENCE_INDICATEUR_THEME,
     GRAINE_DECOUPAGE,
     NOMS_COURTS_THEMES,
     ORDRE_ORDINAL,
@@ -120,30 +125,52 @@ def repartition_notes_par_jeu(apprentissage, test):
 # 3. INDICATEURS DE THÈMES ET SCÉNARIOS
 # ----------------------------------------------------------------------------------------
 
+def seuil_indicateur_theme(effectif):
+    """Donne le nombre minimal de 1 pour garder un indicateur parmi « effectif » soumissions (10 sur 350)."""
+    return math.ceil(EFFECTIF_MINIMAL_INDICATEUR_THEME * effectif / EFFECTIF_REFERENCE_INDICATEUR_THEME)
+
+
+class SelectionIndicateursThemes(TransformerMixin, BaseEstimator):
+    """Garde les indicateurs de thèmes assez fréquents dans les données d'ajustement, sans recompter ensuite."""
+
+    def fit(self, X, y=None):
+        effectifs = X.sum()
+        self.gardes_ = effectifs.index[effectifs >= seuil_indicateur_theme(len(X))].tolist()
+        return self
+
+    def transform(self, X):
+        return X[self.gardes_]
+
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(self.gardes_, dtype=object)
+
+
 def compter_indicateurs_themes(apprentissage):
     """Compte les soumissions d'apprentissage où chaque indicateur de thème vaut 1, et dit s'il est gardé."""
+    gardes = SelectionIndicateursThemes().fit(apprentissage[list(INDICATEURS_THEMES)]).gardes_
     lignes = []
 
     for indicateur, (question, theme) in INDICATEURS_THEMES.items():
-        effectif = int(apprentissage[indicateur].sum())
         lignes.append(
             {
                 "indicateur": indicateur,
                 "question": question,
                 "theme": theme,
-                "effectif": effectif,
-                "garde": effectif >= EFFECTIF_MINIMAL_INDICATEUR_THEME,
+                "effectif": int(apprentissage[indicateur].sum()),
+                "garde": indicateur in gardes,
             }
         )
 
     return pd.DataFrame(lignes)
 
 
-def variables_des_scenarios(apprentissage):
-    """Donne les variables des scénarios A, B et C ; les indicateurs de C sont choisis d'après l'apprentissage."""
-    comptes = compter_indicateurs_themes(apprentissage)
-    gardes = comptes.loc[comptes["garde"], "indicateur"].tolist()
-    return {"A": list(VARIABLES_SCENARIO_A), "B": list(VARIABLES_SCENARIO_B), "C": VARIABLES_SCENARIO_B + gardes}
+def variables_des_scenarios():
+    """Donne les variables d'entrée des scénarios A, B et C ; C reçoit les 24 indicateurs, que la préparation filtre."""
+    return {
+        "A": list(VARIABLES_SCENARIO_A),
+        "B": list(VARIABLES_SCENARIO_B),
+        "C": VARIABLES_SCENARIO_B + list(INDICATEURS_THEMES),
+    }
 
 
 # ----------------------------------------------------------------------------------------
@@ -168,7 +195,7 @@ def _preparer_variable(variable, encodage):
         return make_pipeline(OrdinalEncoder(categories=[ORDRE_ORDINAL[variable]]), MinMaxScaler())
 
     # Déjà en 0 ou 1.
-    if variable == COLONNE_A_NOTE_ASSISTANCE or variable in INDICATEURS_THEMES:
+    if variable == COLONNE_A_NOTE_ASSISTANCE:
         return "passthrough"
 
     etapes = []
@@ -186,7 +213,7 @@ def construire_preparation(variables, encodage):
     """Construit la préparation, non ajustée, des variables d'un scénario.
 
     encodage : « ordinal » ou « one_hot », pour les deux variables ordinales. Placée devant un modèle dans un Pipeline,
-    la préparation s'ajuste sur les seules données d'entraînement, à chaque pli.
+    la préparation s'ajuste sur les seules données d'entraînement, à chaque pli, et y choisit les indicateurs de thèmes.
     """
     if encodage not in ENCODAGES_ORDINAUX:
         raise ValueError(f"Encodage inconnu : {encodage!r} (attendu : {' ou '.join(ENCODAGES_ORDINAUX)}).")
@@ -196,10 +223,16 @@ def construire_preparation(variables, encodage):
     if refusees:
         raise ValueError(f"Variables qui ne peuvent pas entrer dans un modèle : {refusees}.")
 
-    preparation = ColumnTransformer(
-        [(variable, _preparer_variable(variable, encodage), [variable]) for variable in variables],
-        verbose_feature_names_out=False,
-    )
+    indicateurs = [variable for variable in variables if variable in INDICATEURS_THEMES]
+    etapes = [
+        (variable, _preparer_variable(variable, encodage), [variable])
+        for variable in variables
+        if variable not in INDICATEURS_THEMES
+    ]
+    if indicateurs:
+        etapes.append(("indicateurs_themes", SelectionIndicateursThemes(), indicateurs))
+
+    preparation = ColumnTransformer(etapes, verbose_feature_names_out=False)
     return preparation.set_output(transform="pandas")
 
 
@@ -240,10 +273,11 @@ def asymetries_avant_apres_log(apprentissage):
 
 
 def controler_preparation(apprentissage, test):
-    """Prépare chaque scénario avec les deux encodages et compte les lignes, les colonnes et les valeurs manquantes."""
+    """Prépare chaque scénario avec les deux encodages et compte les variables retenues, les colonnes, les lignes
+    et les valeurs manquantes."""
     lignes = []
 
-    for scenario, variables in variables_des_scenarios(apprentissage).items():
+    for scenario, variables in variables_des_scenarios().items():
         for encodage in ENCODAGES_ORDINAUX:
             preparation = construire_preparation(variables, encodage)
             prepare_apprentissage = preparation.fit_transform(apprentissage[variables])
@@ -252,7 +286,11 @@ def controler_preparation(apprentissage, test):
                 {
                     "scenario": scenario,
                     "encodage": encodage,
-                    "variables": len(variables),
+                    # Un indicateur de thème écarté par la préparation ne compte pas.
+                    "variables": sum(
+                        variable not in INDICATEURS_THEMES or variable in prepare_apprentissage.columns
+                        for variable in variables
+                    ),
                     "colonnes": prepare_apprentissage.shape[1],
                     "lignes_apprentissage": len(prepare_apprentissage),
                     "lignes_test": len(prepare_test),

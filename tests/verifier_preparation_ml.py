@@ -13,6 +13,9 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.dummy import DummyClassifier
+from sklearn.model_selection import KFold, cross_validate
+from sklearn.pipeline import make_pipeline
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
@@ -47,6 +50,7 @@ from src.preparation_ml import (  # noqa: E402
     controler_preparation,
     repartition_notes_par_jeu,
     separer_apprentissage_test,
+    seuil_indicateur_theme,
     variables_des_scenarios,
 )
 from verifier_analyse_descriptive import (  # noqa: E402
@@ -169,23 +173,57 @@ def verifier_decoupage():
 # ----------------------------------------------------------------------------------------
 
 def verifier_indicateurs_et_scenarios():
-    """Un indicateur est gardé à partir de 10 soumissions d'apprentissage ; les scénarios sont emboîtés."""
-    apprentissage = pd.DataFrame(0, index=range(20), columns=list(INDICATEURS_THEMES))
+    """Seuil de 10 sur 350, même proportion sur un autre effectif ; les scénarios sont emboîtés."""
+    seuils = [seuil_indicateur_theme(effectif) for effectif in (350, 315, 281, 280, 70)]
+    assert seuils == [10, 9, 9, 8, 2], f"Seuil proportionnel, arrondi au-dessus : {seuils}."
+
+    apprentissage = pd.DataFrame(0, index=range(350), columns=list(INDICATEURS_THEMES))
     apprentissage.loc[:9, "point_fort_prix"] = 1      # 10 soumissions : gardé
     apprentissage.loc[:8, "point_faible_prix"] = 1    # 9 soumissions : écarté
 
     comptes = compter_indicateurs_themes(apprentissage).set_index("indicateur")
     assert comptes.loc[["point_fort_prix", "point_faible_prix"], "effectif"].tolist() == [10, 9], "Effectifs comptés."
-    assert comptes.index[comptes["garde"]].tolist() == ["point_fort_prix"], "Seuil de 10 soumissions d'apprentissage."
+    assert comptes.index[comptes["garde"]].tolist() == ["point_fort_prix"], "Seuil de 10 sur 350."
 
-    scenarios = variables_des_scenarios(apprentissage)
-    assert scenarios["A"] == VARIABLES_SCENARIO_A and len(scenarios["A"]) == 12, "Scénario A : 12 variables."
+    scenarios = variables_des_scenarios()
+    assert scenarios["A"] == VARIABLES_SCENARIO_A and len(scenarios["A"]) == 11, "Scénario A : 11 variables."
     assert scenarios["B"] == VARIABLES_SCENARIO_B and len(scenarios["B"]) == 22, "Scénario B : 22 variables."
-    assert scenarios["C"] == VARIABLES_SCENARIO_B + ["point_fort_prix"], "Scénario C : B et les indicateurs gardés."
+    assert scenarios["C"] == VARIABLES_SCENARIO_B + list(INDICATEURS_THEMES), "Scénario C : B et les 24 indicateurs candidats."
     assert set(scenarios["A"]) < set(scenarios["B"]) < set(scenarios["C"]), "Scénarios emboîtés."
     assert not set(VARIABLES_INTERDITES) & set(scenarios["C"]), "Aucune variable interdite dans les scénarios."
 
-    print("OK : indicateurs de thèmes gardés à partir de 10 soumissions d'apprentissage, scénarios A, B et C emboîtés.")
+    print("OK : seuil des indicateurs de thèmes (10 sur 350, proportionnel ailleurs), scénarios A, B et C emboîtés.")
+
+
+def verifier_selection_par_pli():
+    """Les indicateurs sont choisis sur les soumissions d'ajustement seules, à chaque pli de la validation croisée."""
+    # 100 soumissions, 5 plis de 20 : 80 pour apprendre (seuil 3) et 20 pour valider.
+    indicateurs = ["point_fort_prix", "point_fort_livraison", "point_faible_prix"]
+    donnees = pd.DataFrame(0, index=range(100), columns=indicateurs)
+    donnees.loc[[0, 1, 2], "point_fort_prix"] = 1           # tous dans la validation du 1er pli
+    donnees.loc[[0, 20, 40], "point_fort_livraison"] = 1    # un dans la validation de chacun des 3 premiers plis
+    donnees.loc[range(0, 100, 2), "point_faible_prix"] = 1  # fréquent partout
+    cible = pd.Series([0, 1] * 50)
+
+    modele = make_pipeline(construire_preparation(indicateurs, "ordinal"), DummyClassifier())
+    plis = cross_validate(modele, donnees, cible, cv=KFold(5), return_estimator=True)["estimator"]
+    gardes = [list(pli[0].get_feature_names_out()) for pli in plis]
+
+    assert gardes == [
+        ["point_faible_prix"],
+        ["point_fort_prix", "point_faible_prix"],
+        ["point_fort_prix", "point_faible_prix"],
+        indicateurs,
+        indicateurs,
+    ], f"Sélection de chaque pli, d'après sa seule partie d'apprentissage : {gardes}."
+
+    # La validation du 1er pli contient les trois « point_fort_prix » : ils ne sont pas recomptés.
+    assert list(plis[0][0].transform(donnees.iloc[:20]).columns) == gardes[0], "Même sélection en validation."
+
+    # Ajustée sur les 100 soumissions (seuil 3), la préparation garde les trois indicateurs.
+    assert list(construire_preparation(indicateurs, "ordinal").fit_transform(donnees).columns) == indicateurs, "Réajustement."
+
+    print("OK : indicateurs de thèmes choisis dans chaque pli sur sa partie d'apprentissage, puis appliqués sans recompter.")
 
 
 # ----------------------------------------------------------------------------------------
@@ -333,6 +371,8 @@ def verifier_bilans():
     ], "Trois scénarios et deux encodages."
     assert (controle["valeurs_manquantes"] == 0).all(), "Aucune valeur manquante après préparation."
     assert (controle["lignes_apprentissage"] == 70).all() and (controle["lignes_test"] == 30).all(), "Mêmes soumissions partout."
+    gardes = int(compter_indicateurs_themes(apprentissage)["garde"].sum())
+    assert controle["variables"].tolist()[::2] == [11, 22, 22 + gardes], "Les indicateurs écartés ne sont pas comptés."
 
     print("OK : bilans des valeurs manquantes, de l'asymétrie et des scénarios préparés.")
 
@@ -352,8 +392,8 @@ TOTAUX_ATTENDUS = {
         "manquantes_test": [6, 4, 7, 90],
         "remplacements": [7, 0, 21, 0],
         "indicateurs_gardes": 11,
-        "variables": {"A": 12, "B": 22, "C": 33},
-        "colonnes": {"ordinal": [16, 26, 37], "one_hot": [21, 31, 42]},
+        "variables": {"A": 11, "B": 22, "C": 33},
+        "colonnes": {"ordinal": [15, 26, 37], "one_hot": [20, 31, 42]},
     },
 }
 
@@ -373,7 +413,7 @@ def verifier_csv_reel():
     comptes = compter_indicateurs_themes(apprentissage)
     manquantes = bilan_valeurs_manquantes(apprentissage, test)
     asymetries = asymetries_avant_apres_log(apprentissage)
-    scenarios = variables_des_scenarios(apprentissage)
+    scenarios = variables_des_scenarios()
     controle = controler_preparation(apprentissage, test)
 
     # Identités vraies pour tout export.
@@ -411,10 +451,11 @@ def verifier_csv_reel():
             assert manquantes[colonne].tolist() == totaux[colonne], f"{colonne} : {manquantes[colonne].tolist()}."
         assert manquantes["valeur_de_remplacement"].tolist() == totaux["remplacements"], "Valeurs de remplacement."
         assert int(comptes["garde"].sum()) == totaux["indicateurs_gardes"], f"Indicateurs gardés : {int(comptes['garde'].sum())}."
-        assert {nom: len(variables) for nom, variables in scenarios.items()} == totaux["variables"], "Taille des scénarios."
         for encodage, colonnes in totaux["colonnes"].items():
-            obtenues = controle.loc[controle["encodage"] == encodage, "colonnes"].tolist()
-            assert obtenues == colonnes, f"Colonnes préparées ({encodage}) : {obtenues}."
+            lignes = controle[controle["encodage"] == encodage]
+            retenues = dict(zip(lignes["scenario"], lignes["variables"]))
+            assert retenues == totaux["variables"], f"Variables retenues ({encodage}) : {retenues}."
+            assert lignes["colonnes"].tolist() == colonnes, f"Colonnes préparées ({encodage}) : {lignes['colonnes'].tolist()}."
         bilan = f"totaux attendus de l'export de {len(soumissions)} soumissions retrouvés"
     else:
         bilan = f"totaux attendus non contrôlés ({len(soumissions)} soumissions, export inconnu)"
@@ -435,6 +476,7 @@ def verifier_preparation_ml():
     verifier_cibles()
     verifier_decoupage()
     verifier_indicateurs_et_scenarios()
+    verifier_selection_par_pli()
     verifier_refus()
     verifier_encodages()
     verifier_valeurs_apprises()

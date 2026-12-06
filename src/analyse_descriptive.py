@@ -15,7 +15,7 @@ Les mêmes outils servent à toutes les analyses, pour que chacune ait les même
 Les variables candidates sont rangées en deux familles définies dans config.py : le profil (qui est le répondant) et l'usage
 (comment il utilise Amazon). Une section décrit la récence de la dernière commande, variable d'usage dérivée de
 date_derniere_commande et de l'horodateur, et une autre mesure la relation de chaque variable candidate avec la satisfaction globale : ce sont des associations observées, qui ne servent
-jamais à retenir ou à écarter une variable d'après un coefficient seul (la sélection argumentée vient après l'analyse).
+jamais à retenir ou à écarter une variable d'après un coefficient seul.
 
 Valeurs manquantes ou invalides : une seule politique pour tous les tableaux, graphiques et calculs.
 - Aucune valeur n'est imputée ni remplacée par 0, et aucune soumission n'est retirée : l'imputation relève de la préparation des données.
@@ -1322,7 +1322,7 @@ def relation_variables_candidates(soumissions):
     variable et la satisfaction globale sont valides ; « valeurs_manquantes » celles où la variable n'a pas de valeur valide.
 
     Ce sont des associations observées dans l'échantillon, pas des causes : aucun seuil de p-value n'est calculé, et aucune variable
-    n'est retenue ou écartée d'après ce tableau seul (la sélection argumentée vient après l'analyse descriptive).
+    n'est retenue ou écartée d'après ce tableau seul.
     Les commentaires libres sont étudiés à part, par thèmes (satisfaction_selon_theme).
     """
     groupes = {**_groupes_profil(soumissions), **_groupes_usage(soumissions)}

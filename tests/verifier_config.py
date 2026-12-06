@@ -30,6 +30,7 @@ from src.config import (  # noqa: E402
     ECHELLE_MIN,
     EFFECTIF_MINIMAL_COMPARAISON_GROUPES,
     EFFECTIF_MINIMAL_INDICATEUR_THEME,
+    EFFECTIF_REFERENCE_INDICATEUR_THEME,
     ENCODAGE_CSV,
     ETIQUETTES_QUALIFICATION_CORRELATION,
     ETIQUETTES_TRANCHES_AGE,
@@ -295,9 +296,9 @@ def verifier_dictionnaire():
     )
     for source, prefixe in PREFIXES_INDICATEURS_THEMES.items():
         encodage = par_variable[source]["encodage"]
-        assert prefixe in encodage and f"au moins {EFFECTIF_MINIMAL_INDICATEUR_THEME} soumissions" in encodage, (
-            f"L'encodage de {source} doit citer le préfixe {prefixe} et l'effectif minimal "
-            f"{EFFECTIF_MINIMAL_INDICATEUR_THEME} de config.py : {encodage}."
+        seuil = f"au moins {EFFECTIF_MINIMAL_INDICATEUR_THEME} soumissions sur {EFFECTIF_REFERENCE_INDICATEUR_THEME}"
+        assert prefixe in encodage and seuil in encodage, (
+            f"L'encodage de {source} doit citer le préfixe {prefixe} et le seuil de config.py (« {seuil} ») : {encodage}."
         )
 
     print(
@@ -382,12 +383,13 @@ def verifier_parametres_preparation():
     assert 0 < PART_TEST < 0.5, "La part de test doit laisser la majorité des soumissions à l'apprentissage."
     assert isinstance(GRAINE_DECOUPAGE, int), "La graine du découpage doit être un nombre entier."
 
-    # Scénarios : 12 puis 22 variables, emboîtés, sans cible, variable exclue, texte brut ni date brute.
-    for variables, nombre in ((VARIABLES_SCENARIO_A, 12), (VARIABLES_SCENARIO_B, 22)):
+    # Scénarios : 11 puis 22 variables, emboîtés, sans cible, variable exclue, texte brut ni date brute.
+    for variables, nombre in ((VARIABLES_SCENARIO_A, 11), (VARIABLES_SCENARIO_B, 22)):
         assert len(variables) == len(set(variables)) == nombre, f"{nombre} variables distinctes attendues : {variables}."
     assert set(VARIABLES_SCENARIO_A) < set(VARIABLES_SCENARIO_B), "Le scénario A doit être inclus dans le scénario B."
-    assert set(VARIABLES_SCENARIO_B) - set(VARIABLES_SCENARIO_A) == set(VARIABLES_GRILLE_EVALUATION) | {"note_assistance"}, (
-        "Le scénario B ajoute à A les neuf critères de la grille et note_assistance, rien d'autre."
+    ajouts_de_b = set(VARIABLES_GRILLE_EVALUATION) | {COLONNE_A_NOTE_ASSISTANCE, "note_assistance"}
+    assert set(VARIABLES_SCENARIO_B) - set(VARIABLES_SCENARIO_A) == ajouts_de_b, (
+        "Le scénario B ajoute à A les neuf critères de la grille, a_note_assistance et note_assistance, rien d'autre."
     )
     assert set(VARIABLES_SCENARIO_B) <= set(COLONNES_CANDIDATES) | set(NATURES_VARIABLES_DERIVEES), (
         "Un scénario ne contient que des variables candidates ou dérivées."
@@ -418,11 +420,14 @@ def verifier_parametres_preparation():
     assert isinstance(EFFECTIF_MINIMAL_INDICATEUR_THEME, int) and EFFECTIF_MINIMAL_INDICATEUR_THEME >= 1, (
         "L'effectif minimal d'un indicateur de thème doit être un entier positif."
     )
+    assert EFFECTIF_REFERENCE_INDICATEUR_THEME > EFFECTIF_MINIMAL_INDICATEUR_THEME, (
+        "L'effectif de référence du seuil doit dépasser l'effectif minimal d'un indicateur."
+    )
 
     print(
         f"OK : préparation (scénarios A de {len(VARIABLES_SCENARIO_A)} et B de {len(VARIABLES_SCENARIO_B)} variables, "
         f"part de test {PART_TEST * 100:.0f} %, graine {GRAINE_DECOUPAGE}, {len(noms)} noms courts de thèmes, "
-        f"effectif minimal d'un indicateur {EFFECTIF_MINIMAL_INDICATEUR_THEME})."
+        f"seuil d'un indicateur {EFFECTIF_MINIMAL_INDICATEUR_THEME} sur {EFFECTIF_REFERENCE_INDICATEUR_THEME})."
     )
 
 
