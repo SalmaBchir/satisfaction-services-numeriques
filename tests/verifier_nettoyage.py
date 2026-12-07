@@ -676,7 +676,6 @@ def verifier_variation_apres_nettoyage():
 # (soumissions après nettoyage, valeurs neutralisées, soumissions avec valeur neutralisée, soumissions modifiées,
 #  répartition des notes 1 à 5 après nettoyage, répartition faible à modérée / élevée après nettoyage)
 TOTAUX_ATTENDUS = {
-    498: (497, 25, 16, 17, [23, 29, 80, 161, 204], [132, 365]),
     501: (500, 25, 16, 17, [23, 31, 81, 161, 204], [135, 365]),
 }
 
@@ -711,7 +710,7 @@ def verifier_csv_reel():
         "Donnée personnelle ou doublon probable restant après nettoyage."
     )
 
-    # Totaux attendus pour les exports connus (498 soumissions le 21/11, 501 le 22/11).
+    # Totaux attendus pour l'export connu de 501 soumissions.
     if len(soumissions) in TOTAUX_ATTENDUS:
         apres, valeurs, avec_valeur, modifiees, notes, niveaux = TOTAUX_ATTENDUS[len(soumissions)]
         assert len(nettoyees) == apres, f"Soumissions après nettoyage : {len(nettoyees)} (attendu {apres})."

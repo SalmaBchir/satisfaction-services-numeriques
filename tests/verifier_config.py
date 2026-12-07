@@ -35,15 +35,34 @@ from src.config import (  # noqa: E402
     ETIQUETTES_QUALIFICATION_CORRELATION,
     ETIQUETTES_TRANCHES_AGE,
     ETIQUETTES_TRANCHES_RECENCE,
+    DOSSIER_MODELES,
     FICHIER_DICTIONNAIRE,
+    FICHIER_MODELE_NOTE,
     FORMAT_DATE,
     FORMAT_HORODATEUR,
     GRAINE_DECOUPAGE,
+    GRAINE_MODELISATION,
     MOIS_COHERENCE_COMMANDE,
     MOTIFS_DONNEES_PERSONNELLES,
     NATURES_VARIABLES,
     NATURES_VARIABLES_DERIVEES,
+    ALTERNATIVES_NB_ARBRES,
+    ALTERNATIVES_NB_REPETITIONS,
+    ALTERNATIVES_PENALITE,
+    ALTERNATIVES_PLIS_REGLAGE,
+    ALTERNATIVES_PLIS_VALIDATION,
+    ALTERNATIVES_PROFONDEUR,
+    NB_ARBRES,
     NB_COLONNES_ATTENDU,
+    NB_ERREURS_TYPES_MARGE,
+    NB_PLIS_REGLAGE,
+    NB_PLIS_VALIDATION,
+    GRILLES_PENALITE,
+    GRILLES_PROFONDEUR,
+    NB_REPETITIONS_VALIDATION,
+    PENALITE,
+    PROFONDEUR_FORET,
+    SEUIL_HAUSSE_INCERTITUDE,
     NOMS_COLONNES_DATAFRAME,
     NOMS_COURTS_THEMES,
     ORDRE_ORDINAL,
@@ -432,7 +451,62 @@ def verifier_parametres_preparation():
 
 
 # ----------------------------------------------------------------------------------------
-# 4. COHÉRENCE INTERNE DE CONFIG.PY
+# 4. PARAMÈTRES DE LA MODÉLISATION
+# ----------------------------------------------------------------------------------------
+
+def verifier_parametres_modelisation():
+    """Vérifie les paramètres de la validation croisée, les hyperparamètres des modèles et les alternatives essayées."""
+    for nom, valeur in (
+        ("NB_PLIS_VALIDATION", NB_PLIS_VALIDATION),
+        ("NB_PLIS_REGLAGE", NB_PLIS_REGLAGE),
+        ("NB_REPETITIONS_VALIDATION", NB_REPETITIONS_VALIDATION),
+        ("NB_ARBRES", NB_ARBRES),
+        ("GRAINE_MODELISATION", GRAINE_MODELISATION),
+    ):
+        assert isinstance(valeur, int) and valeur >= 1, f"{nom} doit être un entier positif : {valeur}."
+    assert NB_PLIS_VALIDATION >= 2 and NB_PLIS_REGLAGE >= 2, "Il faut au moins deux plis pour valider et pour régler."
+    assert 0 < SEUIL_HAUSSE_INCERTITUDE < 1, f"SEUIL_HAUSSE_INCERTITUDE : part entre 0 et 1 attendue : {SEUIL_HAUSSE_INCERTITUDE}."
+    assert NB_ERREURS_TYPES_MARGE > 0, f"NB_ERREURS_TYPES_MARGE : valeur positive attendue : {NB_ERREURS_TYPES_MARGE}."
+    assert PENALITE > 0, f"PENALITE : valeur positive attendue : {PENALITE}."
+    assert isinstance(PROFONDEUR_FORET, int) and PROFONDEUR_FORET >= 1, f"PROFONDEUR_FORET : entier positif attendu : {PROFONDEUR_FORET}."
+
+    # Alternatives : au moins deux, sans doublon ; la valeur retenue en fait partie.
+    for nom, retenue, alternatives in (
+        ("NB_PLIS_VALIDATION", NB_PLIS_VALIDATION, ALTERNATIVES_PLIS_VALIDATION),
+        ("NB_REPETITIONS_VALIDATION", NB_REPETITIONS_VALIDATION, ALTERNATIVES_NB_REPETITIONS),
+        ("PENALITE", PENALITE, ALTERNATIVES_PENALITE),
+        ("PROFONDEUR_FORET", PROFONDEUR_FORET, ALTERNATIVES_PROFONDEUR),
+        ("NB_ARBRES", NB_ARBRES, ALTERNATIVES_NB_ARBRES),
+    ):
+        assert len(alternatives) >= 2 and len(set(alternatives)) == len(alternatives), f"Alternatives de {nom} : au moins deux, sans doublon."
+        assert retenue in alternatives, f"La valeur retenue pour {nom} ({retenue}) doit figurer parmi ses alternatives."
+    assert NB_PLIS_REGLAGE in ALTERNATIVES_PLIS_REGLAGE, "NB_PLIS_REGLAGE doit figurer parmi ses alternatives."
+    assert all(plis >= 2 for plis in ALTERNATIVES_PLIS_REGLAGE + ALTERNATIVES_PLIS_VALIDATION), "Au moins deux plis."
+    assert ALTERNATIVES_NB_REPETITIONS == sorted(ALTERNATIVES_NB_REPETITIONS), "Répétitions essayées : rangées."
+
+    # Grilles de réglage : au moins deux valeurs distinctes et rangées (« sans limite », None, en dernier pour la profondeur).
+    for nom, grilles in (("GRILLES_PENALITE", GRILLES_PENALITE), ("GRILLES_PROFONDEUR", GRILLES_PROFONDEUR)):
+        for grille in grilles:
+            valeurs = [valeur for valeur in grille if valeur is not None]
+            assert len(grille) >= 2 and valeurs == sorted(set(valeurs)), f"{nom} : au moins deux valeurs distinctes, rangées : {grille}."
+            assert all(valeur > 0 for valeur in valeurs), f"{nom} : valeurs positives attendues : {grille}."
+            assert None not in grille[:-1], f"{nom} : « sans limite » (None) en dernier : {grille}."
+        assert len({str(grille) for grille in grilles}) == len(grilles), f"{nom} : pas de doublon."
+    assert all(isinstance(valeur, int) for grille in GRILLES_PROFONDEUR for valeur in grille if valeur is not None), "Profondeurs entières."
+
+    # Fichier du modèle retenu : un fichier joblib, dans le dossier des modèles.
+    assert FICHIER_MODELE_NOTE.parent == DOSSIER_MODELES and FICHIER_MODELE_NOTE.suffix == ".joblib", (
+        f"Fichier de modèle attendu en .joblib dans {DOSSIER_MODELES} : {FICHIER_MODELE_NOTE}."
+    )
+
+    print(
+        f"OK : modélisation ({NB_PLIS_VALIDATION} plis x {NB_REPETITIONS_VALIDATION} répétitions, graine {GRAINE_MODELISATION}, "
+        f"pénalité {PENALITE}, profondeur {PROFONDEUR_FORET}, {NB_ARBRES} arbres ; réglage essayé sur {NB_PLIS_REGLAGE} plis)."
+    )
+
+
+# ----------------------------------------------------------------------------------------
+# 5. COHÉRENCE INTERNE DE CONFIG.PY
 # ----------------------------------------------------------------------------------------
 
 
@@ -767,6 +841,7 @@ def verifier_configuration():
 
     verifier_parametres_analyse_descriptive()
     verifier_parametres_preparation()
+    verifier_parametres_modelisation()
 
     # Comparaison avec le dictionnaire des variables, s'il existe
     if FICHIER_DICTIONNAIRE.exists():

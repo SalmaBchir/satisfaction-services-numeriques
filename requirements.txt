@@ -2,8 +2,9 @@
 pandas>=2.2
 numpy>=1.26
 matplotlib>=3.8
-seaborn>=0.13
 scikit-learn>=1.4
+mord==0.7
+scipy>=1.11
 shap>=0.45
 streamlit>=1.35
 joblib>=1.3

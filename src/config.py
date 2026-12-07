@@ -6,6 +6,7 @@ Ce module centralise les paramètres nécessaires :
 - à la structuration du jeu de données ;
 - à l'analyse statistique et descriptive ;
 - à la préparation des données ;
+- aux modèles de prédiction et à leur validation ;
 - à la définition du problème de machine learning.
 
 Ce module ne contient aucun traitement de données ni entraînement de modèle.
@@ -31,6 +32,11 @@ DOSSIER_QUESTIONNAIRE = RACINE / "questionnaire"
 # Fichiers sources
 FICHIER_SOUMISSIONS_BRUTES = DOSSIER_DONNEES_BRUTES / "soumissions_brutes.csv"
 FICHIER_DICTIONNAIRE = DOSSIER_QUESTIONNAIRE / "dictionnaire_variables.csv"
+
+# Modèle retenu : le notebook 06 enregistre le modèle qui prédit la note de satisfaction globale (aucun modèle n'est retenu pour le
+# niveau de satisfaction), que l'application charge ensuite.
+DOSSIER_MODELES = RACINE / "models"
+FICHIER_MODELE_NOTE = DOSSIER_MODELES / "modele_note_satisfaction.joblib"
 
 # Paramètres de lecture des fichiers CSV
 ENCODAGE_CSV = "utf-8-sig"  # Prend en charge les fichiers UTF-8 avec ou sans BOM.
@@ -217,7 +223,6 @@ COLONNE_CIBLE = "satisfaction_globale"
 # - intention_reutilisation : mesurée en même temps que la satisfaction globale, elle en est généralement une conséquence
 #   plutôt qu'un facteur explicatif indépendant. Elle reste étudiée dans l'analyse descriptive : sa distribution, son lien
 #   avec la satisfaction globale et la corrélation de Spearman avec elle.
-# D'autres variables pourront être ajoutées à cette liste après l'analyse descriptive.
 COLONNES_EXCLUES = [
     COLONNE_CIBLE,
     "horodateur",
@@ -227,9 +232,9 @@ COLONNES_EXCLUES = [
 # Variables candidates à la modélisation : toutes les colonnes sauf les variables exclues.
 # Être candidate ne veut pas dire être retenue : les variables des modèles sont réparties en scénarios après l'analyse
 # descriptive (section 11 de ce module).
-# Les commentaires libres (points_forts, points_faibles) sont candidats tant qu'ils n'ont pas été analysés : leur usage dans
-# la modélisation se décide d'après les résultats de leur analyse (thèmes repérés) et leur nature (texte écrit en même temps
-# que la satisfaction globale). Ils ne pourraient entrer dans un modèle que sous forme d'indicateurs, par exemple les thèmes repérés.
+# Les commentaires libres (points_forts, points_faibles) sont candidats, mais leur texte n'est jamais donné à un modèle : seuls
+# des indicateurs de thèmes repérés par mots-clés entrent dans le scénario C (section 11 de ce module). Le texte étant écrit en même
+# temps que la satisfaction globale, ces indicateurs ne sont pas dans les scénarios A et B.
 # date_derniere_commande est conservée comme variable source : c'est la récence de la dernière commande
 # (recence_derniere_commande_jours, ci-dessous) qui est étudiée et qui entrera dans un modèle, pas la date brute.
 COLONNES_CANDIDATES = [
@@ -662,3 +667,51 @@ NOMS_COURTS_THEMES = {
 # Sur un autre effectif (un pli de la validation croisée), le seuil garde la même proportion, arrondie au-dessus.
 EFFECTIF_MINIMAL_INDICATEUR_THEME = 10
 EFFECTIF_REFERENCE_INDICATEUR_THEME = 350
+
+
+# ----------------------------------------------------------------------------------------
+# 12. MODÉLISATION
+# ----------------------------------------------------------------------------------------
+
+# Validation croisée sur le jeu d'apprentissage. À chaque répétition, les soumissions sont réparties en NB_PLIS_VALIDATION plis
+# (stratifiés sur la note de satisfaction globale) : chaque soumission est prédite une fois, par un modèle entraîné sur les
+# autres plis. NB_REPETITIONS_VALIDATION répétitions, avec des plis différents, donnent la sensibilité des résultats au découpage.
+NB_PLIS_VALIDATION = 10
+NB_REPETITIONS_VALIDATION = 10
+
+# Règle qui fixe le nombre de répétitions (notebook 06) : le plus petit nombre pour lequel le hasard du découpage en plis ajoute
+# moins de SEUIL_HAUSSE_INCERTITUDE (2 %) à l'incertitude due au nombre limité de soumissions.
+SEUIL_HAUSSE_INCERTITUDE = 0.02
+
+# Règle qui compare des alternatives (notebook 06) : le gain d'une alternative sur la configuration retenue est jugé d'après sa
+# marge d'incertitude, égale à NB_ERREURS_TYPES_MARGE erreurs-types du gain. Ce coefficient est une règle de décision, pas un
+# intervalle de confiance formel : les prédictions de validation croisée ne sont pas indépendantes. Si le gain dépasse la marge,
+# l'alternative est meilleure ou moins bonne ; sinon l'écart est non concluant par rapport à la configuration retenue.
+NB_ERREURS_TYPES_MARGE = 2
+
+# Graine des plis (graine + numéro de la répétition) et des forêts : les résultats sont retrouvés à chaque exécution.
+GRAINE_MODELISATION = 42
+
+# Hyperparamètres des modèles, à valeur fixe :
+# - PENALITE : force de la pénalité. Pour Ridge et LogisticAT (alpha), plus la valeur est grande, plus les coefficients sont
+#   réduits ; pour la régression logistique (C, l'inverse de la pénalité), plus la valeur est grande, moins ils le sont ;
+# - PROFONDEUR_FORET : nombre maximal de niveaux des arbres d'une forêt, et NB_ARBRES nombre d'arbres de chaque forêt.
+PENALITE = 1
+PROFONDEUR_FORET = 4
+NB_ARBRES = 100
+
+# Réglage par GridSearchCV, écarté : le notebook 06 le compare aux valeurs fixes ci-dessus. NB_PLIS_REGLAGE est le nombre de plis
+# stratifiés sur lesquels un réglage choisit sa valeur, à l'intérieur de chaque entraînement.
+NB_PLIS_REGLAGE = 3
+
+# Alternatives essayées dans le notebook 06 pour justifier chaque réglage, sur le jeu d'apprentissage seul : chaque alternative
+# remplace un seul réglage, les autres gardent leur valeur retenue. Les valeurs retenues figurent dans les listes.
+ALTERNATIVES_PLIS_VALIDATION = [3, 5, 10]
+ALTERNATIVES_NB_REPETITIONS = [1, 3, 5, 10, 20, 30]
+ALTERNATIVES_PENALITE = [0.1, 1, 10]
+ALTERNATIVES_PROFONDEUR = [2, 4, 6, None]
+ALTERNATIVES_NB_ARBRES = [100, 300, 500]
+ALTERNATIVES_PLIS_REGLAGE = [3, 5, 10]
+# Grilles de valeurs essayées par le réglage, à la place d'une valeur fixe.
+GRILLES_PENALITE = [[0.1, 1, 10], [0.1, 0.3, 1, 3, 10], [0.01, 0.1, 1, 10, 100], [0.001, 0.01, 0.1, 1, 10, 100, 1000]]
+GRILLES_PROFONDEUR = [[2, 4, 6], [2, 3, 4, 5, 6], [1, 2, 3, 4, 6, 8, None]]

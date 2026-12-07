@@ -13,6 +13,7 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Données : à versionner seulement une fois anonymisées
+# Données : le fichier brut reste local, seule la copie anonymisée est versionnée
 data/raw/*.csv
+!data/raw/soumissions_anonymisees.csv
 data/processed/*.csv
