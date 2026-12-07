@@ -1,7 +1,7 @@
 """
 verifier_explicabilite.py : vérifie le fonctionnement de src/explicabilite.py.
 
-Les contrôles utilisent 100 soumissions construites (celles de verifier_preparation_ml) et un petit nombre de permutations : ils
+Les contrôles utilisent 100 observations construites (celles de verifier_preparation_ml) et un petit nombre de permutations : ils
 fonctionnent partout et ne lisent ni le CSV réel ni le modèle enregistré. Le texte des commentaires n'est jamais utilisé.
 """
 
@@ -22,7 +22,7 @@ from src.explicabilite import (  # noqa: E402
     charger_reference,
     coder,
     enregistrer_reference,
-    note_attendue,
+    note_predite,
 )
 from src.modelisation import TACHE_NOTE, construire_modeles  # noqa: E402
 from src.preparation_ml import construire_donnees, separer_apprentissage_test, variables_des_scenarios  # noqa: E402
@@ -33,7 +33,7 @@ NB_PERMUTATIONS_TEST = 3
 
 
 def modele_et_donnees():
-    """Ajuste LogisticAT (scénario B, encodage ordinal) sur les 70 soumissions d'apprentissage ; donne aussi trois soumissions de test."""
+    """Ajuste LogisticAT (scénario B, encodage ordinal) sur les 70 observations d'apprentissage ; donne aussi trois observations de test."""
     apprentissage, test = separer_apprentissage_test(construire_donnees(cent_soumissions()))
     variables = variables_des_scenarios()["B"]
     modele = construire_modeles(TACHE_NOTE, variables, "ordinal")["LogisticAT"]
@@ -41,16 +41,14 @@ def modele_et_donnees():
     return modele, variables, apprentissage, test.head(3)
 
 
-class ProbabilitesFixes:
-    """Modèle de test : donne toujours les mêmes probabilités pour les notes 1 à 5."""
+class NotesFixes:
+    """Modèle de test : prédit toujours les mêmes notes, dans l'ordre des observations (la liste est répétée au besoin)."""
 
-    classes_ = np.arange(1, 6)
+    def __init__(self, notes):
+        self.notes = np.array(notes)
 
-    def __init__(self, probabilites):
-        self.probabilites = np.array(probabilites, dtype=float)
-
-    def predict_proba(self, soumissions):
-        return np.tile(self.probabilites, (len(soumissions), 1))
+    def predict(self, observations):
+        return np.resize(self.notes, len(observations))
 
 
 # ----------------------------------------------------------------------------------------
@@ -58,19 +56,19 @@ class ProbabilitesFixes:
 # ----------------------------------------------------------------------------------------
 
 def verifier_variables_attendues():
-    """Les variables du modèle sont présentes dans les soumissions et gardent l'ordre du modèle ; les modalités sont codées par leur rang."""
+    """Les variables du modèle sont présentes dans les observations et gardent l'ordre du modèle ; les modalités sont codées par leur rang."""
     modele, variables, apprentissage, a_expliquer = modele_et_donnees()
-    assert set(variables) <= set(apprentissage.columns), "Les variables du scénario B sont dans les soumissions."
+    assert set(variables) <= set(apprentissage.columns), "Les variables du scénario B sont dans les observations."
 
     # Colonnes mélangées : coder rend les variables dans l'ordre demandé, comme le modèle les attend.
     melangees = a_expliquer[list(reversed(variables))]
     assert list(coder(variables, melangees).columns) == list(variables), "Ordre des variables du modèle."
     contributions, _ = calculer_contributions(modele, variables, apprentissage, melangees, nb_permutations=NB_PERMUTATIONS_TEST)
     assert list(contributions.columns) == list(variables), "Une colonne de contributions par variable, dans l'ordre du modèle."
-    assert contributions.index.equals(a_expliquer.index), "Une ligne par soumission expliquée, avec le même index."
+    assert contributions.index.equals(a_expliquer.index), "Une ligne par observation expliquée, avec le même index."
 
     # Rang d'une modalité : ordre naturel pour les variables ordinales, ordre des codes de config.py pour les nominales.
-    soumissions = pd.DataFrame(
+    observations = pd.DataFrame(
         {
             "zone_residence": ["rural", "ville_moyenne", "grande_ville"],
             "frequence_utilisation": ["quotidienne", "occasionnelle", "mensuelle"],
@@ -78,7 +76,7 @@ def verifier_variables_attendues():
             "age": [20, 30, 40],
         }
     )
-    codes = coder(list(soumissions.columns), soumissions)
+    codes = coder(list(observations.columns), observations)
     assert codes["zone_residence"].tolist() == [0, 1, 2], "Rang de la zone de résidence."
     assert codes["frequence_utilisation"].tolist() == [3, 0, 1], f"Rang de la fréquence d'utilisation : {ORDRE_ORDINAL['frequence_utilisation']}."
     assert codes["statut_professionnel"].tolist() == [0, 1, 2], "Rang du statut professionnel (ordre des codes de config.py)."
@@ -91,22 +89,29 @@ def verifier_variables_attendues():
 
 
 # ----------------------------------------------------------------------------------------
-# 2. NOTE ATTENDUE
+# 2. NOTE PRÉDITE
 # ----------------------------------------------------------------------------------------
 
-def verifier_note_attendue():
-    """La note attendue est la somme de chaque note par sa probabilité (calcul à la main) et reste entre 1 et 5."""
-    soumissions = pd.DataFrame({"age": [20, 30]})
-    # 0,1 x 1 + 0,2 x 2 + 0,3 x 3 + 0,2 x 4 + 0,2 x 5 = 3,2
-    np.testing.assert_allclose(note_attendue(ProbabilitesFixes([0.1, 0.2, 0.3, 0.2, 0.2]), soumissions), [3.2, 3.2])
-    assert note_attendue(ProbabilitesFixes([0, 0, 0, 0, 1]), soumissions).tolist() == [5, 5], "Toute la probabilité sur la note 5."
-    assert note_attendue(ProbabilitesFixes([1, 0, 0, 0, 0]), soumissions).tolist() == [1, 1], "Toute la probabilité sur la note 1."
+def verifier_note_predite():
+    """La note expliquée est celle de modele.predict : un entier de 1 à 5, la première note dont la probabilité cumulée atteint 50 %."""
+    observations = pd.DataFrame({"age": [20, 30, 40]})
+    notes = note_predite(NotesFixes([4, 1, 5]), observations)
+    assert notes.tolist() == [4, 1, 5], "La note prédite est celle que renvoie le modèle, sans autre calcul."
+    assert notes.dtype == float, "Les notes sont rendues en nombres décimaux, pour le calcul des contributions."
 
     modele, variables, apprentissage, a_expliquer = modele_et_donnees()
-    notes = note_attendue(modele, pd.concat([apprentissage, a_expliquer])[variables])
-    assert ((notes >= 1) & (notes <= 5)).all(), f"Note attendue entre 1 et 5 : {notes.min()} à {notes.max()}."
+    donnees = pd.concat([apprentissage, a_expliquer])[variables]
+    notes = note_predite(modele, donnees)
+    assert len(notes) == len(donnees), "Une note par observation."
+    assert set(notes) <= {1.0, 2.0, 3.0, 4.0, 5.0}, f"Notes entières de 1 à 5 : {sorted(set(notes))}."
+    np.testing.assert_array_equal(notes, modele.predict(donnees).astype(float))
 
-    print(f"OK : note attendue (3,2 à la main ; notes extrêmes 1 et 5 ; {len(notes)} notes du modèle comprises entre 1 et 5).")
+    # Règle de prédiction de LogisticAT : première note dont la probabilité cumulée atteint 50 %.
+    cumulees = modele.predict_proba(donnees).cumsum(axis=1)
+    mediane = modele.classes_[(cumulees >= 0.5).argmax(axis=1)]
+    np.testing.assert_array_equal(notes, mediane.astype(float))
+
+    print(f"OK : note prédite (celle de predict, entière de 1 à 5, égale à la médiane de la distribution sur {len(notes)} observations).")
 
 
 # ----------------------------------------------------------------------------------------
@@ -114,18 +119,18 @@ def verifier_note_attendue():
 # ----------------------------------------------------------------------------------------
 
 def verifier_additivite():
-    """Note attendue de référence + somme des contributions = note attendue de la soumission ; la référence est la moyenne de la référence."""
+    """Valeur de référence + somme des contributions = note prédite de l'observation ; la valeur de référence est la moyenne des notes prédites d'apprentissage."""
     modele, variables, apprentissage, a_expliquer = modele_et_donnees()
     contributions, valeur_reference = calculer_contributions(
         modele, variables, apprentissage, a_expliquer, nb_permutations=NB_PERMUTATIONS_TEST
     )
 
-    np.testing.assert_allclose(valeur_reference, note_attendue(modele, apprentissage[variables]).mean(), atol=1e-9)
+    np.testing.assert_allclose(valeur_reference, note_predite(modele, apprentissage[variables]).mean(), atol=1e-9)
     np.testing.assert_allclose(
-        valeur_reference + contributions.sum(axis=1).to_numpy(), note_attendue(modele, a_expliquer[variables]), atol=1e-9
+        valeur_reference + contributions.sum(axis=1).to_numpy(), note_predite(modele, a_expliquer[variables]), atol=1e-9
     )
 
-    print("OK : additivité (référence = moyenne des notes attendues d'apprentissage ; référence + contributions = note attendue de chaque soumission).")
+    print("OK : additivité (valeur de référence = moyenne des notes prédites d'apprentissage ; valeur de référence + contributions = note prédite de chaque observation).")
 
 
 # ----------------------------------------------------------------------------------------
@@ -139,7 +144,7 @@ def verifier_reproductibilite():
     second, base_second = calculer_contributions(modele, variables, apprentissage, a_expliquer, graine=7, nb_permutations=NB_PERMUTATIONS_TEST)
 
     pd.testing.assert_frame_equal(premier, second, check_exact=True)
-    assert base_premier == base_second, "Même note attendue de référence."
+    assert base_premier == base_second, "Même valeur de référence."
 
     # Le nombre de permutations est bien transmis à SHAP : avec davantage de permutations, les contributions changent.
     plus, _ = calculer_contributions(modele, variables, apprentissage, a_expliquer, graine=7, nb_permutations=NB_PERMUTATIONS_TEST + 2)
@@ -178,7 +183,7 @@ def verifier_reference():
 def verifier_explicabilite():
     """Lance tous les contrôles."""
     verifier_variables_attendues()
-    verifier_note_attendue()
+    verifier_note_predite()
     verifier_additivite()
     verifier_reproductibilite()
     verifier_reference()

@@ -1,0 +1,676 @@
+"""
+verifier_app.py : vérifie l'application de prédiction (app/app.py) et son module de saisie (src/saisie.py).
+
+Les contrôles utilisent le modèle et la référence construits à partir des 100 soumissions de verifier_preparation_ml, enregistrés dans un
+dossier temporaire : ils fonctionnent partout et ne lisent ni le CSV réel ni le texte des commentaires. Un dernier contrôle lance
+l'application sur les fichiers réels du dossier models/ ; il est ignoré s'ils sont absents.
+L'interface est testée avec le test intégré de Streamlit (AppTest), qui exécute app/app.py sans navigateur.
+"""
+
+import sys
+import tempfile
+from importlib import metadata
+from contextlib import contextmanager
+from datetime import date, timedelta
+from functools import lru_cache
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE))
+sys.path.insert(0, str(RACINE / "tests"))
+
+import src.config as config  # noqa: E402
+from src.collecte import formater_decimal, formater_pourcentage  # noqa: E402
+from src.config import (  # noqa: E402
+    CODES_REPONSES,
+    COLONNE_A_NOTE_ASSISTANCE,
+    COLONNE_RECENCE_DERNIERE_COMMANDE,
+    FICHIER_MODELE_NOTE,
+    FICHIER_REFERENCE_EXPLICATION,
+    MOIS_COHERENCE_COMMANDE,
+    PLAGES_VALIDES,
+)
+from src.explicabilite import calculer_contributions, nom_variable  # noqa: E402
+from src.modelisation import charger_modele  # noqa: E402
+from src.saisie import (  # noqa: E402
+    CLE_CONTACT_SERVICE_CLIENT,
+    CLE_DATE_DERNIERE_COMMANDE,
+    COLONNE_NOTE_ASSISTANCE,
+    PAQUETS_A_VERSION_COMPATIBLE,
+    VARIABLES_NOMBRES,
+    calculer_recence,
+    choisir_observation_initiale,
+    construire_observation,
+    date_limite_12_mois,
+    intitule_question,
+    lire_dictionnaire,
+    saisie_depuis_observation,
+    texte_valeur,
+    variables_de_la_grille,
+    verifier_ressources,
+    verifier_saisie,
+    verifier_versions,
+)
+from verifier_collecte import exiger_erreur  # noqa: E402
+from verifier_explicabilite import modele_et_donnees  # noqa: E402
+
+AUJOURDHUI = date(2026, 12, 7)
+MAE_DU_MODELE_DE_TEST = 0.4321  # valeur sans rapport avec la MAE réelle : elle prouve que l'application la lit dans le fichier du modèle
+FICHIER_APPLICATION = RACINE / "app" / "app.py"
+FICHIER_LANCEUR = RACINE / "app" / "lancer_app.bat"
+
+
+def saisie_valide():
+    """Une saisie correcte : premières réponses du questionnaire, 5 commandes dont 1 problème, dernière commande il y a 20 jours."""
+    saisie = {variable: 4 for variable in ["aisance_numerique", *variables_de_la_grille()]}
+    saisie.update({variable: list(reponses)[0] for variable, reponses in CODES_REPONSES.items()})
+    saisie.update(
+        {
+            "age": 30,
+            "nombre_commandes_12_mois": 5,
+            "nombre_problemes_12_mois": 1,
+            "duree_session_minutes": 10,
+            CLE_DATE_DERNIERE_COMMANDE: AUJOURDHUI - timedelta(days=20),
+            CLE_CONTACT_SERVICE_CLIENT: False,
+            COLONNE_NOTE_ASSISTANCE: None,
+        }
+    )
+    return saisie
+
+
+def modifiee(**changements):
+    """La saisie correcte, avec les changements demandés."""
+    return {**saisie_valide(), **changements}
+
+
+@lru_cache(maxsize=1)
+def ressources_de_test():
+    """Modèle (LogisticAT, scénario B, encodage ordinal) et référence construits sur les 100 soumissions de test."""
+    modele, variables, apprentissage, _ = modele_et_donnees()
+    return modele, list(variables), apprentissage[list(variables)].reset_index(drop=True)
+
+
+def contient(messages, fragment):
+    return any(fragment in message for message in messages)
+
+
+# ----------------------------------------------------------------------------------------
+# 1. CONTRÔLES DU DICTIONNAIRE
+# ----------------------------------------------------------------------------------------
+
+def verifier_controles_du_dictionnaire():
+    """La saisie reproduit les contrôles du dictionnaire : plages, échelles, choix, problèmes, dates et service client."""
+    assert verifier_saisie(saisie_valide(), AUJOURDHUI) == [], verifier_saisie(saisie_valide(), AUJOURDHUI)
+
+    # Plages du questionnaire (age 18-99, commandes 0-300, durée 1-600, problèmes 0-300), bornes comprises.
+    for variable, (minimum, maximum) in PLAGES_VALIDES.items():
+        for refusee in (minimum - 1, maximum + 1):
+            erreurs = verifier_saisie(modifiee(**{variable: refusee}), AUJOURDHUI)
+            assert contient(erreurs, f"entre {minimum} et {maximum}"), f"{variable} = {refusee} doit être refusé : {erreurs}"
+        for acceptee in (minimum, maximum):
+            erreurs = verifier_saisie(modifiee(**{variable: acceptee, "nombre_commandes_12_mois": 300, "nombre_problemes_12_mois": 0}), AUJOURDHUI)
+            assert not contient(erreurs, f"entre {minimum} et {maximum}"), f"{variable} = {acceptee} doit être accepté : {erreurs}"
+    assert contient(verifier_saisie(modifiee(age=30.5), AUJOURDHUI), "entier"), "Un âge décimal est refusé."
+
+    # Échelles de 1 à 5 et choix du questionnaire.
+    for variable in ["aisance_numerique", *variables_de_la_grille()]:
+        for refusee in (0, 6):
+            assert contient(verifier_saisie(modifiee(**{variable: refusee}), AUJOURDHUI), "de 1 à 5"), f"{variable} = {refusee}"
+    assert contient(verifier_saisie(modifiee(zone_residence="Dans un village"), AUJOURDHUI), "réponses proposées"), "Réponse inconnue."
+
+    # Nombre de problèmes : au plus le nombre de commandes.
+    assert contient(
+        verifier_saisie(modifiee(nombre_commandes_12_mois=3, nombre_problemes_12_mois=4), AUJOURDHUI), "ne peut pas dépasser"
+    ), "4 problèmes pour 3 commandes."
+    assert verifier_saisie(modifiee(nombre_commandes_12_mois=3, nombre_problemes_12_mois=3), AUJOURDHUI) == [], "3 problèmes pour 3 commandes."
+
+    # Date de la dernière commande : jamais dans le futur ; cohérente avec le nombre de commandes (limite : il y a 12 mois).
+    limite = date_limite_12_mois(AUJOURDHUI)
+    assert limite == date(2025, 12, 7) and MOIS_COHERENCE_COMMANDE == 12, f"Limite de 12 mois : {limite}."
+    assert contient(verifier_saisie(modifiee(**{CLE_DATE_DERNIERE_COMMANDE: AUJOURDHUI + timedelta(days=1)}), AUJOURDHUI), "futur"), "Date future."
+    assert verifier_saisie(modifiee(**{CLE_DATE_DERNIERE_COMMANDE: AUJOURDHUI}), AUJOURDHUI) == [], "Dernière commande aujourd'hui."
+    assert contient(verifier_saisie(modifiee(**{CLE_DATE_DERNIERE_COMMANDE: None}), AUJOURDHUI), "une date est attendue"), "Date absente."
+
+    avec_commandes = {"nombre_commandes_12_mois": 4, "nombre_problemes_12_mois": 0}
+    sans_commande = {"nombre_commandes_12_mois": 0, "nombre_problemes_12_mois": 0}
+    veille = limite - timedelta(days=1)
+    assert verifier_saisie(modifiee(**avec_commandes, **{CLE_DATE_DERNIERE_COMMANDE: limite}), AUJOURDHUI) == [], "Commandes, date à la limite."
+    assert contient(
+        verifier_saisie(modifiee(**avec_commandes, **{CLE_DATE_DERNIERE_COMMANDE: veille}), AUJOURDHUI), "ne peut pas dater d'avant"
+    ), "Commandes, dernière commande il y a plus de 12 mois."
+    assert verifier_saisie(modifiee(**sans_commande, **{CLE_DATE_DERNIERE_COMMANDE: veille}), AUJOURDHUI) == [], "Aucune commande, date ancienne."
+    assert contient(
+        verifier_saisie(modifiee(**sans_commande, **{CLE_DATE_DERNIERE_COMMANDE: limite}), AUJOURDHUI), "Sans commande"
+    ), "Aucune commande, dernière commande à la limite."
+    assert contient(
+        verifier_saisie(modifiee(**sans_commande, **{CLE_DATE_DERNIERE_COMMANDE: AUJOURDHUI - timedelta(days=30)}), AUJOURDHUI), "Sans commande"
+    ), "Aucune commande, dernière commande récente."
+
+    # Service client : note obligatoire quand la case est cochée ; sans la case cochée, la note éventuelle est ignorée.
+    assert contient(verifier_saisie(modifiee(**{CLE_CONTACT_SERVICE_CLIENT: True}), AUJOURDHUI), "Service client"), "Case cochée sans note."
+    assert verifier_saisie(modifiee(**{CLE_CONTACT_SERVICE_CLIENT: True, COLONNE_NOTE_ASSISTANCE: 3}), AUJOURDHUI) == [], "Case cochée, note 3."
+    assert contient(
+        verifier_saisie(modifiee(**{CLE_CONTACT_SERVICE_CLIENT: True, COLONNE_NOTE_ASSISTANCE: 6}), AUJOURDHUI), "Service client"
+    ), "Case cochée, note 6."
+    assert verifier_saisie(modifiee(**{COLONNE_NOTE_ASSISTANCE: 3}), AUJOURDHUI) == [], "Note sans case cochée : ignorée."
+
+    # Les intitulés viennent du dictionnaire : les 9 aspects de la grille, notés de 1 à 5.
+    assert len(variables_de_la_grille()) == 9, variables_de_la_grille()
+    assert intitule_question("age") == lire_dictionnaire().loc["age", "question"], "Intitulé d'une question."
+    assert intitule_question("qualite_service").startswith("Qualité du service rendu"), "Intitulé d'un aspect de la grille."
+
+    print("OK : contrôles du dictionnaire (plages avec bornes, échelles, choix, problèmes, date future, règle des 12 mois, service client).")
+
+
+# ----------------------------------------------------------------------------------------
+# 2. OBSERVATION TRANSMISE AU MODÈLE
+# ----------------------------------------------------------------------------------------
+
+def verifier_observation():
+    """L'observation a les variables du modèle dans son ordre, les deux variables déduites sont justes et les valeurs de référence se retrouvent."""
+    _, variables, reference = ressources_de_test()
+
+    # Les variables du modèle sont exactement celles que le formulaire sait renseigner.
+    attendues = {*VARIABLES_NOMBRES, *variables_de_la_grille(), *CODES_REPONSES, COLONNE_RECENCE_DERNIERE_COMMANDE, COLONNE_A_NOTE_ASSISTANCE, COLONNE_NOTE_ASSISTANCE}
+    assert set(variables) == attendues, f"Variables du modèle et du formulaire : écart {set(variables) ^ attendues}."
+
+    # Sans contact avec le service client : présence 0, note absente. Avec contact et note 3 : présence 1, note 3.
+    sans_contact = construire_observation(saisie_valide(), AUJOURDHUI, variables)
+    assert list(sans_contact.columns) == variables and len(sans_contact) == 1, "Colonnes dans l'ordre du modèle, une ligne."
+    assert sans_contact.loc[0, COLONNE_A_NOTE_ASSISTANCE] == 0 and pd.isna(sans_contact.loc[0, COLONNE_NOTE_ASSISTANCE]), "Pas de contact."
+    avec_contact = construire_observation(modifiee(**{CLE_CONTACT_SERVICE_CLIENT: True, COLONNE_NOTE_ASSISTANCE: 3}), AUJOURDHUI, variables)
+    assert avec_contact.loc[0, COLONNE_A_NOTE_ASSISTANCE] == 1 and avec_contact.loc[0, COLONNE_NOTE_ASSISTANCE] == 3, "Contact, note 3."
+    ignoree = construire_observation(modifiee(**{COLONNE_NOTE_ASSISTANCE: 3}), AUJOURDHUI, variables)
+    pd.testing.assert_frame_equal(ignoree, sans_contact, check_exact=True)
+
+    # Récence : date du jour moins date de la dernière commande, en jours.
+    assert calculer_recence(date(2026, 11, 21), AUJOURDHUI) == 16, "Du 21/11/2026 au 07/12/2026 : 16 jours."
+    assert sans_contact.loc[0, COLONNE_RECENCE_DERNIERE_COMMANDE] == 20, "Dernière commande il y a 20 jours."
+
+    # Types et codes : réponses du questionnaire remplacées par les codes de config.py, nombres en décimaux, comme dans la référence.
+    for variable, reponses in CODES_REPONSES.items():
+        assert sans_contact.loc[0, variable] == list(reponses.values())[0], f"Code de {variable}."
+    for variable in [*VARIABLES_NOMBRES, *variables_de_la_grille(), COLONNE_RECENCE_DERNIERE_COMMANDE]:
+        assert sans_contact[variable].dtype == reference[variable].dtype == np.float64, f"Type de {variable}."
+    assert sans_contact[COLONNE_A_NOTE_ASSISTANCE].dtype == reference[COLONNE_A_NOTE_ASSISTANCE].dtype, "Type de la présence d'une note."
+
+    # Aller-retour : la saisie retrouvée à partir d'une observation de référence redonne la même observation (récence comprise).
+    complets = reference.dropna(subset=["nombre_commandes_12_mois", "nombre_problemes_12_mois", COLONNE_RECENCE_DERNIERE_COMMANDE])
+    for indice, ligne in complets.iterrows():
+        reconstruite = construire_observation(saisie_depuis_observation(ligne, AUJOURDHUI), AUJOURDHUI, variables)
+        pd.testing.assert_frame_equal(reconstruite, complets.loc[[indice]].reset_index(drop=True), check_exact=True)
+
+    exiger_erreur(
+        lambda: construire_observation(saisie_valide(), AUJOURDHUI, [*variables, "variable_inconnue"]),
+        ValueError,
+        "absentes de la saisie",
+        "Variable du modèle sans réponse",
+    )
+    print(f"OK : observation transmise au modèle (variables et ordre, récence, service client, types, aller-retour sur {len(complets)} observations).")
+
+
+# ----------------------------------------------------------------------------------------
+# 3. VALEURS INITIALES DU FORMULAIRE
+# ----------------------------------------------------------------------------------------
+
+def verifier_valeurs_initiales():
+    """Le formulaire part d'une observation réelle proche du profil médian, complète et correcte ; le choix est stable."""
+    _, variables, reference = ressources_de_test()
+    obs = choisir_observation_initiale(variables, reference, AUJOURDHUI)
+    assert any(obs.equals(reference.iloc[position]) for position in range(len(reference))), "Une observation réelle de la référence."
+    assert verifier_saisie(saisie_depuis_observation(obs, AUJOURDHUI), AUJOURDHUI) == [], "Saisie initiale correcte."
+    assert choisir_observation_initiale(variables, reference, AUJOURDHUI).equals(obs), "Choix déterministe."
+
+    # Profil central connu : cinq observations identiques et deux observations extrêmes (minimum et maximum de chaque nombre).
+    centrale = construire_observation(saisie_depuis_observation(obs, AUJOURDHUI), AUJOURDHUI, variables)
+    bas, haut = centrale.copy(), centrale.copy()
+    for variable in [*VARIABLES_NOMBRES, *variables_de_la_grille()]:
+        minimum, maximum = PLAGES_VALIDES.get(variable, (1, 5))
+        bas[variable], haut[variable] = float(minimum), float(maximum)
+    bas["nombre_problemes_12_mois"] = haut["nombre_problemes_12_mois"] = 0.0
+    petite = pd.concat([bas, haut, *[centrale] * 5], ignore_index=True)
+    assert choisir_observation_initiale(variables, petite, AUJOURDHUI).equals(petite.iloc[2]), "Le profil central est choisi."
+
+    # Une observation incorrecte (plus de problèmes que de commandes) ou incomplète n'est jamais choisie, même si elle est la plus centrale.
+    incorrecte = petite.copy()
+    incorrecte.loc[2:4, "nombre_problemes_12_mois"] = 99.0
+    incorrecte.loc[5, COLONNE_RECENCE_DERNIERE_COMMANDE] = np.nan
+    choisie = choisir_observation_initiale(variables, incorrecte, AUJOURDHUI)
+    assert choisie["nombre_problemes_12_mois"] <= choisie["nombre_commandes_12_mois"], "Observation correcte seulement."
+    assert not pd.isna(choisie[COLONNE_RECENCE_DERNIERE_COMMANDE]), "Observation complète seulement."
+    exiger_erreur(
+        lambda: choisir_observation_initiale(variables, incorrecte.iloc[2:5], AUJOURDHUI), ValueError, "Aucune observation", "Aucune observation correcte"
+    )
+
+    print("OK : valeurs initiales (observation réelle, correcte et complète, la plus proche du profil central, choix stable).")
+
+
+# ----------------------------------------------------------------------------------------
+# 4. CONTRÔLES AU DÉMARRAGE
+# ----------------------------------------------------------------------------------------
+
+def enregistrement_de_test(modifier=None):
+    """Dictionnaire du modèle enregistré et dictionnaire de la référence, comme les fichiers de models/ (modifiables avant les contrôles)."""
+    modele, variables, reference = ressources_de_test()
+    modele_enregistre = {
+        "nom_modele": "LogisticAT",
+        "variables": list(variables),
+        "modele": modele,
+        "metriques_test": {"mae": MAE_DU_MODELE_DE_TEST},
+        "versions": {paquet: metadata.version(paquet) for paquet in PAQUETS_A_VERSION_COMPATIBLE},
+    }
+    reference_enregistree = {"variables": list(variables), "reference": reference}
+    if modifier:
+        modifier(modele_enregistre, reference_enregistree)
+    return modele_enregistre, reference_enregistree
+
+
+def verifier_ressources_au_demarrage():
+    """Le modèle et la référence vont ensemble (mêmes variables, même ordre) ; les versions des bibliothèques sont comparées."""
+    verifier_ressources(*enregistrement_de_test())
+
+    def autre_ordre(modele_enregistre, reference_enregistree):
+        reference_enregistree["variables"] = list(reversed(reference_enregistree["variables"]))
+
+    def colonnes_melangees(modele_enregistre, reference_enregistree):
+        reference_enregistree["reference"] = reference_enregistree["reference"][list(reversed(modele_enregistre["variables"]))]
+
+    def variable_manquante(modele_enregistre, reference_enregistree):
+        reference_enregistree["variables"] = reference_enregistree["variables"][:-1]
+
+    def notes_inattendues(modele_enregistre, reference_enregistree):
+        modele_enregistre["modele"] = type("Faux", (), {"classes_": np.array([0, 1, 2])})()
+
+    def sans_mae(modele_enregistre, reference_enregistree):
+        modele_enregistre["metriques_test"] = {}
+
+    exiger_erreur(lambda: verifier_ressources(*enregistrement_de_test(autre_ordre)), ValueError, "même ordre", "Variables dans un autre ordre")
+    exiger_erreur(lambda: verifier_ressources(*enregistrement_de_test(variable_manquante)), ValueError, "même ordre", "Variable manquante")
+    exiger_erreur(lambda: verifier_ressources(*enregistrement_de_test(colonnes_melangees)), ValueError, "ordre des variables", "Colonnes mélangées")
+    exiger_erreur(lambda: verifier_ressources(*enregistrement_de_test(notes_inattendues)), ValueError, "notes", "Notes prédites inattendues")
+    exiger_erreur(lambda: verifier_ressources(*enregistrement_de_test(sans_mae)), ValueError, "MAE", "MAE absente")
+
+    # Versions : seuls le numéro principal et le numéro secondaire comptent ; Python n'est pas comparé.
+    installees = {"scikit-learn": "1.9.1", "mord": "0.7", "pandas": "3.0.5", "numpy": "2.5.3"}
+    assert verifier_versions({**installees, "pandas": "3.0.9", "python": "3.11.0"}, installees) == [], "Même version secondaire."
+    messages = verifier_versions({**installees, "scikit-learn": "1.8.0"}, installees)
+    assert len(messages) == 1 and "scikit-learn 1.9.1" in messages[0] and "1.8.0" in messages[0], messages
+    assert verifier_versions({"mord": "0.7"}, installees) == [], "Un paquet absent du fichier n'est pas comparé."
+    assert verifier_versions(dict(enregistrement_de_test()[0]["versions"])) == [], "Versions installées comparées à elles-mêmes."
+
+    print("OK : contrôles au démarrage (variables et ordre du modèle et de la référence, notes 1 à 5, MAE présente, versions).")
+
+
+# ----------------------------------------------------------------------------------------
+# 5. AFFICHAGE D'UNE VALEUR
+# ----------------------------------------------------------------------------------------
+
+def verifier_texte_valeur():
+    """Les valeurs affichées sont lisibles : unités, oui/non, valeur manquante, modalités sans tiret bas."""
+    assert texte_valeur("age", 46.0) == "46" and texte_valeur("qualite_service", 4.0) == "4"
+    assert texte_valeur(COLONNE_RECENCE_DERNIERE_COMMANDE, 21.0) == "21 jours"
+    assert texte_valeur(COLONNE_RECENCE_DERNIERE_COMMANDE, 1.0) == "1 jour" and texte_valeur(COLONNE_RECENCE_DERNIERE_COMMANDE, 0.0) == "0 jour"
+    assert texte_valeur("duree_session_minutes", 10.0) == "10 min"
+    assert texte_valeur(COLONNE_A_NOTE_ASSISTANCE, 1) == "oui" and texte_valeur(COLONNE_A_NOTE_ASSISTANCE, 0) == "non"
+    assert texte_valeur(COLONNE_NOTE_ASSISTANCE, np.nan) == "non renseignée"
+    assert texte_valeur("zone_residence", "grande_ville") == "grande ville"
+    print("OK : affichage des valeurs (unités, oui/non, valeur manquante, modalités).")
+
+
+# ----------------------------------------------------------------------------------------
+# 6. APPLICATION
+# ----------------------------------------------------------------------------------------
+
+@contextmanager
+def fichiers_de_test(modifier=None, modele_present=True):
+    """Enregistre le modèle et la référence de test dans un dossier temporaire et y dirige l'application, le temps du bloc."""
+    avant = (config.FICHIER_MODELE_NOTE, config.FICHIER_REFERENCE_EXPLICATION)
+    modele_enregistre, reference_enregistree = enregistrement_de_test(modifier)
+    with tempfile.TemporaryDirectory() as dossier:
+        fichier_modele = Path(dossier) / "modele.joblib"
+        fichier_reference = Path(dossier) / "reference.joblib"
+        if modele_present:
+            joblib.dump(modele_enregistre, fichier_modele)
+        joblib.dump(reference_enregistree, fichier_reference)
+        config.FICHIER_MODELE_NOTE, config.FICHIER_REFERENCE_EXPLICATION = fichier_modele, fichier_reference
+        st.cache_resource.clear()
+        try:
+            yield modele_enregistre, reference_enregistree
+        finally:
+            config.FICHIER_MODELE_NOTE, config.FICHIER_REFERENCE_EXPLICATION = avant
+            st.cache_resource.clear()
+
+
+def lancer_application():
+    """Démarre l'application (sans clic) et vérifie qu'elle ne lève aucune exception."""
+    application = AppTest.from_file(str(FICHIER_APPLICATION), default_timeout=180).run()
+    assert not application.exception, [exception.value for exception in application.exception]
+    return application
+
+
+def nombre_du_texte(texte):
+    """Lit un nombre écrit à la française (« +0,123 », « −0,05 », « 4,17 sur 5 »)."""
+    return float(texte.replace("−", "-").replace(",", ".").replace("+", "").split()[0])
+
+
+def textes_affiches(application):
+    """Rassemble tous les textes que l'application affiche (titres, paragraphes, légendes, messages, résultat, tableau)."""
+    textes = []
+    for liste in (
+        application.title, application.header, application.subheader, application.markdown, application.caption, application.info,
+        application.warning, application.error, application.success,
+    ):
+        textes.extend(element.value for element in liste)
+    for metrique in application.metric:
+        textes.extend([metrique.label, metrique.value])
+    for tableau in application.dataframe:
+        textes.extend(tableau.value.columns)
+    return textes
+
+
+def valeurs_attendues(modele_enregistre, reference, saisie):
+    """Ce que l'application doit afficher pour une saisie : calcul direct avec les fonctions des modules (même graine)."""
+    variables = modele_enregistre["variables"]
+    observation = construire_observation(saisie, date.today(), variables)
+    contributions, valeur_reference = calculer_contributions(modele_enregistre["modele"], variables, reference, observation)
+    return {
+        "observation": observation.iloc[0],
+        "classe": int(modele_enregistre["modele"].predict(observation)[0]),
+        "contributions": contributions.iloc[0],
+        "reference": valeur_reference,
+        "probabilites": modele_enregistre["modele"].predict_proba(observation)[0],
+    }
+
+
+def saisie_initiale(modele_enregistre, reference):
+    """Saisie dont part le formulaire : celle de l'observation initiale, à la date du jour."""
+    return saisie_depuis_observation(
+        choisir_observation_initiale(modele_enregistre["variables"], reference, date.today()), date.today()
+    )
+
+
+def verifier_resultat(application, modele_enregistre, reference, saisie):
+    """Compare ce qu'affiche l'application après le clic à ce que donnent directement les modules."""
+    assert not application.exception, [exception.value for exception in application.exception]
+    assert not application.error, [erreur.value for erreur in application.error]
+    attendu = valeurs_attendues(modele_enregistre, reference, saisie)
+
+    assert np.isclose(attendu["probabilites"].sum(), 1), "Les probabilités des cinq notes font 1."
+    # Un seul résultat : la note prédite par le modèle (celle de predict), présentée sans autre note.
+    assert len(application.metric) == 1, "Un seul résultat : la note de satisfaction globale prédite."
+    assert application.metric[0].label == "Note de satisfaction globale prédite", application.metric[0].label
+    assert application.metric[0].value == f"{attendu['classe']} sur 5", application.metric[0].value
+    assert 1 <= attendu["classe"] <= 5, "Note entre 1 et 5."
+    assert abs(attendu["classe"] - round(attendu["classe"])) == 0, "Note entière."
+    textes = textes_affiches(application)
+    assert not contient(textes, "attendue") and not contient(textes, "pondérée"), "Aucune « note attendue » n'est affichée."
+    assert contient(textes, "Les six principales contributions à la note de satisfaction globale prédite"), "Titre des contributions."
+
+    # La règle de la médiane est expliquée ; la phrase propre à la saisie n'apparaît que si la note prédite n'est pas la plus probable.
+    legendes = [legende.value for legende in application.caption]
+    assert contient(legendes, "Prédite par le modèle LogisticAT (régression logistique ordinale)"), legendes
+    assert contient(legendes, "première note dont la probabilité cumulée atteint au moins 50 %"), "Règle de la médiane expliquée."
+    plus_probable = int(attendu["probabilites"].argmax()) + 1
+    assert contient(legendes, "est la plus probable") == (plus_probable != attendu["classe"]), "Note la plus probable signalée si elle diffère."
+    if plus_probable != attendu["classe"]:
+        cumulee = formater_pourcentage(attendu["probabilites"][: attendu["classe"]].sum())
+        assert contient(legendes, f"notes 1 à {attendu['classe']} atteint {cumulee}"), "Probabilité cumulée de la note prédite."
+
+    # Tableau des variables : valeurs transmises au modèle et contributions ; valeur de référence + somme des contributions = note prédite.
+    tableau = application.dataframe[0].value.set_index("Variable")
+    assert len(tableau) == len(modele_enregistre["variables"]), "Une ligne par variable du modèle."
+    for variable in modele_enregistre["variables"]:
+        ligne = tableau.loc[nom_variable(variable)]
+        assert ligne["Valeur transmise au modèle"] == texte_valeur(variable, attendu["observation"][variable]), variable
+        assert abs(nombre_du_texte(ligne["Contribution à la note prédite"]) - attendu["contributions"][variable]) <= 0.0005 + 1e-9, variable
+    somme = sum(nombre_du_texte(texte) for texte in tableau["Contribution à la note prédite"])
+    assert abs(attendu["reference"] + somme - attendu["classe"]) <= 0.02, "Référence + contributions = note prédite affichée."
+    assert abs(attendu["reference"] + attendu["contributions"].sum() - attendu["classe"]) <= 1e-6, "Additivité exacte."
+    return attendu, tableau
+
+
+@contextmanager
+def figures_capturees():
+    """Récupère les figures que l'application envoie à st.pyplot (la liste se remplit pendant le bloc), pour en lire les valeurs tracées."""
+    figures = []
+    original = st.pyplot
+    st.pyplot = lambda figure, *arguments, **options: figures.append(figure)
+    try:
+        yield figures
+    finally:
+        st.pyplot = original
+
+
+def verifier_graphiques(figures, attendu, nb_facteurs=6):
+    """Les valeurs tracées sont celles du modèle : barres, probabilités cumulées, seuil de 50 %, note prédite, six contributions."""
+    assert len(figures) == 2, f"Deux graphiques : la distribution des probabilités et les contributions ({len(figures)})."
+    distribution, contributions = figures
+    probabilites, classe = attendu["probabilites"], attendu["classe"]
+    ax = distribution.axes[0]
+    assert ax.get_title(loc="left") == "Distribution des probabilités et note prédite", ax.get_title(loc="left")
+
+    # Barres : une probabilité par note ; la barre de la note prédite est la seule d'une autre couleur.
+    barres = ax.patches
+    np.testing.assert_allclose([barre.get_height() for barre in barres], probabilites, atol=1e-12)
+    couleurs = [barre.get_facecolor() for barre in barres]
+    autres = {couleur for position, couleur in enumerate(couleurs) if position != classe - 1}
+    assert len(autres) == 1 and couleurs[classe - 1] not in autres, "Seule la barre de la note prédite a une autre couleur."
+
+    # Courbe cumulée, seuil de 50 % et repère de la note prédite.
+    cumulees = probabilites.cumsum()
+    courbes = [ligne for ligne in ax.lines if len(ligne.get_xdata()) == len(probabilites)]
+    assert len(courbes) == 1, "Une courbe de probabilités cumulées."
+    np.testing.assert_allclose(courbes[0].get_ydata(), cumulees, atol=1e-12)
+    assert np.isclose(cumulees[-1], 1), "La probabilité cumulée finit à 100 %."
+    seuils = [ligne for ligne in ax.lines if len(ligne.get_xdata()) == 2 and list(ligne.get_ydata()) == [0.5, 0.5]]
+    assert len(seuils) == 1 and seuils[0].get_linestyle() == "--", "Seuil de 50 % en pointillés."
+    reperes = [ligne for ligne in ax.lines if len(ligne.get_xdata()) == 1]
+    assert len(reperes) == 1 and reperes[0].get_xdata()[0] == classe - 1, "Repère sur la note prédite."
+    assert np.isclose(reperes[0].get_ydata()[0], cumulees[classe - 1]), "Le repère est sur la courbe cumulée."
+    assert cumulees[classe - 1] >= 0.5 and (cumulees[: classe - 1] < 0.5).all(), "La note prédite est la première dont la probabilité cumulée atteint 50 %."
+    assert len(distribution.legends) == 1 and len(distribution.legends[0].get_texts()) == 4, "Légende : barres, note prédite, courbe, seuil."
+
+    # Six contributions principales (en valeur absolue, par ordre décroissant), puis les autres variables réunies.
+    ax = contributions.axes[0]
+    valeurs = attendu["contributions"]
+    principales = valeurs.reindex(valeurs.abs().sort_values(ascending=False, kind="stable").index)[:nb_facteurs]
+    largeurs = [barre.get_width() for barre in ax.patches]
+    assert len(largeurs) == nb_facteurs + 1, f"{nb_facteurs} variables et « Autres variables » : {len(largeurs)} barres."
+    np.testing.assert_allclose(largeurs[:nb_facteurs], principales.to_numpy(), atol=1e-12)
+    np.testing.assert_allclose(largeurs[-1], valeurs.drop(principales.index).sum(), atol=1e-12)
+    np.testing.assert_allclose(sum(largeurs), valeurs.sum(), atol=1e-12)
+    etiquettes = [texte.get_text() for texte in ax.get_yticklabels()]
+    assert etiquettes[0].startswith(nom_variable(principales.index[0])) and etiquettes[-1].startswith("Autres variables"), etiquettes
+    assert ax.get_xlabel() == "Contribution à la note de satisfaction globale prédite", ax.get_xlabel()
+    titre = f"Note de satisfaction globale prédite : {classe} (profil saisi) ; valeur de référence du modèle : "
+    assert ax.get_title(loc="left").startswith(titre), ax.get_title(loc="left")
+    assert ax.get_title(loc="left") == titre + str(round(attendu["reference"], 2)).replace(".", ","), "Valeur de référence dans le titre."
+    legende = [texte.get_text() for texte in contributions.legends[0].get_texts()]
+    assert legende == ["Fait monter la note prédite", "Fait baisser la note prédite"], legende
+
+
+def verifier_application_de_test():
+    """L'application démarre, contrôle la saisie, prédit et explique ; elle lit la MAE du fichier du modèle."""
+    with fichiers_de_test() as (modele_enregistre, reference_enregistree):
+        reference = reference_enregistree["reference"]
+        initiale = saisie_initiale(modele_enregistre, reference)
+
+        # Démarrage : quatre blocs, bornes du questionnaire, valeurs initiales, aucun résultat avant le clic, aucun avertissement.
+        application = lancer_application()
+        assert not application.error and not application.warning, "Démarrage sans erreur ni avertissement."
+        assert len(application.number_input) == 4 and len(application.slider) == 10 and len(application.selectbox) == 6, "Questions du formulaire."
+        assert len(application.checkbox) == 1 and len(application.date_input) == 1 and [b.label for b in application.button] == ["Prédire"]
+        for variable, (minimum, maximum) in PLAGES_VALIDES.items():
+            champ = application.number_input(key=variable)
+            assert (champ.min, champ.max, champ.value) == (minimum, maximum, initiale[variable]), f"Champ {variable}."
+        assert application.date_input(key=CLE_DATE_DERNIERE_COMMANDE).value == initiale[CLE_DATE_DERNIERE_COMMANDE], "Date initiale."
+        assert application.date_input(key=CLE_DATE_DERNIERE_COMMANDE).max == date.today(), "Aucune date future proposée."
+        assert application.checkbox(key=CLE_CONTACT_SERVICE_CLIENT).value is initiale[CLE_CONTACT_SERVICE_CLIENT], "Case initiale."
+        assert application.selectbox(key=COLONNE_NOTE_ASSISTANCE).value == initiale[COLONNE_NOTE_ASSISTANCE], "Note initiale du service client."
+        for variable in CODES_REPONSES:
+            assert application.selectbox(key=variable).options == list(CODES_REPONSES[variable]), f"Réponses de {variable}."
+        assert len(application.metric) == 0, "Aucune prédiction tant qu'on n'a pas cliqué sur « Prédire »."
+
+        # Prédiction avec les valeurs initiales (aucun contact avec le service client).
+        with figures_capturees() as figures:
+            application.button[0].click().run()
+        attendu, tableau = verifier_resultat(application, modele_enregistre, reference, initiale)
+        verifier_graphiques(figures, attendu)
+        assert tableau.loc["Présence d'une note du service client", "Valeur transmise au modèle"] == "non"
+        assert tableau.loc["Note du service client", "Valeur transmise au modèle"] == "non renseignée"
+        mae = formater_decimal(MAE_DU_MODELE_DE_TEST, 3)
+        assert contient([bloc.value for bloc in application.info], f"MAE) : {mae} point"), "MAE lue dans le fichier du modèle."
+        assert contient([bloc.value for bloc in application.markdown], f"{len(reference)} observations du jeu d'apprentissage"), "Taille de la référence."
+        assert contient(
+            [bloc.value for bloc in application.markdown],
+            f"moyenne des notes prédites par le modèle pour les {len(reference)} observations du jeu d'apprentissage",
+        ), "Définition de la valeur de référence."
+        assert contient([bloc.value for bloc in application.markdown], "valeur de référence du modèle"), "Valeur de référence nommée."
+        assert not contient([bloc.value for bloc in application.markdown], "note de satisfaction globale de référence"), "Pas de « note de référence »."
+
+        # Contact avec le service client, note 3.
+        application = lancer_application()
+        application.checkbox(key=CLE_CONTACT_SERVICE_CLIENT).check()
+        application.selectbox(key=COLONNE_NOTE_ASSISTANCE).select(3)
+        application.button[0].click().run()
+        _, tableau = verifier_resultat(
+            application, modele_enregistre, reference, {**initiale, CLE_CONTACT_SERVICE_CLIENT: True, COLONNE_NOTE_ASSISTANCE: 3}
+        )
+        assert tableau.loc["Présence d'une note du service client", "Valeur transmise au modèle"] == "oui"
+        assert tableau.loc["Note du service client", "Valeur transmise au modèle"] == "3"
+
+        # Une valeur du formulaire (nombre de commandes et de problèmes) arrive bien au modèle.
+        application = lancer_application()
+        application.number_input(key="nombre_commandes_12_mois").set_value(40)
+        application.number_input(key="nombre_problemes_12_mois").set_value(6)
+        application.slider(key="qualite_service").set_value(1)
+        application.button[0].click().run()
+        _, tableau = verifier_resultat(
+            application,
+            modele_enregistre,
+            reference,
+            {**initiale, "nombre_commandes_12_mois": 40, "nombre_problemes_12_mois": 6, "qualite_service": 1},
+        )
+        assert tableau.loc["Nombre de problèmes", "Valeur transmise au modèle"] == "6"
+
+        # Saisies refusées : message d'erreur, aucune prédiction.
+        refus = {
+            "case cochée sans note": (lambda a: a.checkbox(key=CLE_CONTACT_SERVICE_CLIENT).check(), "Service client"),
+            "problèmes > commandes": (
+                lambda a: (
+                    a.number_input(key="nombre_commandes_12_mois").set_value(2),
+                    a.number_input(key="nombre_problemes_12_mois").set_value(3),
+                ),
+                "ne peut pas dépasser",
+            ),
+            "aucune commande, dernière commande récente": (
+                lambda a: (
+                    a.number_input(key="nombre_commandes_12_mois").set_value(0),
+                    a.number_input(key="nombre_problemes_12_mois").set_value(0),
+                    a.date_input(key=CLE_DATE_DERNIERE_COMMANDE).set_value(date.today() - timedelta(days=10)),
+                ),
+                "Sans commande",
+            ),
+            "commandes, dernière commande ancienne": (
+                lambda a: (
+                    a.number_input(key="nombre_commandes_12_mois").set_value(5),
+                    a.number_input(key="nombre_problemes_12_mois").set_value(0),
+                    a.date_input(key=CLE_DATE_DERNIERE_COMMANDE).set_value(date.today() - timedelta(days=500)),
+                ),
+                "ne peut pas dater d'avant",
+            ),
+        }
+        for cas, (modifier, fragment) in refus.items():
+            application = lancer_application()
+            modifier(application)
+            application.button[0].click().run()
+            assert not application.exception, cas
+            assert contient([erreur.value for erreur in application.error], fragment), f"{cas} : {[e.value for e in application.error]}"
+            assert len(application.metric) == 0 and len(application.dataframe) == 0, f"{cas} : aucune prédiction."
+
+    print("OK : application (démarrage, bornes, valeurs initiales, prédiction et explication, service client, MAE du fichier, quatre refus).")
+
+
+def verifier_application_au_demarrage():
+    """Au démarrage, une référence incompatible, un modèle absent ou des versions différentes sont signalés clairement."""
+    with fichiers_de_test(
+        lambda modele_enregistre, reference_enregistree: reference_enregistree.update(variables=list(reversed(reference_enregistree["variables"])))
+    ):
+        application = lancer_application()
+        assert contient([erreur.value for erreur in application.error], "même ordre"), "Référence incompatible."
+        assert len(application.number_input) == 0 and len(application.button) == 0, "Aucun formulaire si le démarrage échoue."
+
+    with fichiers_de_test(modele_present=False):
+        application = lancer_application()
+        assert contient([erreur.value for erreur in application.error], "notebook 06"), "Modèle absent."
+        assert len(application.button) == 0, "Aucun formulaire sans modèle."
+
+    with fichiers_de_test(lambda modele_enregistre, _: modele_enregistre["versions"].update({"scikit-learn": "0.1.0"})):
+        application = lancer_application()
+        assert contient([avertissement.value for avertissement in application.warning], "scikit-learn"), "Version différente signalée."
+        assert len(application.button) == 1, "Le formulaire reste utilisable."
+
+    print("OK : démarrage (référence incompatible, modèle absent, versions différentes).")
+
+
+def verifier_application_reelle():
+    """L'application fonctionne avec le modèle et la référence réels de models/ (ignoré s'ils sont absents)."""
+    if not (FICHIER_MODELE_NOTE.exists() and FICHIER_REFERENCE_EXPLICATION.exists()):
+        print("IGNORÉ : application avec les fichiers réels (models/modele_note_satisfaction.joblib et reference_explication.joblib absents).")
+        return
+    st.cache_resource.clear()
+    modele_enregistre = charger_modele(FICHIER_MODELE_NOTE)
+    reference = joblib.load(FICHIER_REFERENCE_EXPLICATION)["reference"]
+    application = lancer_application()
+    application.button[0].click().run()
+    attendu, _ = verifier_resultat(application, modele_enregistre, reference, saisie_initiale(modele_enregistre, reference))
+    mae = formater_decimal(modele_enregistre["metriques_test"]["mae"], 3)
+    assert contient([bloc.value for bloc in application.info], f"MAE) : {mae} point"), "MAE du modèle réel."
+    st.cache_resource.clear()
+    print(f"OK : application avec les fichiers réels (note prédite {attendu['classe']}, valeur de référence {formater_decimal(attendu['reference'], 2)}, MAE {mae}).")
+
+
+# ----------------------------------------------------------------------------------------
+# 7. LANCEUR
+# ----------------------------------------------------------------------------------------
+
+def verifier_lanceur():
+    """Le lanceur Windows active .venv, lance app/app.py, et ses fins de ligne sont celles de Windows."""
+    contenu = FICHIER_LANCEUR.read_bytes()
+    assert b"\r\n" in contenu and b"\n" not in contenu.replace(b"\r\n", b""), "Fins de ligne Windows (CRLF) partout."
+    texte = contenu.decode("ascii")
+    for attendu in [r".venv\Scripts\activate.bat", r"streamlit run app\app.py", "cd /d", "reference_explication.joblib", "modele_note_satisfaction.joblib"]:
+        assert attendu in texte, f"Le lanceur doit contenir : {attendu}"
+    assert FICHIER_APPLICATION.exists(), "app/app.py existe."
+    application = FICHIER_APPLICATION.read_text(encoding="utf-8")
+    assert "metriques_test" in application and "0,620" not in application and "0.620" not in application, (
+        "La MAE est lue dans le fichier du modèle, pas écrite en dur dans l'application."
+    )
+    print("OK : lanceur (.venv, app\\app.py, fins de ligne Windows, MAE non écrite en dur dans l'application).")
+
+
+# ----------------------------------------------------------------------------------------
+# LANCEMENT DE TOUS LES CONTRÔLES
+# ----------------------------------------------------------------------------------------
+
+def verifier_app():
+    """Lance tous les contrôles."""
+    verifier_controles_du_dictionnaire()
+    verifier_observation()
+    verifier_valeurs_initiales()
+    verifier_ressources_au_demarrage()
+    verifier_texte_valeur()
+    verifier_application_de_test()
+    verifier_application_au_demarrage()
+    verifier_application_reelle()
+    verifier_lanceur()
+
+
+if __name__ == "__main__":
+    verifier_app()

@@ -1,8 +1,9 @@
 """
 explicabilite.py : explique les prédictions du modèle retenu pour la note de satisfaction globale (méthode SHAP).
 
-La méthode SHAP répartit l'écart entre la note attendue d'une soumission et la note attendue de référence entre les variables d'entrée :
-la contribution d'une variable est positive quand elle fait monter la note attendue, négative quand elle la fait baisser.
+La méthode SHAP répartit l'écart entre la note de satisfaction globale prédite pour une observation et la valeur de référence entre les
+variables d'entrée : la contribution d'une variable est positive quand elle fait monter la note prédite, négative quand elle la fait baisser.
+La note expliquée est celle que le modèle prédit (predict) : la même que celle affichée par l'application et évaluée par l'erreur absolue moyenne.
 Le module sert au notebook 07 et à l'application ; il n'entraîne aucun modèle et ne lit aucun texte de commentaire.
 """
 
@@ -37,9 +38,13 @@ def nom_variable(variable):
     return nom[0].upper() + nom[1:]
 
 
-def note_attendue(modele, soumissions):
-    """Calcule la note de satisfaction globale attendue : chaque note de 1 à 5, pondérée par sa probabilité prédite par le modèle."""
-    return modele.predict_proba(soumissions) @ modele.classes_
+def note_predite(modele, observations):
+    """Donne la note de satisfaction globale prédite par le modèle (un entier de 1 à 5 par observation), en nombres décimaux pour le calcul.
+
+    C'est la note renvoyée par modele.predict : la médiane de la distribution des probabilités prédites, c'est-à-dire la première note dont
+    la probabilité cumulée atteint 50 %.
+    """
+    return np.asarray(modele.predict(observations), dtype=float)
 
 
 # ----------------------------------------------------------------------------------------
@@ -53,12 +58,12 @@ def _modalites(variable):
     return ORDRE_ORDINAL.get(variable, list(CODES_REPONSES[variable].values()))
 
 
-def coder(variables, soumissions):
+def coder(variables, observations):
     """Rend numériques les variables d'entrée : une variable qualitative est remplacée par le rang de sa modalité (à partir de 0).
 
     Le rang suit l'ordre naturel pour une variable ordinale ; pour une variable nominale, il n'a pas de sens d'ordre.
     """
-    codes = soumissions[list(variables)].copy()
+    codes = observations[list(variables)].copy()
     for variable in variables:
         if variable in VARIABLES_QUALITATIVES:
             modalites = _modalites(variable)
@@ -71,37 +76,37 @@ def coder(variables, soumissions):
 
 def _decoder(variables, codes):
     """Retrouve les variables d'entrée d'origine à partir de leurs codes (opération inverse de coder)."""
-    soumissions = pd.DataFrame(codes, columns=list(variables))
+    observations = pd.DataFrame(codes, columns=list(variables))
     for variable in variables:
         if variable in VARIABLES_QUALITATIVES:
-            soumissions[variable] = np.array(_modalites(variable), dtype=object)[soumissions[variable].to_numpy().astype(int)]
-    return soumissions
+            observations[variable] = np.array(_modalites(variable), dtype=object)[observations[variable].to_numpy().astype(int)]
+    return observations
 
 
 # ----------------------------------------------------------------------------------------
 # 2. CONTRIBUTIONS DES VARIABLES
 # ----------------------------------------------------------------------------------------
 
-def calculer_contributions(modele, variables, reference, soumissions, graine=GRAINE_EXPLICATION, nb_permutations=NB_PERMUTATIONS):
-    """Calcule la contribution de chaque variable d'entrée à la note attendue de chaque soumission.
+def calculer_contributions(modele, variables, reference, observations, graine=GRAINE_EXPLICATION, nb_permutations=NB_PERMUTATIONS):
+    """Calcule la contribution de chaque variable d'entrée à la note de satisfaction globale prédite pour chaque observation.
 
     modele : modèle complet (préparation puis modèle), qui prédit à partir des variables d'entrée d'origine ; variables : leurs noms,
-    dans l'ordre du modèle ; reference : soumissions de référence (celles d'apprentissage), dont les valeurs remplacent celles d'une
-    soumission pour mesurer l'effet de chaque variable ; soumissions : soumissions à expliquer.
-    Renvoie un tableau de contributions (une ligne par soumission, une colonne par variable) et la note attendue de référence, qui est la
-    moyenne des notes attendues de reference : note attendue de référence + somme des contributions = note attendue de la soumission.
+    dans l'ordre du modèle ; reference : observations de référence (celles d'apprentissage), dont les valeurs remplacent celles d'une
+    observation pour mesurer l'effet de chaque variable ; observations : observations à expliquer.
+    Renvoie un tableau de contributions (une ligne par observation, une colonne par variable) et la valeur de référence du modèle, qui est la moyenne
+    des notes prédites par le modèle pour les observations de reference : valeur de référence + somme des contributions = note prédite.
     """
     def predire(codes):
-        return note_attendue(modele, _decoder(variables, codes))
+        return note_predite(modele, _decoder(variables, codes))
 
     masqueur = shap.maskers.Independent(coder(variables, reference).to_numpy(), max_samples=len(reference))
     explicateur = shap.PermutationExplainer(predire, masqueur, seed=graine)
     # SHAP règle le calcul par un nombre maximal d'évaluations du modèle (max_evals) : une permutation en demande 2 × (nombre de variables) + 1.
     resultat = explicateur(
-        coder(variables, soumissions).to_numpy(), max_evals=nb_permutations * (2 * len(variables) + 1), silent=True
+        coder(variables, observations).to_numpy(), max_evals=nb_permutations * (2 * len(variables) + 1), silent=True
     )
 
-    contributions = pd.DataFrame(resultat.values, index=soumissions.index, columns=list(variables))
+    contributions = pd.DataFrame(resultat.values, index=observations.index, columns=list(variables))
     return contributions, float(resultat.base_values[0])
 
 
@@ -110,7 +115,7 @@ def calculer_contributions(modele, variables, reference, soumissions, graine=GRA
 # ----------------------------------------------------------------------------------------
 
 def enregistrer_reference(fichier, variables, reference):
-    """Enregistre (joblib) les variables d'entrée des soumissions de référence, dans l'ordre du modèle ; le dossier du fichier est créé s'il manque."""
+    """Enregistre (joblib) les variables d'entrée des observations de référence, dans l'ordre du modèle ; le dossier du fichier est créé s'il manque."""
     fichier.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({"variables": list(variables), "reference": reference[list(variables)].reset_index(drop=True)}, fichier)
 

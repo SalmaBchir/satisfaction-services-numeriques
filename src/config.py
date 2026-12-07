@@ -725,9 +725,11 @@ GRILLES_PROFONDEUR = [[2, 4, 6], [2, 3, 4, 5, 6], [1, 2, 3, 4, 6, 8, None]]
 # 13. EXPLICABILITÉ
 # ----------------------------------------------------------------------------------------
 
-# Contributions de chaque variable à la prédiction, calculées par la méthode SHAP (explicateur par permutation).
+# Contributions de chaque variable à la note de satisfaction globale prédite, calculées par la méthode SHAP (explicateur par permutation).
 # - GRAINE_EXPLICATION : graine des permutations ; les contributions sont retrouvées à chaque exécution ;
-# - NB_PERMUTATIONS : nombre de permutations de l'ordre des variables pour chaque soumission expliquée ; plus il est grand, plus les
-#   contributions sont stables, mais plus le calcul est long. Leur somme reste exacte quel que soit ce nombre.
+# - NB_PERMUTATIONS : nombre de permutations de l'ordre des variables pour chaque observation expliquée ; plus il est grand, plus les
+#   contributions sont stables, mais plus le calcul est long. Leur somme reste exacte quel que soit ce nombre. La note prédite étant un
+#   nombre entier, les contributions individuelles sont plus sensibles au hasard des permutations que pour une note décimale : 20 permutations
+#   gardent le calcul d'une observation à deux secondes au plus pour l'application.
 GRAINE_EXPLICATION = 42
-NB_PERMUTATIONS = 10
+NB_PERMUTATIONS = 20

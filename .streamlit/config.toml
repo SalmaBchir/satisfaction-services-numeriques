@@ -1,0 +1,9 @@
+# Configuration de l'application Streamlit (lue quand on lance « streamlit run app/app.py » depuis le dossier du projet).
+
+[theme]
+# Bleu des graphiques des notebooks, pour les curseurs et le bouton « Prédire ».
+primaryColor = "#2a78d6"
+
+[browser]
+# Pas d'envoi de statistiques d'usage, et pas de question sur l'adresse e-mail au premier lancement.
+gatherUsageStats = false
