@@ -1,0 +1,122 @@
+"""
+explicabilite.py : explique les prédictions du modèle retenu pour la note de satisfaction globale (méthode SHAP).
+
+La méthode SHAP répartit l'écart entre la note attendue d'une soumission et la note attendue de référence entre les variables d'entrée :
+la contribution d'une variable est positive quand elle fait monter la note attendue, négative quand elle la fait baisser.
+Le module sert au notebook 07 et à l'application ; il n'entraîne aucun modèle et ne lit aucun texte de commentaire.
+"""
+
+import warnings
+
+import joblib
+import numpy as np
+import pandas as pd
+
+# SHAP charge tqdm, qui prévient quand ipywidgets est absent (barres de progression que le calcul n'affiche pas, voir silent=True) :
+# l'avertissement ne dit rien d'utile et pollue la sortie des notebooks.
+warnings.filterwarnings("ignore", message="IProgress not found")
+import shap  # noqa: E402
+
+from src.analyse_descriptive import NOMS_VARIABLES_PHRASES
+from src.config import (
+    CODES_REPONSES,
+    GRAINE_EXPLICATION,
+    NB_PERMUTATIONS,
+    ORDRE_ORDINAL,
+    VARIABLES_QUALITATIVES,
+)
+
+
+def nom_variable(variable):
+    """Donne le nom d'une variable pour un graphique ou un tableau (« Fréquence d'utilisation »), sans l'article des phrases."""
+    nom = NOMS_VARIABLES_PHRASES[variable]
+    for article in ("le ", "la ", "l'"):
+        if nom.startswith(article):
+            nom = nom[len(article):]
+            break
+    return nom[0].upper() + nom[1:]
+
+
+def note_attendue(modele, soumissions):
+    """Calcule la note de satisfaction globale attendue : chaque note de 1 à 5, pondérée par sa probabilité prédite par le modèle."""
+    return modele.predict_proba(soumissions) @ modele.classes_
+
+
+# ----------------------------------------------------------------------------------------
+# 1. CODAGE NUMÉRIQUE DES VARIABLES QUALITATIVES
+# ----------------------------------------------------------------------------------------
+# La méthode SHAP remplace des valeurs entre elles : elle travaille sur des nombres. Une variable qualitative est donc remplacée par
+# le rang de sa modalité, puis retrouvée avant chaque prédiction : le modèle reçoit toujours les variables d'entrée d'origine.
+
+def _modalites(variable):
+    """Donne les modalités d'une variable qualitative : l'ordre naturel d'une variable ordinale, sinon l'ordre des codes de config.py."""
+    return ORDRE_ORDINAL.get(variable, list(CODES_REPONSES[variable].values()))
+
+
+def coder(variables, soumissions):
+    """Rend numériques les variables d'entrée : une variable qualitative est remplacée par le rang de sa modalité (à partir de 0).
+
+    Le rang suit l'ordre naturel pour une variable ordinale ; pour une variable nominale, il n'a pas de sens d'ordre.
+    """
+    codes = soumissions[list(variables)].copy()
+    for variable in variables:
+        if variable in VARIABLES_QUALITATIVES:
+            modalites = _modalites(variable)
+            inconnues = sorted(set(codes[variable].dropna()) - set(modalites))
+            if inconnues:
+                raise ValueError(f"Modalités inconnues pour {variable} : {inconnues} (attendues : {modalites}).")
+            codes[variable] = codes[variable].map(modalites.index)
+    return codes.astype(float)
+
+
+def _decoder(variables, codes):
+    """Retrouve les variables d'entrée d'origine à partir de leurs codes (opération inverse de coder)."""
+    soumissions = pd.DataFrame(codes, columns=list(variables))
+    for variable in variables:
+        if variable in VARIABLES_QUALITATIVES:
+            soumissions[variable] = np.array(_modalites(variable), dtype=object)[soumissions[variable].to_numpy().astype(int)]
+    return soumissions
+
+
+# ----------------------------------------------------------------------------------------
+# 2. CONTRIBUTIONS DES VARIABLES
+# ----------------------------------------------------------------------------------------
+
+def calculer_contributions(modele, variables, reference, soumissions, graine=GRAINE_EXPLICATION, nb_permutations=NB_PERMUTATIONS):
+    """Calcule la contribution de chaque variable d'entrée à la note attendue de chaque soumission.
+
+    modele : modèle complet (préparation puis modèle), qui prédit à partir des variables d'entrée d'origine ; variables : leurs noms,
+    dans l'ordre du modèle ; reference : soumissions de référence (celles d'apprentissage), dont les valeurs remplacent celles d'une
+    soumission pour mesurer l'effet de chaque variable ; soumissions : soumissions à expliquer.
+    Renvoie un tableau de contributions (une ligne par soumission, une colonne par variable) et la note attendue de référence, qui est la
+    moyenne des notes attendues de reference : note attendue de référence + somme des contributions = note attendue de la soumission.
+    """
+    def predire(codes):
+        return note_attendue(modele, _decoder(variables, codes))
+
+    masqueur = shap.maskers.Independent(coder(variables, reference).to_numpy(), max_samples=len(reference))
+    explicateur = shap.PermutationExplainer(predire, masqueur, seed=graine)
+    # SHAP règle le calcul par un nombre maximal d'évaluations du modèle (max_evals) : une permutation en demande 2 × (nombre de variables) + 1.
+    resultat = explicateur(
+        coder(variables, soumissions).to_numpy(), max_evals=nb_permutations * (2 * len(variables) + 1), silent=True
+    )
+
+    contributions = pd.DataFrame(resultat.values, index=soumissions.index, columns=list(variables))
+    return contributions, float(resultat.base_values[0])
+
+
+# ----------------------------------------------------------------------------------------
+# 3. RÉFÉRENCE DE L'EXPLICATION
+# ----------------------------------------------------------------------------------------
+
+def enregistrer_reference(fichier, variables, reference):
+    """Enregistre (joblib) les variables d'entrée des soumissions de référence, dans l'ordre du modèle ; le dossier du fichier est créé s'il manque."""
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump({"variables": list(variables), "reference": reference[list(variables)].reset_index(drop=True)}, fichier)
+
+
+def charger_reference(fichier):
+    """Recharge ce qu'enregistre enregistrer_reference : un dictionnaire (clés « variables » et « reference »)."""
+    if not fichier.exists():
+        raise FileNotFoundError(f"Référence introuvable : {fichier}. Elle est enregistrée par le notebook 07 (explicabilité).")
+    return joblib.load(fichier)

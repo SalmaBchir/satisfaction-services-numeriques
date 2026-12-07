@@ -38,9 +38,11 @@ from src.config import (  # noqa: E402
     DOSSIER_MODELES,
     FICHIER_DICTIONNAIRE,
     FICHIER_MODELE_NOTE,
+    FICHIER_REFERENCE_EXPLICATION,
     FORMAT_DATE,
     FORMAT_HORODATEUR,
     GRAINE_DECOUPAGE,
+    GRAINE_EXPLICATION,
     GRAINE_MODELISATION,
     MOIS_COHERENCE_COMMANDE,
     MOTIFS_DONNEES_PERSONNELLES,
@@ -55,6 +57,7 @@ from src.config import (  # noqa: E402
     NB_ARBRES,
     NB_COLONNES_ATTENDU,
     NB_ERREURS_TYPES_MARGE,
+    NB_PERMUTATIONS,
     NB_PLIS_REGLAGE,
     NB_PLIS_VALIDATION,
     GRILLES_PENALITE,
@@ -462,6 +465,8 @@ def verifier_parametres_modelisation():
         ("NB_REPETITIONS_VALIDATION", NB_REPETITIONS_VALIDATION),
         ("NB_ARBRES", NB_ARBRES),
         ("GRAINE_MODELISATION", GRAINE_MODELISATION),
+        ("GRAINE_EXPLICATION", GRAINE_EXPLICATION),
+        ("NB_PERMUTATIONS", NB_PERMUTATIONS),
     ):
         assert isinstance(valeur, int) and valeur >= 1, f"{nom} doit être un entier positif : {valeur}."
     assert NB_PLIS_VALIDATION >= 2 and NB_PLIS_REGLAGE >= 2, "Il faut au moins deux plis pour valider et pour régler."
@@ -498,6 +503,10 @@ def verifier_parametres_modelisation():
     assert FICHIER_MODELE_NOTE.parent == DOSSIER_MODELES and FICHIER_MODELE_NOTE.suffix == ".joblib", (
         f"Fichier de modèle attendu en .joblib dans {DOSSIER_MODELES} : {FICHIER_MODELE_NOTE}."
     )
+    assert FICHIER_REFERENCE_EXPLICATION.parent == DOSSIER_MODELES and FICHIER_REFERENCE_EXPLICATION.suffix == ".joblib", (
+        f"Fichier de référence attendu en .joblib dans {DOSSIER_MODELES} : {FICHIER_REFERENCE_EXPLICATION}."
+    )
+    assert FICHIER_REFERENCE_EXPLICATION != FICHIER_MODELE_NOTE, "Le fichier de référence et le fichier du modèle sont distincts."
 
     print(
         f"OK : modélisation ({NB_PLIS_VALIDATION} plis x {NB_REPETITIONS_VALIDATION} répétitions, graine {GRAINE_MODELISATION}, "

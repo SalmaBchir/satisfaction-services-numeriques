@@ -38,6 +38,10 @@ FICHIER_DICTIONNAIRE = DOSSIER_QUESTIONNAIRE / "dictionnaire_variables.csv"
 DOSSIER_MODELES = RACINE / "models"
 FICHIER_MODELE_NOTE = DOSSIER_MODELES / "modele_note_satisfaction.joblib"
 
+# Référence de l'explication : le notebook 07 enregistre les variables d'entrée des soumissions d'apprentissage (sans commentaire
+# libre), dont l'application a besoin pour expliquer une prédiction ; le fichier CSV brut n'est pas versionné.
+FICHIER_REFERENCE_EXPLICATION = DOSSIER_MODELES / "reference_explication.joblib"
+
 # Paramètres de lecture des fichiers CSV
 ENCODAGE_CSV = "utf-8-sig"  # Prend en charge les fichiers UTF-8 avec ou sans BOM.
 SEPARATEUR_CSV = ","        # Séparateur de colonnes du CSV.
@@ -715,3 +719,15 @@ ALTERNATIVES_PLIS_REGLAGE = [3, 5, 10]
 # Grilles de valeurs essayées par le réglage, à la place d'une valeur fixe.
 GRILLES_PENALITE = [[0.1, 1, 10], [0.1, 0.3, 1, 3, 10], [0.01, 0.1, 1, 10, 100], [0.001, 0.01, 0.1, 1, 10, 100, 1000]]
 GRILLES_PROFONDEUR = [[2, 4, 6], [2, 3, 4, 5, 6], [1, 2, 3, 4, 6, 8, None]]
+
+
+# ----------------------------------------------------------------------------------------
+# 13. EXPLICABILITÉ
+# ----------------------------------------------------------------------------------------
+
+# Contributions de chaque variable à la prédiction, calculées par la méthode SHAP (explicateur par permutation).
+# - GRAINE_EXPLICATION : graine des permutations ; les contributions sont retrouvées à chaque exécution ;
+# - NB_PERMUTATIONS : nombre de permutations de l'ordre des variables pour chaque soumission expliquée ; plus il est grand, plus les
+#   contributions sont stables, mais plus le calcul est long. Leur somme reste exacte quel que soit ce nombre.
+GRAINE_EXPLICATION = 42
+NB_PERMUTATIONS = 10
