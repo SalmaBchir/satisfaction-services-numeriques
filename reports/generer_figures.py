@@ -3,6 +3,7 @@ generer_figures.py : met à jour les figures de reports/figures/ : celles qui vi
 
 - figures des notebooks (FIGURES_DES_NOTEBOOKS) : copiées telles quelles depuis les sorties enregistrées des notebooks, sans rien recalculer ;
 - comparaison_modeles.png et comparaison_scenarios.png : les valeurs sont lues dans les tableaux enregistrés du notebook 06
+  (sauf le nombre de variables du scénario C, lu dans le notebook 05 : il dépend des indicateurs de thèmes gardés)
   (rien n'est recalculé : si le notebook est rejoué, relancer ce script remet les figures à jour) ;
 - probabilites_cinq_notes.png : tracé avec le modèle enregistré (models/modele_note_satisfaction.joblib) sur une observation d'apprentissage
   du fichier de référence de l'explication (models/reference_explication.joblib), choisie parce que sa note prédite diffère de sa note la plus probable.
@@ -51,8 +52,8 @@ INDICE_EXEMPLE = 1  # ligne du fichier de référence de l'explication : sa note
 RESOLUTION = 150
 # Note prédite par la référence de la note : la médiane des notes de satisfaction globale des 350 observations d'apprentissage (notebook 05).
 NOTE_DE_LA_REFERENCE = 4
-REFERENCE_NOTE = f"Référence :\ntoujours la note {NOTE_DE_LA_REFERENCE}"
-REFERENCE_NIVEAU = "Référence :\ntoujours « élevée »"  # classe la plus fréquente de l'apprentissage
+REFERENCE_NOTE = f"Référence : toujours {NOTE_DE_LA_REFERENCE},\nmédiane des notes de\nl'apprentissage"
+REFERENCE_NIVEAU = "Référence : toujours\n« élevée », classe la plus\nfréquente (apprentissage)"
 
 # Mêmes couleurs que l'application et les notebooks : bleu pour la validation croisée, orange pour le jeu de test, gris pour les repères.
 BLEU = "#2a78d6"
@@ -164,6 +165,19 @@ def colonne(entetes, debut):
     return positions[0]
 
 
+def lire_selection_des_indicateurs():
+    """Indicateurs de thèmes gardés, candidats et nombre de variables du scénario C, lus dans les sorties du notebook 05."""
+    texte = ""
+    for cellule in json.loads((DOSSIER_NOTEBOOKS / "05_preparation_ml.ipynb").read_text(encoding="utf-8"))["cells"]:
+        for sortie in cellule.get("outputs", []):
+            if sortie.get("output_type") == "stream":
+                texte += "".join(sortie["text"])
+    gardes = re.search(r"(\d+) indicateurs gardés sur (\d+)", texte)
+    scenario_c = re.search(r"le scénario C compte (\d+) variables", texte)
+    assert gardes and scenario_c, "Le notebook 05 ne donne plus le nombre d'indicateurs de thèmes gardés ni le nombre de variables du scénario C."
+    return {"gardes": int(gardes.group(1)), "candidats": int(gardes.group(2)), "nb_variables": int(scenario_c.group(1))}
+
+
 def valeurs_du_notebook():
     """Valeurs des figures de comparaison, lues dans les tableaux du notebook 06."""
     tableaux = tableaux_du_notebook(NOTEBOOK_MODELISATION)
@@ -219,6 +233,8 @@ def valeurs_du_notebook():
         )
         for ligne in lignes
     }
+    # Le tableau du notebook 06 compte les indicateurs candidats ; le scénario C réel n'a que les indicateurs gardés (notebook 05).
+    resultats["scenario_c"] = lire_selection_des_indicateurs()
     return resultats
 
 
@@ -327,7 +343,11 @@ def tracer_comparaison_modeles(valeurs, fichier):
 
 def tracer_comparaison_scenarios(valeurs, fichier):
     """Figure : scénarios A, B et C, en validation croisée, pour la note (LogisticAT) et pour le niveau (régression logistique pondérée)."""
-    description = {"A": "profil et usages", "B": "A + grille\net service client", "C": "B + thèmes des\ncommentaires"}
+    description = {
+        "A": "profil du répondant\net usage d'Amazon",
+        "B": "A + 9 notes de la\ngrille + note du\nservice client +\nrecours ou non",
+        "C": "B + indicateurs de\nthèmes gardés",
+    }
     panneaux = [
         {
             "cle": "scenarios_note",
@@ -356,6 +376,8 @@ def tracer_comparaison_scenarios(valeurs, fichier):
         for ax, panneau in zip(axes, panneaux):
             donnees = valeurs[panneau["cle"]]
             lettres = ["A", "B", "C"]
+            nombres_de_variables = {lettre: donnees[lettre][0] for lettre in ("A", "B")}
+            nombres_de_variables["C"] = valeurs["scenario_c"]["nb_variables"]
             for position, lettre in enumerate(lettres):
                 nb_variables, critere, _, _ = donnees[lettre]
                 pleine = lettre == panneau["retenu"]
@@ -373,7 +395,7 @@ def tracer_comparaison_scenarios(valeurs, fichier):
             )
             ax.set_xticks(
                 range(3),
-                [f"{lettre}\n{description[lettre]}\n{donnees[lettre][0]} variables" + (" avant\nsélection" if lettre == "C" else "") for lettre in lettres],
+                [f"{lettre}\n{description[lettre]}\n{nombres_de_variables[lettre]} variables" for lettre in lettres],
             )
             ax.set_xlim(-0.6, 3.0)
             ax.set_ylim(0, 1.18)
@@ -381,7 +403,7 @@ def tracer_comparaison_scenarios(valeurs, fichier):
             ax.yaxis.set_major_formatter(FuncFormatter(lambda valeur, _: virgule(valeur, 2)))
             ax.grid(axis="y", color=QUADRILLAGE, linewidth=0.8, zorder=0)
             ax.set_axisbelow(True)
-            ax.tick_params(axis="x", length=0)
+            ax.tick_params(axis="x", length=0, labelsize=8)
             ax.set_title(panneau["titre"])
             ax.text(-0.55, 1.15, textwrap.fill(panneau["annotation"], 56), ha="left", va="top", fontsize=8.5, color=TEXTE_SECONDAIRE)
         fig.legend(

@@ -219,14 +219,31 @@ def test_valeurs_des_figures_de_comparaison():
         "LogisticAT n'a plus la meilleure MAE de validation croisée parmi les modèles : le README et l'application sont à revoir."
     )
     assert valeurs["scenarios_note"]["B"][0] == 22 and valeurs["scenarios_note"]["A"][0] == 11, "Nombres de variables des scénarios A et B."
+    selection = valeurs["scenario_c"]
+    assert selection["nb_variables"] == 22 + selection["gardes"] and selection["gardes"] <= selection["candidats"], (
+        "Le scénario C a les 22 variables de B plus les indicateurs de thèmes gardés (notebook 05)."
+    )
     assert len(valeurs["surapprentissage"]) >= 4, "Le tableau du surapprentissage doit avoir au moins une ligne par configuration examinée."
+
+
+def test_scenario_c_du_readme():
+    """Le README décrit le scénario C avec les indicateurs de thèmes réellement gardés (notebook 05), pas avec tous les candidats."""
+    selection = generer_figures.lire_selection_des_indicateurs()
+    readme = lire_readme()
+    assert f"{selection['gardes']} sur {selection['candidats']}" in readme and f"{selection['nb_variables']} variables" in readme, (
+        "Le README doit dire combien d'indicateurs de thèmes sont gardés et combien de variables compte le scénario C."
+    )
+    assert "avant sélection" not in readme, "Le README ne compte pas les indicateurs de thèmes avant sélection : le scénario C a ceux qui sont gardés."
 
 
 def test_note_de_la_reference():
     """La note que la référence prédit toujours (médiane des notes de l'apprentissage), écrite dans les figures, est celle du notebook 06."""
     texte = texte_du_notebook(DOSSIER_NOTEBOOKS / "06_modelisation.ipynb")
     assert f"note médiane ({generer_figures.NOTE_DE_LA_REFERENCE})" in texte, "Le notebook 06 ne donne plus 4 comme note médiane de la référence."
-    assert f"toujours la note {generer_figures.NOTE_DE_LA_REFERENCE}" in lire_readme(), "Le README doit dire quelle note la référence prédit."
+    readme = lire_readme()
+    assert f"toujours {generer_figures.NOTE_DE_LA_REFERENCE}" in readme and "médiane des notes de satisfaction globale" in readme, (
+        "Le README doit dire quelle note la référence prédit et de quoi elle est la médiane."
+    )
 
 
 def test_schema_de_la_chaine_de_traitement(tmp_path):

@@ -5,9 +5,9 @@
     "02_exploration_initiale": "482bdf40552adcd0",
     "03_nettoyage": "5b15db6e244a22e3",
     "04_analyse_descriptive": "ee29480a6141bf11",
-    "05_preparation_ml": "a3f7b42ed5cf26d0",
-    "06_modelisation": "7f7091ad9e694795",
-    "07_explicabilite": "a276d95ce2df2790"
+    "05_preparation_ml": "94661312c6a93d90",
+    "06_modelisation": "9385dc385d0cf500",
+    "07_explicabilite": "8344726d1de6fa32"
   },
   "collecte": {
     "fichier": "soumissions_anonymisees.csv",

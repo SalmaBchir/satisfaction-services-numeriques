@@ -1,4 +1,4 @@
-<!-- Export de 07_explicabilite.ipynb sans le code. Empreinte du notebook : a276d95ce2df2790. -->
+<!-- Export de 07_explicabilite.ipynb sans le code. Empreinte du notebook : 8344726d1de6fa32. -->
 # 07 – Explicabilité des prédictions
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -250,7 +250,7 @@ Trois notions sont à distinguer : l'**association observée** (analyse descript
 
 - le nombre de problèmes est presque à égalité avec la qualité du service rendu (0,234 contre 0,235), alors que son association observée (rho = −0,32) est plus faible que celle de cinq autres variables ;
 - la fiabilité, associée à la satisfaction globale (rho = 0,38), n'a qu'une importance de 0,050, sans doute parce que d'autres perceptions du service portent déjà son information ;
-- la zone de résidence (0,092) et le statut professionnel (0,093), d'association observée quasi nulle (rho = −0,01 ; écart de 2,1 points), ont une importance du même ordre que la disponibilité (0,119) : à interpréter avec prudence, comme le rappellent les limites ci-dessous.
+- la zone de résidence (0,092) et le statut professionnel (0,093), dont l'association observée est faible (rho = −0,01 pour la zone de résidence, soit pratiquement aucune tendance ; écart de 2,1 points entre groupes pour le statut professionnel), ont une importance du même ordre que la disponibilité (0,119) : à interpréter avec prudence, comme le rappellent les limites ci-dessous.
 
 Ces écarts ne permettent pas de conclure qu'une variable détermine la satisfaction : l'importance décrit le comportement du modèle, pas un effet réel sur les utilisateurs.
 
@@ -339,7 +339,7 @@ Cette section permet de rappeler ce que l'explication ne dit pas, puis d'enregis
 | **Note entière** | SHAP explique la note prédite, un entier de 1 à 5 ; les contributions sont décimales car estimées en moyenne sur plusieurs permutations et sur les 350 observations de référence, et peuvent être nulles. Elles décrivent ce qui conduit le modèle à cette note, pas comment chaque variable déplace les probabilités des cinq notes : une variable peut les modifier sans changer la note prédite. |
 | **Estimation** | `NB_PERMUTATIONS` = 20 et `GRAINE_EXPLICATION` = 42 rendent le résultat reproductible. Une autre graine ne change pas l'ordre des 6 premières variables, mais modifie les contributions individuelles de 0,090 point au plus (contrôle effectué). |
 | **Variables corrélées** | Quand plusieurs variables portent une information proche (qualité du service rendu, sécurité perçue, fiabilité, disponibilité), leur contribution peut être répartie entre elles. Le calcul considère aussi des combinaisons de réponses parfois peu réalistes, car les variables sont masquées indépendamment. |
-| **Petites contributions** | Celles des variables de rang bas ou d'association observée quasi nulle (zone de résidence, statut professionnel) peuvent refléter des particularités des 350 observations d'apprentissage : ne pas en tirer de conclusion. |
+| **Petites contributions** | Celles des variables de rang bas ou d'association observée faible (zone de résidence, statut professionnel) peuvent refléter des particularités des 350 observations d'apprentissage : ne pas en tirer de conclusion. |
 | **Commentaires libres** | Les indicateurs de thèmes testés dans le scénario C ne figurent pas parmi les 22 variables du modèle final. La troisième observation illustre une limite : ses variables ne suffisent pas à retrouver la note de satisfaction globale réelle. |
 | **Portée** | L'explication vaut pour ce modèle (MAE de 0,620 sur le jeu de test), avec ses 22 variables et l'encodage ordinal pour les variables ordinales. |
 

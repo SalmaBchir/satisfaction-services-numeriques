@@ -7,7 +7,7 @@ et d'obtenir la note prédite et ses principales explications.
 
 ## Sommaire
 
-- [Résultats principaux](#résultats-principaux) : données, performances, comparaison des modèles, surapprentissage, figures
+- [Résultats principaux](#résultats-principaux) : données, nettoyage et préparation, réglages, performances, comparaison des modèles, surapprentissage, figures
 - [Lancer l'application](#lancer-lapplication)
 - [Utiliser l'application](#utiliser-lapplication), [lire une prédiction](#lire-une-prédiction), [comprendre l'explication SHAP](#comprendre-lexplication-shap)
   et [aperçu de l'application](#aperçu-de-lapplication)
@@ -22,9 +22,12 @@ et d'obtenir la note prédite et ses principales explications.
 
 - **Données.** 501 observations du questionnaire sont collectées et 500 sont conservées après nettoyage (une observation en double est retirée).
   350 observations servent à l'apprentissage et 150 au test ; le jeu de test n'intervient qu'une seule fois, pour l'évaluation finale.
-- **Variables.** Trois scénarios sont comparés : A (profil et usages, 11 variables), B (A, grille d'évaluation et service client, 22 variables)
-  et C (B, indicateurs de thèmes des commentaires, 46 variables avant sélection). Le scénario B est retenu : C n'améliore pas la MAE de façon établie
-  (0,623 contre 0,646).
+- **Variables.** Trois scénarios emboîtés sont comparés. **A** (11 variables) : le profil du répondant (âge, statut professionnel, zone de résidence, aisance numérique, abonnement Amazon Prime)
+  et son usage d'Amazon (appareil le plus utilisé, fréquence d'utilisation, nombre de commandes et nombre de commandes ayant posé un problème sur 12 mois, durée d'une visite,
+  récence de la dernière commande). **B** (22 variables) : A, les 9 notes de la grille d'évaluation, la note du service client (question facultative, posée à ceux qui ont déjà contacté le service client)
+  et un indicateur de recours au service client, qui vaut « oui » quand cette note est renseignée.
+  **C** (33 variables) : B et les indicateurs de thèmes des commentaires gardés par la sélection (11 sur 24 candidats). Le scénario B est retenu : C a une MAE un peu plus petite, mais l'écart est non concluant
+  (0,623 contre 0,646) et B est plus simple.
 - **Encodage.** Pour les deux variables ordinales (zone de résidence et fréquence d'utilisation), deux méthodes d'encodage ont été comparées : l'encodage
   ordinal (valeurs numériques croissantes) et le one-hot (une colonne par modalité). Pour aucun des cinq modèles, le one-hot n'a apporté de meilleure
   performance ; les cinq écarts sont non concluants. L'encodage ordinal est donc retenu pour ces deux variables ordinales, sans que cela permette de conclure à l'équivalence des deux
@@ -43,26 +46,43 @@ et d'obtenir la note prédite et ses principales explications.
 | Étape | Choix |
 | --- | --- |
 | Données | questionnaire sur Amazon France, diffusé en ligne et par partage direct, participation volontaire : 501 observations collectées, 500 conservées après nettoyage |
-| Découpage | 350 observations d'apprentissage et 150 de test, tirées une seule fois (graine 42), avec la même répartition des notes dans les deux jeux |
+| Découpage | 350 observations d'apprentissage (70 %) et 150 de test (30 %), tirées une seule fois (graine 42), avec un découpage stratifié sur la note de satisfaction globale (même répartition des notes dans les deux jeux) |
 | Choix des modèles et des réglages | validation croisée répétée sur les 350 observations d'apprentissage : 10 plis stratifiés, 10 répétitions |
 | Critères | MAE (erreur absolue moyenne, en points de note) pour la note de satisfaction globale ; exactitude équilibrée pour le niveau de satisfaction |
 | Comparaison de deux configurations | le gain de l'une sur l'autre est comparé à une marge d'incertitude de deux erreurs-types du gain ; trois verdicts : meilleure, moins bonne, écart non concluant |
-| Référence | pour la note, prédire toujours la note 4 (médiane des notes de l'apprentissage) ; pour le niveau, prédire toujours « élevée » (classe la plus fréquente de l'apprentissage) |
+| Référence | pour la note, prédire toujours 4, la médiane des notes de satisfaction globale des 350 observations d'apprentissage ; pour le niveau, prédire toujours « élevée », la classe la plus fréquente de ces 350 observations |
 | Évaluation finale | une seule fois, sur les 150 observations de test, pour le modèle retenu et sa référence |
+
+**Pourquoi ces choix.**
+
+- **Découpage stratifié.** Les notes de satisfaction globale 1 et 2 sont rares (23 et 31 observations sur 500). Un tirage au hasard simple aurait pu en laisser très peu dans l'un des deux jeux. Le découpage est donc stratifié sur la note de satisfaction globale : chaque note garde presque la même part en apprentissage et en test (16 observations avec la note de satisfaction globale 1 en apprentissage, 7 en test). Les plis de la validation croisée sont stratifiés de la même façon.
+- **MAE pour la note de satisfaction globale.** Elle mesure l'écart moyen entre la note prédite et la note réelle, en points sur l'échelle de 1 à 5 : une MAE de 0,620 signifie 0,620 point d'écart en moyenne. Elle tient compte de l'ordre des notes (prédire 4 pour une note réelle de 5 est une erreur plus petite que prédire 1), ce que ne fait pas une exactitude simple, qui compte seulement les notes exactement retrouvées. La RMSE, qui pénalise davantage les grosses erreurs, la complète sur le jeu de test.
+- **Exactitude équilibrée pour le niveau de satisfaction.** 73 % des observations ont une satisfaction élevée : prédire toujours « élevée » donnerait 73 % d'exactitude simple, mais 50 % d'exactitude équilibrée (moyenne des rappels des deux niveaux). L'exactitude équilibrée ne favorise donc pas la classe la plus fréquente.
 
 Le jeu de test n'intervient qu'à la fin : `tests/test_isolement_du_test.py` vérifie qu'aucun ajustement ni aucun choix du notebook 06 ne s'en sert avant l'évaluation finale.
 
+### Nettoyage, préparation et réglages
+
+**Nettoyage (notebook 03).** Il retire le moins possible d'observations, car l'échantillon est petit. Le fichier CSV brut n'est jamais modifié, et le DataFrame de départ non plus : le nettoyage s'applique à une copie du DataFrame et chaque modification est notée dans un journal. Une observation est retirée (un doublon probable : garder les deux aurait pu placer une copie en apprentissage et l'autre en test). 25 valeurs contradictoires, réparties dans 16 observations, sont rendues manquantes : aucune valeur n'est corrigée ni inventée. Un élément personnel d'un commentaire libre est masqué. Les valeurs inhabituelles mais plausibles sont conservées. La part de satisfaction élevée est la même avant et après le nettoyage (73 %) : la variable à prédire n'est pas déformée.
+
+**Préparation (notebook 05).** Le découpage en apprentissage et en test est fait avant toute transformation apprise : tout ce qui s'apprend sur les données (minimum et maximum, médianes, indicateurs de thèmes gardés) l'est sur l'apprentissage seul, puis appliqué tel quel au test. Les commentaires libres ne sont pas utilisés en texte brut : 24 indicateurs de thèmes sont candidats (12 thèmes repérés par mots-clés, chacun en points forts et en points faibles) et seuls ceux présents dans au moins 10 des 350 observations d'apprentissage sont gardés, soit 11 sur 24 ; cette sélection est refaite à chaque entraînement, sur ses seules données d'apprentissage. Quatre variables sont très asymétriques, avec quelques valeurs très grandes (nombre de commandes, durée des sessions, nombre de problèmes, récence de la dernière commande ; la durée d'une session a pour médiane 10 minutes et pour maximum 480). Ces valeurs sont plausibles et conservées : la transformation `log(1 + x)` les rapproche des autres sans les supprimer (le « + 1 » garde les valeurs égales à 0). Les variables numériques sont ensuite mises à l'échelle Min-Max, entre 0 et 1 : elles ont des unités différentes (années, minutes, jours, notes de 1 à 5), et les modèles avec pénalisation (Ridge, régressions logistiques) y sont sensibles. Sans le logarithme, les valeurs très grandes écraseraient les autres : la médiane de la durée des sessions serait ramenée à presque 0. La note du service client non renseignée reçoit 0 (hors de l'échelle de 1 à 5), et une variable indique si cette note existe.
+
+**Choix des hyperparamètres (notebook 06).** Ils sont choisis par validation croisée sur l'apprentissage, jamais sur le test. Pour chaque modèle, une exploration d'une grille de valeurs (par exemple de 0,001 à 1000 pour la pénalité, de 1 à « sans limite » pour la profondeur des arbres) repère la plage de bonnes valeurs ; une valeur fixe est retenue (pénalité 1, profondeur 4, 100 arbres), puis comparée à des alternatives : d'autres valeurs fixes et le réglage automatique par `GridSearchCV` (3 plis internes). Une alternative n'est retenue que si son gain dépasse la marge d'incertitude ; sinon, l'écart est non concluant et la configuration qui demande le moins de calcul est gardée. Pour les cinq modèles, aucune alternative, `GridSearchCV` compris, n'est meilleure que la valeur fixe ; ces choix sont confirmés sur les scénarios A et C. Le nombre de plis (10, stratifiés) est choisi par la même règle de comparaison ; le nombre de répétitions (10) est le plus petit qui stabilise l'incertitude du critère.
+
+**Contrôle de fuite d'information (notebook 06).** Pour vérifier que la MAE de 0,646 vient des variables et non d'une fuite dans la procédure d'évaluation, la note de satisfaction globale est réattribuée au hasard aux observations d'apprentissage, puis LogisticAT est évalué par la même validation croisée ; l'opération est répétée 100 fois. Sans lien entre les variables et la note, LogisticAT fait moins bien que la référence (MAE moyenne de 0,872 contre 0,829), et aucune des 100 permutations n'atteint 0,646.
+
 ### Performances du modèle retenu
 
-| Indicateur | LogisticAT | Référence (toujours la note 4) |
+| Indicateur | LogisticAT | Référence (toujours 4, médiane des notes de satisfaction globale de l'apprentissage) |
 | --- | --- | --- |
 | MAE sur le jeu de test (150 observations), en points de note | 0,620 | 0,840 |
 | RMSE sur le jeu de test, en points de note | 0,906 | 1,120 |
 | MAE en validation croisée (350 observations d'apprentissage) | 0,646 | 0,829 |
 | Exactitude équilibrée du niveau déduit de la note (jeu de test) | 0,692 | 0,500 |
 
-L'erreur-type de la MAE de test est de 0,054. L'écart avec la référence dépasse la marge d'incertitude calculée pour la comparer à LogisticAT :
-l'amélioration est établie.
+L'erreur-type de la MAE de test est de 0,054. L'écart avec la référence dépasse la marge d'incertitude calculée pour la comparer à LogisticAT : LogisticAT fait donc mieux que la référence.
+
+**Validation croisée et jeu de test.** Les deux MAE ont des rôles différents. La validation croisée (350 observations d'apprentissage, 10 plis, 10 répétitions) sert à choisir le modèle, le scénario et les réglages : la MAE de 0,646 est la moyenne des répétitions. Le jeu de test (150 observations) n'intervient qu'une fois, à la fin, pour le seul modèle retenu et sa référence : sa MAE de 0,620 estime l'erreur sur des observations qui n'ont servi à aucun choix. Les deux valeurs ne portent pas sur les mêmes observations et ne se comparent pas à la décimale près.
 
 Niveau de satisfaction déduit de la note prédite, sur le jeu de test :
 
@@ -77,14 +97,34 @@ Les notes 1 à 3 reposent sur 7, 10 et 24 observations de test : leurs indicateu
 
 ### Comparaison des modèles et des scénarios
 
+Tous les modèles et scénarios évalués, en un seul tableau. Le critère est la MAE pour la note de satisfaction globale (plus elle est petite, meilleur est le modèle) et l'exactitude équilibrée pour le niveau de satisfaction (plus elle est grande, meilleur est le modèle). Le jeu de test n'est utilisé que pour le modèle retenu et sa référence.
+
+| Objectif | Modèle | Scénario | Validation croisée (350 observations) | Surapprentissage : entraînement contre validation | Jeu de test (150 observations) | Décision |
+| --- | --- | --- | --- | --- | --- | --- |
+| Note de satisfaction globale | **LogisticAT** | **B** | **0,646** | pas de signe net (0,587 contre 0,646) | 0,620 | **Retenue** |
+| Note de satisfaction globale | LogisticAT | A | 0,831 | — | — | Non retenue : moins bonne que la configuration retenue |
+| Note de satisfaction globale | LogisticAT | C | 0,623 | — | — | Non retenue : écart non concluant avec B, qui est plus simple |
+| Note de satisfaction globale | Ridge | B | 0,694 | — | — | Non retenue : moins bonne que la configuration retenue |
+| Note de satisfaction globale | Forêt peu profonde | B | 0,715 | — | — | Non retenue : moins bonne que la configuration retenue |
+| Note de satisfaction globale | Référence (toujours 4, médiane des notes de satisfaction globale de l'apprentissage) | — | 0,829 | — | 0,840 | Point de comparaison : moins bonne que la configuration retenue |
+| Niveau de satisfaction | Régression logistique pondérée | C | 0,737 | signe de surapprentissage (0,806 contre 0,737) | — | Non retenue : surapprentissage |
+| Niveau de satisfaction | Régression logistique pondérée | B | 0,691 | signe de surapprentissage (0,753 contre 0,691) | — | Non retenue : surapprentissage |
+| Niveau de satisfaction | Régression logistique pondérée | A | 0,591 | — | — | Non retenue : moins bonne que C |
+| Niveau de satisfaction | Forêt peu profonde pondérée | C | 0,700 | signe de surapprentissage (0,851 contre 0,700) | — | Non retenue : surapprentissage |
+| Niveau de satisfaction | Forêt peu profonde pondérée | B | 0,677 | signe de surapprentissage (0,856 contre 0,677) | — | Non retenue : surapprentissage |
+| Niveau de satisfaction | Référence (toujours « élevée », classe la plus fréquente de l'apprentissage) | — | 0,500 | — | — | Point de comparaison |
+| Niveau de satisfaction | **Niveau déduit de la note prédite par LogisticAT** | **B** | **0,653** | — | **0,692** | **Retenu pour le niveau** |
+
+**Verdicts**, les mêmes que dans le notebook 06 : « meilleure » ou « moins bonne » quand l'écart avec la configuration retenue dépasse la marge d'incertitude (deux erreurs-types du gain) ; « écart non concluant » sinon.
+
 Note de satisfaction globale, scénario B (22 variables), MAE en validation croisée (plus elle est petite, meilleur est le modèle) :
 
 | Modèle | MAE en validation croisée | Comparaison avec LogisticAT |
 | --- | --- | --- |
 | **LogisticAT** (retenu) | **0,646** | configuration retenue |
-| Ridge | 0,694 | moins bon, écart établi |
-| Forêt peu profonde | 0,715 | moins bonne, écart établi |
-| Référence (toujours la note 4, médiane de l'apprentissage) | 0,829 | moins bonne, écart établi |
+| Ridge | 0,694 | moins bon |
+| Forêt peu profonde | 0,715 | moins bonne |
+| Référence (toujours 4, médiane des notes de satisfaction globale de l'apprentissage) | 0,829 | moins bonne |
 
 Niveau de satisfaction (élevée ou non), scénario B, exactitude équilibrée en validation croisée (plus elle est grande, meilleur est le modèle) :
 
@@ -92,24 +132,24 @@ Niveau de satisfaction (élevée ou non), scénario B, exactitude équilibrée e
 | --- | --- | --- |
 | Régression logistique pondérée | 0,691 | configuration de départ |
 | Forêt peu profonde pondérée | 0,677 | écart non concluant |
-| Référence (toujours « élevée », classe la plus fréquente) | 0,500 | moins bonne, écart établi |
+| Référence (toujours « élevée », classe la plus fréquente de l'apprentissage) | 0,500 | moins bonne |
 
 Les trois scénarios de variables, avec le modèle de chaque objectif :
 
 | Scénario | Variables | MAE de LogisticAT (note) | Exactitude équilibrée de la régression logistique pondérée (niveau) |
 | --- | --- | --- | --- |
-| A : profil et usages | 11 | 0,831 | 0,591 |
-| **B** : A, grille d'évaluation et service client | 22 | **0,646** (retenu) | 0,691 |
-| C : B, indicateurs de thèmes des commentaires | 46 avant sélection | 0,623 (avantage non établi) | 0,737 |
+| A : profil du répondant et usage d'Amazon | 11 | 0,831 | 0,591 |
+| **B** : A, 9 notes de la grille d'évaluation, note du service client et recours ou non au service client | 22 | **0,646** (retenu) | 0,691 |
+| C : B, indicateurs de thèmes gardés par la sélection (11 sur 24) | 33 | 0,623 (écart non concluant) | 0,737 |
 
-**Lecture.** Le scénario A ne fait pas mieux que la référence qui prédit toujours la note 4 (0,831 contre 0,829) : ajouter la grille d'évaluation et la note du service client (scénario B)
-fait baisser la MAE de façon établie. Les indicateurs de thèmes (scénario C) ne l'abaissent pas de façon établie : B est conservé. Pour le niveau,
+**Lecture.** Le scénario A ne fait pas mieux que la référence, qui prédit toujours 4 (0,831 contre 0,829) : ajouter la grille d'évaluation et la note du service client (scénario B)
+fait baisser la MAE à 0,646, au-delà de la marge d'incertitude. Les indicateurs de thèmes (scénario C) l'abaissent un peu plus (0,623), mais l'écart reste dans la marge d'incertitude : B est conservé. Pour le niveau,
 C arrive en tête, mais les modèles de classification sont ensuite écartés par la vérification du surapprentissage.
 
 ### Vérification du surapprentissage
 
 Pour chaque configuration candidate, le critère est calculé sur les plis d'entraînement, puis sur le pli laissé de côté (validation). Un signe de surapprentissage est relevé
-quand l'écart entre les deux dépasse sa marge d'incertitude (deux erreurs-types du critère de validation) : c'est une convention de décision, pas un test statistique.
+quand l'écart entre les deux dépasse sa marge d'incertitude (deux erreurs-types du critère de validation) : c'est une convention de décision, fixée avant le calcul, pas un test statistique.
 
 | Objectif | Modèle | Scénario | Critère | Entraînement | Validation | Lecture | Décision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -123,15 +163,13 @@ quand l'écart entre les deux dépasse sa marge d'incertitude (deux erreurs-type
 Sur le jeu de test, la MAE (0,620) n'est pas moins bonne qu'en validation croisée (0,646) : l'écart de 0,026 est inférieur à l'erreur-type de la MAE de test (0,054),
 et avec 150 observations il ne permet de conclure ni à un surapprentissage ni à son absence.
 
-La règle de lecture est fixée avant le calcul.
-
 ### Pourquoi LogisticAT
 
-- **Meilleure MAE en validation croisée** parmi les trois modèles de la note (0,646 contre 0,694 pour Ridge et 0,715 pour la forêt peu profonde), avec un écart établi.
+- **Meilleure MAE en validation croisée** parmi les trois modèles de la note (0,646 contre 0,694 pour Ridge et 0,715 pour la forêt peu profonde) : les deux écarts dépassent la marge d'incertitude.
 - **Pas de signe net de surapprentissage** : 0,587 à l'entraînement contre 0,646 en validation.
 - **Elle respecte l'ordre des notes** sans supposer que l'écart entre deux notes successives est constant, contrairement à Ridge qui traite la note comme une quantité numérique.
 - **Elle donne une probabilité pour chacune des cinq notes**, affichée par l'application ; la note prédite en est la médiane (voir [Lire une prédiction](#lire-une-prédiction)).
-- **Elle améliore la référence sur le jeu de test** (MAE de 0,620 contre 0,840), avec un écart établi.
+- **Elle fait mieux que la référence sur le jeu de test** (MAE de 0,620 contre 0,840) : l'écart dépasse la marge d'incertitude.
 - **Sa limite principale** : elle suppose que l'effet d'une variable est le même quelle que soit la note considérée.
 
 **Limites.** Les variables et la note viennent du même questionnaire : les résultats décrivent des associations, pas une satisfaction future.
@@ -153,7 +191,7 @@ Les notes élevées dominent : 40,8 % des observations ont la note 5 (204) et 32
 
 ![Comparaison des modèles : MAE de la note et exactitude équilibrée du niveau](reports/figures/comparaison_modeles.png)
 
-À gauche, LogisticAT a la plus petite MAE en validation croisée (barre bleue, 0,646) ; sur le jeu de test (barre orange), elle est de 0,620 contre 0,840 pour la référence (qui prédit toujours la note 4).
+À gauche, LogisticAT a la plus petite MAE en validation croisée (barre bleue, 0,646) ; sur le jeu de test (barre orange), elle est de 0,620 contre 0,840 pour la référence (qui prédit toujours 4, la médiane des notes de satisfaction globale de l'apprentissage).
 À droite, les deux modèles de classification du niveau sont écartés pour surapprentissage : le niveau est déduit de la note prédite (exactitude équilibrée de 0,692 sur le jeu de test).
 
 **3. Comparaison des scénarios de variables.**
