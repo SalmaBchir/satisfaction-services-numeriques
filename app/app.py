@@ -1,7 +1,8 @@
 """
 app.py : application de prédiction de la note de satisfaction globale d'un utilisateur d'Amazon France.
 
-Lancement : double-clic sur app/lancer_app.bat, ou « streamlit run app/app.py » depuis le dossier du projet.
+Lancement : double-clic sur app/lancer_app.bat (Windows) ou « python app/lancer_app.py » (tous postes) : le lanceur prépare l'environnement
+au premier lancement, puis démarre l'application avec « streamlit run app/app.py ».
 
 L'application suit le parcours : formulaire -> contrôles -> prédiction -> explication. Elle recharge le modèle retenu (notebook 06) et la
 référence de l'explication (notebook 07) ; elle n'entraîne rien et n'enregistre aucune réponse. Les calculs sont dans src/saisie.py
@@ -50,6 +51,9 @@ from src.saisie import (  # noqa: E402
     verifier_saisie,
     verifier_versions,
 )
+
+# Première commande Streamlit du script : la configuration de la page précède tout affichage.
+st.set_page_config(page_title="Satisfaction globale – Amazon France", layout="centered")
 
 NB_FACTEURS_AFFICHES = 6  # nombre de variables nommées dans le graphique des contributions ; les autres sont réunies
 
@@ -124,43 +128,48 @@ def _note(variable, initiale, aide=None):
 
 
 def afficher_formulaire(initiale, aujourdhui):
-    """Affiche le formulaire (quatre blocs) et donne : le bouton « Prédire » a-t-il été cliqué ?, et la saisie."""
+    """Affiche le formulaire (quatre blocs) et donne : le bouton « Prédire » vient-il d'être cliqué ?, et la saisie.
+
+    Les widgets sont ordinaires (sans st.form) : la question sur la note du service client apparaît dès que la case est cochée. Chaque
+    réponse garde sa valeur d'une exécution à l'autre (clé du widget) ; le calcul n'a lieu qu'au clic sur « Prédire ».
+    Les questions suivent l'ordre du questionnaire (dictionnaire des variables).
+    """
     saisie = {}
-    with st.form("formulaire"):
-        st.subheader("1. Profil")
-        saisie["age"] = _nombre("age", initiale)
-        saisie["statut_professionnel"] = _choix("statut_professionnel", initiale)
-        saisie["zone_residence"] = _choix("zone_residence", initiale)
-        saisie["aisance_numerique"] = _note("aisance_numerique", initiale, "1 : pas du tout à l'aise ; 5 : très à l'aise")
+    st.subheader("1. Profil")
+    saisie["age"] = _nombre("age", initiale)
+    saisie["statut_professionnel"] = _choix("statut_professionnel", initiale)
+    saisie["zone_residence"] = _choix("zone_residence", initiale)
+    saisie["aisance_numerique"] = _note("aisance_numerique", initiale, "1 : pas du tout à l'aise ; 5 : très à l'aise")
 
-        st.subheader("2. Usage d'Amazon France")
-        saisie["abonnement"] = _choix("abonnement", initiale)
-        saisie["equipement_numerique"] = _choix("equipement_numerique", initiale)
-        saisie["frequence_utilisation"] = _choix("frequence_utilisation", initiale)
-        saisie["nombre_commandes_12_mois"] = _nombre("nombre_commandes_12_mois", initiale)
-        saisie["nombre_problemes_12_mois"] = _nombre("nombre_problemes_12_mois", initiale)
-        saisie["duree_session_minutes"] = _nombre("duree_session_minutes", initiale)
-        saisie[CLE_DATE_DERNIERE_COMMANDE] = st.date_input(
-            intitule_question(CLE_DATE_DERNIERE_COMMANDE),
-            value=initiale[CLE_DATE_DERNIERE_COMMANDE],
-            min_value=DATE_MINIMALE,
-            max_value=aujourdhui,
-            format="DD/MM/YYYY",
-            key=CLE_DATE_DERNIERE_COMMANDE,
-        )
-        st.caption(f"La récence de la dernière commande est calculée à partir de la date du jour ({aujourdhui:%d/%m/%Y}).")
+    st.subheader("2. Usage d'Amazon France")
+    saisie["abonnement"] = _choix("abonnement", initiale)
+    saisie["equipement_numerique"] = _choix("equipement_numerique", initiale)
+    saisie["frequence_utilisation"] = _choix("frequence_utilisation", initiale)
+    saisie["nombre_commandes_12_mois"] = _nombre("nombre_commandes_12_mois", initiale)
+    saisie["duree_session_minutes"] = _nombre("duree_session_minutes", initiale)
+    saisie["nombre_problemes_12_mois"] = _nombre("nombre_problemes_12_mois", initiale)
+    saisie[CLE_DATE_DERNIERE_COMMANDE] = st.date_input(
+        intitule_question(CLE_DATE_DERNIERE_COMMANDE),
+        value=initiale[CLE_DATE_DERNIERE_COMMANDE],
+        min_value=DATE_MINIMALE,
+        max_value=aujourdhui,
+        format="DD/MM/YYYY",
+        key=CLE_DATE_DERNIERE_COMMANDE,
+    )
+    st.caption(f"La récence de la dernière commande est calculée à partir de la date du jour ({aujourdhui:%d/%m/%Y}).")
 
-        st.subheader("3. Évaluation des aspects d'Amazon France")
-        st.caption("Notez chaque aspect de 1 à 5.")
-        for variable in variables_de_la_grille():
-            saisie[variable] = _note(variable, initiale)
+    st.subheader("3. Évaluation des aspects d'Amazon France")
+    st.caption("Notez chaque aspect de 1 à 5.")
+    for variable in variables_de_la_grille():
+        saisie[variable] = _note(variable, initiale)
 
-        st.subheader("4. Service client")
-        saisie[CLE_CONTACT_SERVICE_CLIENT] = st.checkbox(
-            "J'ai déjà contacté le service client d'Amazon (chat, téléphone ou e-mail)",
-            value=initiale[CLE_CONTACT_SERVICE_CLIENT],
-            key=CLE_CONTACT_SERVICE_CLIENT,
-        )
+    st.subheader("4. Service client")
+    saisie[CLE_CONTACT_SERVICE_CLIENT] = st.checkbox(
+        "J'ai déjà contacté le service client d'Amazon (chat, téléphone ou e-mail)",
+        value=initiale[CLE_CONTACT_SERVICE_CLIENT],
+        key=CLE_CONTACT_SERVICE_CLIENT,
+    )
+    if saisie[CLE_CONTACT_SERVICE_CLIENT]:
         notes = list(NOTES_POSSIBLES)
         note_initiale = initiale[COLONNE_NOTE_ASSISTANCE]
         saisie[COLONNE_NOTE_ASSISTANCE] = st.selectbox(
@@ -168,11 +177,13 @@ def afficher_formulaire(initiale, aujourdhui):
             notes,
             index=None if note_initiale is None else notes.index(note_initiale),
             placeholder="Choisir une note de 1 à 5",
-            help="Obligatoire quand la case est cochée ; sans la case cochée, cette note est ignorée.",
+            help="Obligatoire : choisissez une note de 1 à 5.",
             key=COLONNE_NOTE_ASSISTANCE,
         )
+    else:
+        saisie[COLONNE_NOTE_ASSISTANCE] = None  # aucun contact : la question n'est pas posée
 
-        envoye = st.form_submit_button("Prédire", type="primary")
+    envoye = st.button("Prédire", type="primary")
     return envoye, saisie
 
 
@@ -327,34 +338,33 @@ def afficher_resultat(modele_enregistre, reference, saisie, aujourdhui):
     if plus_probable != classe_predite:
         cumulee = float(probabilites[: classes.index(classe_predite) + 1].sum())
         st.caption(
-            f"La note {plus_probable} est la plus probable ({formater_pourcentage(probabilites.max())}), mais la probabilité cumulée des "
-            f"notes 1 à {classe_predite} atteint {formater_pourcentage(cumulee)} : le modèle prédit donc {classe_predite}."
+            f"La note {plus_probable} a la probabilité individuelle la plus élevée ({formater_pourcentage(probabilites.max())}). Cependant, "
+            f"les probabilités des notes 1 à {classe_predite} totalisent {formater_pourcentage(cumulee)}. "
+            f"Le modèle retient donc la note {classe_predite}."
         )
     st.caption(
-        "La note prédite est la médiane de la distribution des probabilités : la première note dont la probabilité cumulée atteint au "
-        "moins 50 % (la courbe franchit la ligne pointillée). Elle peut être différente de la note ayant la probabilité individuelle la "
-        "plus élevée (la barre la plus haute). C'est la règle de prédiction du modèle ordinal, celle qui a servi à mesurer l'erreur "
-        "absolue moyenne indiquée plus bas."
+        "Pour déterminer la note prédite, le modèle additionne les probabilités en partant de la note 1. Il retient la première note pour "
+        "laquelle leur somme atteint au moins 50 %. Cette note correspond à la médiane de la distribution des probabilités. Elle peut donc "
+        "être différente de celle qui présente la probabilité individuelle la plus élevée. C'est cette règle qui est utilisée pour calculer "
+        "l'erreur absolue moyenne du modèle."
     )
 
-    st.subheader("Les six principales contributions à la note de satisfaction globale prédite")
+    st.subheader(f"Les six principales contributions parmi les {len(variables)} variables utilisées par le modèle")
     st.markdown(
-        "Le graphique présente les six variables qui contribuent le plus à l'écart entre :\n\n"
-        f"* la **note de satisfaction globale prédite pour le profil saisi** : {classe_predite} sur 5 ;\n"
-        "* la **valeur de référence du modèle** : moyenne des notes prédites par le modèle pour les "
-        f"{len(reference)} observations du jeu d'apprentissage, utilisées comme référence pour l'explication. Comme chaque note prédite "
-        "est un entier, cette moyenne peut être décimale ; ce n'est pas une moyenne des notes réellement attribuées par les "
-        "utilisateurs.\n\n"
+        "Le graphique présente les six variables qui contribuent le plus à l'écart entre la **note de satisfaction globale prédite "
+        f"pour le profil saisi** ({classe_predite} sur 5) et la **valeur de référence du modèle**.\n\n"
+        "La valeur de référence correspond à la moyenne des notes prédites par le modèle sur les "
+        f"{len(reference)} observations d'apprentissage. Elle sert de point de comparaison pour expliquer la prédiction du profil saisi.\n\n"
         "Une contribution positive (bleu) indique que la variable augmente la note prédite du profil saisi par rapport à la "
         "valeur de référence. Une contribution négative (orange) indique qu'elle la diminue."
     )
     afficher_graphique(tracer_contributions(contribution, valeurs, valeur_reference, classe_predite))
     st.caption(
-        "La valeur affichée à côté de chaque variable correspond à celle du profil saisi, éventuellement calculée à partir des réponses "
-        "du formulaire (récence de la dernière commande, présence d'une note du service client). La somme des "
-        f"{len(variables)} contributions est égale à l'écart entre la note prédite et la valeur de référence "
-        f"({texte_contribution(classe_predite - valeur_reference, 2)}). "
-        "Ces contributions décrivent le comportement du modèle et non des relations de cause à effet."
+        "Les valeurs affichées à côté des six variables correspondent aux réponses saisies dans le formulaire actuel. La récence de la dernière commande "
+        "et l'indicateur de contact avec le service client sont déduits des réponses au formulaire. "
+        f"Les contributions des {len(variables)} variables, positives ou négatives, expliquent l'écart de "
+        f"{texte_contribution(classe_predite - valeur_reference, 2)} point entre la note prédite et la valeur de référence du modèle. "
+        "Elles décrivent le fonctionnement du modèle et non des relations de cause à effet."
     )
 
     tableau = pd.DataFrame(
@@ -369,11 +379,12 @@ def afficher_resultat(modele_enregistre, reference, saisie, aujourdhui):
     with st.expander(f"Voir les {len(variables)} variables : valeurs transmises au modèle et contributions"):
         st.dataframe(tableau, hide_index=True)
 
+    mae = formater_decimal(modele_enregistre["metriques_test"]["mae"], 3)
     st.info(
-        f"**Performance du modèle.** Erreur absolue moyenne (MAE) : {formater_decimal(modele_enregistre['metriques_test']['mae'], 3)} "
-        "point sur le jeu de test. Cette valeur décrit la performance moyenne obtenue sur des observations jamais utilisées pour "
-        "entraîner le modèle, et non une garantie d'erreur pour chaque prédiction. Les commentaires libres du questionnaire ne sont pas "
-        "utilisés par le modèle."
+        f"**Performance du modèle.** Erreur absolue moyenne (MAE) : {mae} point sur le jeu de test. Cela signifie que les notes prédites "
+        f"s'écartent en moyenne de {mae} point des notes réellement attribuées par les utilisateurs. Cette mesure est calculée sur des "
+        "observations qui n'ont pas servi à entraîner le modèle. Elle décrit une performance moyenne et ne garantit pas la même précision "
+        "pour chaque prédiction. Les commentaires libres du questionnaire ne sont pas utilisés par le modèle."
     )
 
 
@@ -382,7 +393,6 @@ def afficher_resultat(modele_enregistre, reference, saisie, aujourdhui):
 # ----------------------------------------------------------------------------------------
 
 def main():
-    st.set_page_config(page_title="Satisfaction globale – Amazon France", layout="centered")
     st.title("Prédire la note de satisfaction globale d'un utilisateur d'Amazon France")
     aujourdhui = date.today()
 
@@ -395,9 +405,13 @@ def main():
 
     nom_modele = modele_enregistre["nom_modele"]
     st.markdown(
-        "L'application estime la note de satisfaction globale (de 1 à 5) à partir des réponses saisies, avec le modèle retenu à l'issue "
-        f"de la modélisation ({nom_modele} : {DESCRIPTIONS_MODELES.get(nom_modele, 'modèle de classification')}), puis explique la "
-        "prédiction avec la méthode SHAP. Aucune réponse n'est enregistrée."
+        "Cette application estime la note de satisfaction globale d'un utilisateur d'Amazon France, sur une échelle de 1 à 5, à partir des "
+        f"réponses fournies dans le formulaire. Elle utilise les {len(modele_enregistre['variables'])} variables retenues lors de la "
+        "modélisation pour prédire cette note.\n\n"
+        f"Le modèle retenu est {nom_modele} ({DESCRIPTIONS_MODELES.get(nom_modele, 'modèle de classification')}). La méthode SHAP permet "
+        "ensuite d'expliquer chaque prédiction en mettant en évidence la contribution des différentes variables.\n\n"
+        "Les réponses saisies sont utilisées uniquement pour calculer la prédiction et son explication. Elles ne sont pas sauvegardées "
+        "par l'application."
     )
     for message in verifier_versions(modele_enregistre["versions"]):
         st.warning(f"{message} Les résultats peuvent différer de ceux des notebooks.")

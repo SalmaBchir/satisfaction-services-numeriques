@@ -7,6 +7,8 @@ l'application sur les fichiers réels du dossier models/ ; il est ignoré s'ils 
 L'interface est testée avec le test intégré de Streamlit (AppTest), qui exécute app/app.py sans navigateur.
 """
 
+import ast
+import socket
 import sys
 import tempfile
 from importlib import metadata
@@ -24,6 +26,7 @@ from streamlit.testing.v1 import AppTest
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 sys.path.insert(0, str(RACINE / "tests"))
+sys.path.insert(0, str(RACINE / "app"))
 
 import src.config as config  # noqa: E402
 from src.collecte import formater_decimal, formater_pourcentage  # noqa: E402
@@ -64,6 +67,7 @@ AUJOURDHUI = date(2026, 12, 7)
 MAE_DU_MODELE_DE_TEST = 0.4321  # valeur sans rapport avec la MAE réelle : elle prouve que l'application la lit dans le fichier du modèle
 FICHIER_APPLICATION = RACINE / "app" / "app.py"
 FICHIER_LANCEUR = RACINE / "app" / "lancer_app.bat"
+FICHIER_LANCEUR_PYTHON = RACINE / "app" / "lancer_app.py"
 
 
 def saisie_valide():
@@ -354,6 +358,22 @@ def lancer_application():
     return application
 
 
+def cles_des_widgets(application):
+    """Clés des widgets du formulaire, dans l'ordre où l'application les affiche (la question sur le service client en dernier)."""
+    cles = []
+
+    def parcourir(bloc):
+        for element in bloc:
+            if hasattr(element, "key"):  # un widget ou un texte : élément final
+                if element.key:
+                    cles.append(element.key)
+            elif getattr(element, "children", None):  # un bloc (colonne, conteneur) : on descend
+                parcourir(element)
+
+    parcourir(application.main)
+    return cles
+
+
 def nombre_du_texte(texte):
     """Lit un nombre écrit à la française (« +0,123 », « −0,05 », « 4,17 sur 5 »)."""
     return float(texte.replace("−", "-").replace(",", ".").replace("+", "").split()[0])
@@ -410,17 +430,25 @@ def verifier_resultat(application, modele_enregistre, reference, saisie):
     assert abs(attendu["classe"] - round(attendu["classe"])) == 0, "Note entière."
     textes = textes_affiches(application)
     assert not contient(textes, "attendue") and not contient(textes, "pondérée"), "Aucune « note attendue » n'est affichée."
-    assert contient(textes, "Les six principales contributions à la note de satisfaction globale prédite"), "Titre des contributions."
+    nb_variables = len(modele_enregistre["variables"])
+    assert contient(textes, f"Les six principales contributions parmi les {nb_variables} variables utilisées par le modèle"), "Titre des contributions."
 
-    # La règle de la médiane est expliquée ; la phrase propre à la saisie n'apparaît que si la note prédite n'est pas la plus probable.
+    # La règle de prédiction est expliquée par le cumul des probabilités ; la phrase propre à la saisie n'apparaît que si la note prédite
+    # n'est pas celle qui a la probabilité individuelle la plus élevée.
     legendes = [legende.value for legende in application.caption]
     assert contient(legendes, "Prédite par le modèle LogisticAT (régression logistique ordinale)"), legendes
-    assert contient(legendes, "première note dont la probabilité cumulée atteint au moins 50 %"), "Règle de la médiane expliquée."
+    assert contient(legendes, "le modèle additionne les probabilités en partant de la note 1"), "Règle de prédiction expliquée."
+    assert contient(legendes, "la première note pour laquelle leur somme atteint au moins 50 %."), "Seuil de 50 % expliqué."
+    assert contient(legendes, "Cette note correspond à la médiane de la distribution des probabilités."), "Terme « médiane » rattaché à la règle."
+    assert contient(legendes, "C'est cette règle qui est utilisée pour calculer l'erreur absolue moyenne du modèle."), "Lien avec la MAE."
     plus_probable = int(attendu["probabilites"].argmax()) + 1
-    assert contient(legendes, "est la plus probable") == (plus_probable != attendu["classe"]), "Note la plus probable signalée si elle diffère."
+    assert contient(legendes, "a la probabilité individuelle la plus élevée") == (plus_probable != attendu["classe"]), "Note la plus probable signalée si elle diffère."
     if plus_probable != attendu["classe"]:
         cumulee = formater_pourcentage(attendu["probabilites"][: attendu["classe"]].sum())
-        assert contient(legendes, f"notes 1 à {attendu['classe']} atteint {cumulee}"), "Probabilité cumulée de la note prédite."
+        individuelle = formater_pourcentage(attendu["probabilites"].max())
+        assert contient(legendes, f"La note {plus_probable} a la probabilité individuelle la plus élevée ({individuelle})"), "Note la plus probable."
+        assert contient(legendes, f"les probabilités des notes 1 à {attendu['classe']} totalisent {cumulee}"), "Probabilité cumulée de la note prédite."
+        assert contient(legendes, f"Le modèle retient donc la note {attendu['classe']}."), "Conclusion."
 
     # Tableau des variables : valeurs transmises au modèle et contributions ; valeur de référence + somme des contributions = note prédite.
     tableau = application.dataframe[0].value.set_index("Variable")
@@ -504,18 +532,33 @@ def verifier_application_de_test():
         # Démarrage : quatre blocs, bornes du questionnaire, valeurs initiales, aucun résultat avant le clic, aucun avertissement.
         application = lancer_application()
         assert not application.error and not application.warning, "Démarrage sans erreur ni avertissement."
-        assert len(application.number_input) == 4 and len(application.slider) == 10 and len(application.selectbox) == 6, "Questions du formulaire."
+        assert len(application.number_input) == 4 and len(application.slider) == 10 and len(application.selectbox) == 5, "Questions du formulaire."
         assert len(application.checkbox) == 1 and len(application.date_input) == 1 and [b.label for b in application.button] == ["Prédire"]
+        assert len(application.main.get("form")) == 0, "Widgets ordinaires : aucun st.form."
+        # Les questions suivent l'ordre du questionnaire : commandes, durée d'une visite, problèmes, date de dernière commande.
+        ordre = cles_des_widgets(application)
+        usage = ["nombre_commandes_12_mois", "duree_session_minutes", "nombre_problemes_12_mois", CLE_DATE_DERNIERE_COMMANDE]
+        position = ordre.index(usage[0])
+        assert ordre[position : position + 4] == usage, f"Ordre du bloc « Usage » : {ordre[position : position + 4]}"
+        assert ordre.index("frequence_utilisation") < position, "Le nombre de commandes suit la fréquence d'utilisation."
+        assert ordre[-1] == CLE_CONTACT_SERVICE_CLIENT, "La case du service client est la dernière question."
         for variable, (minimum, maximum) in PLAGES_VALIDES.items():
             champ = application.number_input(key=variable)
             assert (champ.min, champ.max, champ.value) == (minimum, maximum, initiale[variable]), f"Champ {variable}."
         assert application.date_input(key=CLE_DATE_DERNIERE_COMMANDE).value == initiale[CLE_DATE_DERNIERE_COMMANDE], "Date initiale."
         assert application.date_input(key=CLE_DATE_DERNIERE_COMMANDE).max == date.today(), "Aucune date future proposée."
         assert application.checkbox(key=CLE_CONTACT_SERVICE_CLIENT).value is initiale[CLE_CONTACT_SERVICE_CLIENT], "Case initiale."
-        assert application.selectbox(key=COLONNE_NOTE_ASSISTANCE).value == initiale[COLONNE_NOTE_ASSISTANCE], "Note initiale du service client."
+        assert COLONNE_NOTE_ASSISTANCE not in [champ.key for champ in application.selectbox], "Case non cochée : pas de question sur la note."
         for variable in CODES_REPONSES:
             assert application.selectbox(key=variable).options == list(CODES_REPONSES[variable]), f"Réponses de {variable}."
         assert len(application.metric) == 0, "Aucune prédiction tant qu'on n'a pas cliqué sur « Prédire »."
+        # Introduction : variables retenues lors de la modélisation (nombre lu dans le modèle), modèle, SHAP, réponses non sauvegardées.
+        introduction = [bloc.value for bloc in application.markdown]
+        nb_variables = len(modele_enregistre["variables"])
+        assert contient(introduction, f"Elle utilise les {nb_variables} variables retenues lors de la modélisation"), "Nombre de variables annoncé."
+        assert contient(introduction, "Le modèle retenu est LogisticAT (régression logistique ordinale)"), "Modèle retenu."
+        assert contient(introduction, "La méthode SHAP permet ensuite d'expliquer chaque prédiction"), "SHAP."
+        assert contient(introduction, "Elles ne sont pas sauvegardées par l'application"), "Réponses non sauvegardées."
 
         # Prédiction avec les valeurs initiales (aucun contact avec le service client).
         with figures_capturees() as figures:
@@ -526,17 +569,44 @@ def verifier_application_de_test():
         assert tableau.loc["Note du service client", "Valeur transmise au modèle"] == "non renseignée"
         mae = formater_decimal(MAE_DU_MODELE_DE_TEST, 3)
         assert contient([bloc.value for bloc in application.info], f"MAE) : {mae} point"), "MAE lue dans le fichier du modèle."
-        assert contient([bloc.value for bloc in application.markdown], f"{len(reference)} observations du jeu d'apprentissage"), "Taille de la référence."
+        assert contient(
+            [bloc.value for bloc in application.info],
+            f"Cela signifie que les notes prédites s'écartent en moyenne de {mae} point des notes réellement attribuées par les utilisateurs.",
+        ), "Interprétation concrète de la MAE, avec la valeur lue dans le fichier du modèle."
+        assert contient([bloc.value for bloc in application.info], "ne garantit pas la même précision pour chaque prédiction"), "Moyenne, pas garantie."
         assert contient(
             [bloc.value for bloc in application.markdown],
-            f"moyenne des notes prédites par le modèle pour les {len(reference)} observations du jeu d'apprentissage",
-        ), "Définition de la valeur de référence."
+            f"La valeur de référence correspond à la moyenne des notes prédites par le modèle sur les {len(reference)} observations d'apprentissage. "
+            "Elle sert de point de comparaison pour expliquer la prédiction du profil saisi.",
+        ), "Définition de la valeur de référence (texte court)."
+        assert not contient(textes_affiches(application), "peut être décimale"), "Pas d'explication sur la moyenne décimale."
         assert contient([bloc.value for bloc in application.markdown], "valeur de référence du modèle"), "Valeur de référence nommée."
         assert not contient([bloc.value for bloc in application.markdown], "note de satisfaction globale de référence"), "Pas de « note de référence »."
 
+        # Service client : la question sur la note apparaît quand la case est cochée, disparaît quand elle est décochée,
+        # et les réponses déjà saisies dans les autres blocs ne sont pas perdues.
+        application = lancer_application()
+        application.number_input(key="age").set_value(41)
+        application.selectbox(key="statut_professionnel").select(list(CODES_REPONSES["statut_professionnel"])[1])
+        application.slider(key="qualite_service").set_value(2)
+        application.number_input(key="nombre_commandes_12_mois").set_value(12)
+        application.checkbox(key=CLE_CONTACT_SERVICE_CLIENT).check().run()
+        assert not application.exception and len(application.metric) == 0, "Cocher la case ne lance aucune prédiction."
+        champ = application.selectbox(key=COLONNE_NOTE_ASSISTANCE)
+        assert [str(option) for option in champ.options] == ["1", "2", "3", "4", "5"], champ.options
+        assert champ.value is None, "Aucune note n'est présélectionnée."
+        assert len(application.selectbox) == 6, "La question sur la note s'ajoute aux cinq questions à choix."
+        assert cles_des_widgets(application)[-2:] == [CLE_CONTACT_SERVICE_CLIENT, COLONNE_NOTE_ASSISTANCE], "La note suit la case."
+        assert application.number_input(key="age").value == 41 and application.slider(key="qualite_service").value == 2, "Réponses conservées."
+        assert application.selectbox(key="statut_professionnel").value == list(CODES_REPONSES["statut_professionnel"])[1], "Réponses conservées."
+        assert application.number_input(key="nombre_commandes_12_mois").value == 12, "Réponses conservées."
+        application.checkbox(key=CLE_CONTACT_SERVICE_CLIENT).uncheck().run()
+        assert COLONNE_NOTE_ASSISTANCE not in [champ.key for champ in application.selectbox], "Case décochée : la question disparaît."
+        assert application.number_input(key="age").value == 41 and application.slider(key="qualite_service").value == 2, "Réponses conservées."
+
         # Contact avec le service client, note 3.
         application = lancer_application()
-        application.checkbox(key=CLE_CONTACT_SERVICE_CLIENT).check()
+        application.checkbox(key=CLE_CONTACT_SERVICE_CLIENT).check().run()
         application.selectbox(key=COLONNE_NOTE_ASSISTANCE).select(3)
         application.button[0].click().run()
         _, tableau = verifier_resultat(
@@ -594,7 +664,7 @@ def verifier_application_de_test():
             assert contient([erreur.value for erreur in application.error], fragment), f"{cas} : {[e.value for e in application.error]}"
             assert len(application.metric) == 0 and len(application.dataframe) == 0, f"{cas} : aucune prédiction."
 
-    print("OK : application (démarrage, bornes, valeurs initiales, prédiction et explication, service client, MAE du fichier, quatre refus).")
+    print("OK : application (démarrage, ordre des questions, bornes, prédiction et explication, service client conditionnel, réponses conservées, MAE du fichier, quatre refus).")
 
 
 def verifier_application_au_demarrage():
@@ -641,18 +711,79 @@ def verifier_application_reelle():
 # ----------------------------------------------------------------------------------------
 
 def verifier_lanceur():
-    """Le lanceur Windows active .venv, lance app/app.py, et ses fins de ligne sont celles de Windows."""
+    """Le lanceur Windows (.bat) et le lanceur Python préparent l'environnement sans manipulation ; les fins de ligne sont les bonnes."""
+    # Lanceur Windows : fins de ligne Windows, ASCII, appelle le lanceur Python ; Git doit les conserver après un clone.
     contenu = FICHIER_LANCEUR.read_bytes()
     assert b"\r\n" in contenu and b"\n" not in contenu.replace(b"\r\n", b""), "Fins de ligne Windows (CRLF) partout."
     texte = contenu.decode("ascii")
-    for attendu in [r".venv\Scripts\activate.bat", r"streamlit run app\app.py", "cd /d", "reference_explication.joblib", "modele_note_satisfaction.joblib"]:
+    for attendu in ["cd /d", "py -3 app\\lancer_app.py", "python app\\lancer_app.py", "pause"]:
         assert attendu in texte, f"Le lanceur doit contenir : {attendu}"
-    assert FICHIER_APPLICATION.exists(), "app/app.py existe."
+    attributs = (RACINE / ".gitattributes").read_text(encoding="utf-8").splitlines()
+    assert "*.bat text eol=crlf" in attributs, ".gitattributes : le .bat garde ses fins de ligne Windows après un clone."
+
+    # Lanceur Python : uniquement la bibliothèque standard, et sans effet à l'importation.
+    assert FICHIER_LANCEUR_PYTHON.exists(), "app/lancer_app.py existe."
+    import lancer_app
+
+    assert lancer_app.RACINE == RACINE and lancer_app.FICHIER_APPLICATION == FICHIER_APPLICATION
+    assert [(RACINE / fichier).resolve() for fichier in lancer_app.FICHIERS_DU_MODELE] == [FICHIER_MODELE_NOTE, FICHIER_REFERENCE_EXPLICATION], (
+        "Les fichiers contrôlés par le lanceur sont ceux que lit l'application."
+    )
+    assert lancer_app.message_python((3, 11, 9)) != "" and "3.12" in lancer_app.message_python((3, 11, 9)), "Python trop ancien refusé."
+    assert lancer_app.message_python((3, 12, 10)) == "" and lancer_app.message_python((3, 13, 1)) == "", "Python 3.12 et 3.13 acceptés."
+    assert lancer_app.avertissement_python((3, 14, 0)) != "" and lancer_app.avertissement_python((3, 13, 1)) == "", "Avertissement après 3.13."
+    with tempfile.TemporaryDirectory() as dossier:
+        dossier = Path(dossier)
+        assert lancer_app.fichiers_manquants(dossier) == lancer_app.FICHIERS_DU_MODELE, "Tout est signalé quand models/ est vide."
+        (dossier / "models").mkdir()
+        (dossier / lancer_app.FICHIERS_DU_MODELE[0]).write_bytes(b"x")
+        assert lancer_app.fichiers_manquants(dossier) == lancer_app.FICHIERS_DU_MODELE[1:], "Seul le fichier absent est signalé."
+        (dossier / lancer_app.FICHIERS_DU_MODELE[1]).write_bytes(b"x")
+        assert lancer_app.fichiers_manquants(dossier) == [], "Rien n'est signalé quand les deux fichiers sont là."
+        assert lancer_app.bibliotheques_presentes(sys.executable), "L'environnement qui lance les tests contient les bibliothèques de l'application."
+        assert not lancer_app.bibliotheques_presentes(dossier / "absent"), "Un interpréteur absent n'est pas accepté."
+    assert lancer_app.python_de_venv(Path("x")).parts[-2:] in [("Scripts", "python.exe"), ("bin", "python")], "Interpréteur de .venv."
+    with socket.socket() as occupe:
+        occupe.bind(("127.0.0.1", 0))
+        occupe.listen()
+        port = occupe.getsockname()[1]
+        assert not lancer_app.port_libre(port) and lancer_app.choisir_port(port, 5) != port, "Un port occupé est évité."
+    code = lancer_app.__file__ and Path(lancer_app.__file__).read_text(encoding="utf-8")
+    assert "--server.headless" in code and 'if __name__ == "__main__":' in code, "Démarrage sans question et sans effet à l'importation."
+
+    # Dépendances : les numéros de version du modèle sont gardés, et le README explique le lancement.
+    exigences = (RACINE / "requirements.txt").read_text(encoding="utf-8")
+    for ligne in ["pandas>=3.1,<3.2", "numpy>=2.5,<2.6", "scikit-learn>=1.9,<1.10", "mord==0.7"]:
+        assert ligne in exigences.splitlines(), f"requirements.txt doit contenir : {ligne}"
+    readme = (RACINE / "README.md").read_text(encoding="utf-8")
+    for attendu in ["app\\lancer_app.bat", "python app/lancer_app.py", "n'est **pas nécessaire**", "models/modele_note_satisfaction.joblib"]:
+        assert attendu in readme, f"Le README doit contenir : {attendu}"
+
+    # L'application ne lit que models/ : le fichier brut n'est jamais ouvert (il n'est pas dans Git).
     application = FICHIER_APPLICATION.read_text(encoding="utf-8")
     assert "metriques_test" in application and "0,620" not in application and "0.620" not in application, (
         "La MAE est lue dans le fichier du modèle, pas écrite en dur dans l'application."
     )
-    print("OK : lanceur (.venv, app\\app.py, fins de ligne Windows, MAE non écrite en dur dans l'application).")
+    assert "SOUMISSIONS_BRUTES" not in application and "soumissions_brutes" not in application, "L'application ne lit pas le fichier brut."
+    configuration = (RACINE / ".streamlit" / "config.toml").read_text(encoding="utf-8")
+    assert "primaryColor" in configuration and "gatherUsageStats = false" in configuration, ".streamlit/config.toml à la racine du projet."
+    arbre = ast.parse(application)
+    appels = [
+        noeud.value.func.attr
+        for noeud in arbre.body
+        if isinstance(noeud, ast.Expr)
+        and isinstance(noeud.value, ast.Call)
+        and isinstance(noeud.value.func, ast.Attribute)
+        and isinstance(noeud.value.func.value, ast.Name)
+        and noeud.value.func.value.id == "st"
+    ]
+    assert appels and appels[0] == "set_page_config", f"La première commande Streamlit du script est st.set_page_config : {appels}"
+    assert "st.form" not in application.replace("sans st.form", ""), "Pas de st.form."
+    assert 'f"Les six principales contributions parmi les {len(variables)} variables utilisées par le modèle"' in application, (
+        "Le nombre de variables du titre est calculé à partir du modèle, pas écrit en dur."
+    )
+    assert application.count("afficher_graphique(tracer_contributions(") == 1, "Le graphique des contributions n'est affiché qu'une fois."
+    print("OK : lanceurs (.bat en CRLF conservé par Git, lanceur Python, versions du modèle, README), config.toml, set_page_config en premier, sans fichier brut.")
 
 
 # ----------------------------------------------------------------------------------------

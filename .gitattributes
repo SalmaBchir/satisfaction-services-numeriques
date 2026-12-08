@@ -1,4 +1,6 @@
 # Fins de ligne : les fichiers texte restent en LF dans le dépôt et en local (pas d'avertissement « LF will be replaced by CRLF »)
 * text=auto eol=lf
+# Le lanceur Windows garde ses fins de ligne Windows (CRLF) après un clone : sinon l'interpréteur de commandes peut le mal lire
+*.bat text eol=crlf
 # L'export brut de Google Sheets est conservé tel quel (aucune conversion de fins de ligne)
 data/raw/*.csv -text
