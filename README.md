@@ -9,7 +9,7 @@ Mini-projet 7 « Programmation avancée avec Python » (ISI/UVT), sujet 2.
 | Expliquer | la contribution de chaque variable à chaque prédiction, avec la méthode SHAP |
 | Utiliser | une application Streamlit : saisie d'un profil, note prédite et principales explications |
 | Rapport | [rapport_mini_projet_7.pdf](rapports/livrables/rapport_mini_projet_7.pdf) : démarche, résultats et limites du projet |
-| Présentation | [presentation_mini_projet_7.pptx](rapports/livrables/presentation_mini_projet_7.pptx) : diaporama de l'exposé oral (12 diapositives) |
+| Présentation | [presentation_mini_projet_7.pptx](rapports\livrables\Presentation_powerpoint.pptx) : diaporama de l'exposé oral (12 diapositives) |
 
 ## Sommaire
 
