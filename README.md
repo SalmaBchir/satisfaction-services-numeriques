@@ -9,7 +9,7 @@ Mini-projet 7 « Programmation avancée avec Python » (ISI/UVT), sujet 2.
 | Expliquer | la contribution de chaque variable à chaque prédiction, avec la méthode SHAP |
 | Utiliser | une application Streamlit : saisie d'un profil, note prédite et principales explications |
 | Rapport | [rapport_mini_projet_7.pdf](rapports/livrables/rapport_mini_projet_7.pdf) : démarche, résultats et limites du projet |
-| Présentation | [presentation_mini_projet_7.pptx](rapports/livrables/presentation_mini_projet_7.pptx) : powerpoint|
+| Présentation | [presentation_mini_projet_7.pptx](rapports/livrables/presentation_mini_projet_7.pptx) : diaporama de l'exposé oral (12 diapositives) |
 
 ## Sommaire
 
@@ -379,7 +379,7 @@ Les trois captures ci-dessous montrent un même exemple de saisie (un utilisateu
 | --- | --- |
 | `application/` | application Streamlit (`app.py`), lanceur (`lancer_app.py`, `lancer_app.bat`) et captures d'écran du README (`screenshots/`) |
 | `notebooks/` | analyse, de `01_collecte` à `07_explicabilite` (à exécuter dans l'ordre) |
-| `rapports/` | `notebooks_md/` : les sept notebooks exportés en Markdown sans code (script `exporter_notebooks.py`) ; `figures/` : figures retenues et schéma de la chaîne de traitement (script `generer_figures.py`) ; `synthese/` : tableaux de performances (CSV), synthèse des résultats et `metriques.json`, générés par `scripts/generer_rapports.py` ; `livrables/` : documents rendus, dont le rapport (`rapport_mini_projet_7.pdf`) |
+| `rapports/` | `notebooks_md/` : les sept notebooks exportés en Markdown sans code (script `exporter_notebooks.py`) ; `figures/` : figures retenues et schéma de la chaîne de traitement (script `generer_figures.py`) ; `synthese/` : tableaux de performances (CSV), synthèse des résultats et `metriques.json`, générés par `scripts/generer_rapports.py` ; `livrables/` : documents rendus, dont le rapport (`rapport_mini_projet_7.pdf`) et le diaporama de l'exposé (`presentation_mini_projet_7.pptx`) |
 | `sources/` | fonctions utilisées par les notebooks et par l'application (collecte, nettoyage, préparation, modélisation, explicabilité, saisie) ; les choix et les seuils sont dans `config.py` |
 | `modeles/` | modèle retenu et référence de l'explication, enregistrés par les notebooks 06 et 07 |
 | `questionnaire/` | questionnaire, dictionnaire des variables et script de création du formulaire |
@@ -387,6 +387,7 @@ Les trois captures ci-dessous montrent un même exemple de saisie (un utilisateu
 | `scripts/` | `verifier_projet.py` : vérification globale en une commande ; `generer_rapports.py` : tableaux de performances et synthèse des résultats, lus dans les notebooks ; `bilan_collecte.py` : bilan et conditions de la collecte d'un fichier CSV |
 | `tests/` | tests `pytest` (`test_*.py`), un fichier par module de `sources/` plus la cohérence des résultats, l'isolement du jeu de test et la cohérence du dépôt ; `conftest.py` : réglages communs |
 | `requirements.txt`, `requirements-dev.txt`, `pytest.ini`, `mypy.ini` | bibliothèques de l'application et des notebooks ; en plus `pytest`, `nbconvert`, `mypy` et `typeguard` ; configuration des tests et du contrôle des types |
+| `.github/workflows/` | `tests.yml` : vérification automatique sur GitHub (`mypy` et `pytest` à chaque push sur `main`) |
 
 ## Rejouer les notebooks
 
@@ -460,6 +461,10 @@ pytest
 | `test_scripts.py` | scripts du dossier `scripts/` : bilan de la collecte, synthèse de `rapports/synthese/` à jour, fonctions de `verifier_projet.py` |
 | `test_isolement_du_test.py` | le jeu de test n'est utilisé qu'à l'évaluation finale |
 | `test_depot.py` | fichiers attendus, dépendances déclarées, fichier brut non versionné, README à jour |
+
+### Vérification automatique sur GitHub
+
+À chaque push sur `main`, GitHub Actions (`.github/workflows/tests.yml`) installe les bibliothèques sur un poste vierge (Python 3.12), puis lance `mypy` et `pytest`. Le résultat se lit dans l'onglet [Actions](https://github.com/SalmaBchir/satisfaction-services-numeriques/actions) du dépôt : une coche verte signifie que tout passe. Le fichier brut n'est pas dans le dépôt : le workflow place la copie anonymisée sous son nom (voir [Sans le fichier brut](#sans-le-fichier-brut)), si bien que tous les tests sont lancés, aucun n'est ignoré.
 
 ### Vérification globale
 
