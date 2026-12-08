@@ -1,4 +1,4 @@
-<!-- Export de 03_nettoyage.ipynb sans le code. Empreinte du notebook : 5b15db6e244a22e3. -->
+<!-- Export de 03_nettoyage.ipynb sans le code. Empreinte du notebook : c9ec1f1621e4b614. -->
 # 03 – Nettoyage des données
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -16,7 +16,7 @@ Les observations sont repérées par leur **index dans le DataFrame** (ligne du 
 | 3 | Dresser le bilan du nettoyage |
 | 4 | Synthétiser le nettoyage |
 
-Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame de départ** non plus : le nettoyage s'applique à une **copie du DataFrame** et chaque modification est notée dans un **journal** (fonctions de `src/nettoyage.py`).
+Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame de départ** non plus : le nettoyage s'applique à une **copie du DataFrame** et chaque modification est notée dans un **journal** (fonctions de `sources/nettoyage.py`).
 
     501 lignes et 26 colonnes dans le DataFrame.
 

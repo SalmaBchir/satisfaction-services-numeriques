@@ -1,5 +1,5 @@
 """
-test_collecte.py : vérifie le fonctionnement de src/collecte.py.
+test_collecte.py : vérifie le fonctionnement de sources/collecte.py.
 """
 
 import csv
@@ -14,8 +14,8 @@ import pandas as pd
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
-import src.collecte as collecte  # noqa: E402
-from src.collecte import (  # noqa: E402
+import sources.collecte as collecte  # noqa: E402
+from sources.collecte import (  # noqa: E402
     bilan_diversite,
     bilan_taille_collecte,
     charger_soumissions_brutes,
@@ -30,7 +30,7 @@ from src.collecte import (  # noqa: E402
     renommer_colonnes_dataframe,
     verifier_noms_colonnes_csv,
 )
-from src.config import (  # noqa: E402
+from sources.config import (  # noqa: E402
     CODES_REPONSES,
     CONDITIONS_COLLECTE,
     ENCODAGE_CSV,

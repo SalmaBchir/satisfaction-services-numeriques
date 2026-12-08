@@ -18,9 +18,9 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, OneHotEncoder, OrdinalEncoder
 
-from src.analyse_descriptive import recence_derniere_commande, trouver_themes, valeurs_numeriques_valides
-from src.collecte import convertir_reponses_en_codes
-from src.config import (
+from sources.analyse_descriptive import recence_derniere_commande, trouver_themes, valeurs_numeriques_valides
+from sources.collecte import convertir_reponses_en_codes
+from sources.config import (
     CODES_REPONSES,
     COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_CIBLE,

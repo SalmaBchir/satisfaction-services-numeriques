@@ -11,11 +11,11 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-# Permet d'écrire « from src.config import ... » même quand on lance ce script depuis tests/.
+# Permet d'écrire « from sources.config import ... » même quand on lance ce script depuis tests/.
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
-from src.config import (  # noqa: E402
+from sources.config import (  # noqa: E402
     CODES_REPONSES,
     DOSSIER_DONNEES_BRUTES,
     ENCODAGE_CSV,
@@ -25,7 +25,7 @@ from src.config import (  # noqa: E402
     SEPARATEUR_CSV,
     VARIABLES_GRILLE_EVALUATION,
 )
-from src.collecte import noms_colonnes_csv_attendus  # noqa: E402
+from sources.collecte import noms_colonnes_csv_attendus  # noqa: E402
 
 # ----------------------------------------------------------------------------------------
 # PARAMÈTRES DU SCRIPT

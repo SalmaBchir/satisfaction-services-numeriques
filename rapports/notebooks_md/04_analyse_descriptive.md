@@ -1,4 +1,4 @@
-<!-- Export de 04_analyse_descriptive.ipynb sans le code. Empreinte du notebook : 9e4ce8ce920056eb. -->
+<!-- Export de 04_analyse_descriptive.ipynb sans le code. Empreinte du notebook : a0194b6ddbada8dc. -->
 # 04 – Analyse descriptive
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.

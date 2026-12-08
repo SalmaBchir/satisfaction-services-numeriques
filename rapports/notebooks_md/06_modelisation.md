@@ -1,4 +1,4 @@
-<!-- Export de 06_modelisation.ipynb sans le code. Empreinte du notebook : 045e01eeffd79d68. -->
+<!-- Export de 06_modelisation.ipynb sans le code. Empreinte du notebook : 58cda76784428cd6. -->
 # 06 – Modélisation et évaluation
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -3377,7 +3377,7 @@ La comparaison garde la même règle (gain, marge de deux erreurs-types du gain,
 
 ### 2.5 Enregistrer le modèle retenu
 
-LogisticAT est enregistré dans `models/` (`FICHIER_MODELE_NOTE`), tel qu'il vient d'être évalué : ajusté sur les 350 observations d'apprentissage. Le fichier joblib contient :
+LogisticAT est enregistré dans `modeles/` (`FICHIER_MODELE_NOTE`), tel qu'il vient d'être évalué : ajusté sur les 350 observations d'apprentissage. Le fichier joblib contient :
 
 | Élément | Contenu |
 |---|---|
@@ -3405,7 +3405,7 @@ Le fichier est rechargé, puis ses prédictions sur le jeu de test sont comparé
   </thead>
   <tbody>
     <tr>
-      <td>models/modele_note_satisfaction.joblib</td>
+      <td>modeles/modele_note_satisfaction.joblib</td>
       <td>LogisticAT</td>
       <td>B</td>
       <td>ordinal</td>

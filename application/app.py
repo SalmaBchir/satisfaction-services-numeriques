@@ -1,12 +1,12 @@
 """
 app.py : application de prédiction de la note de satisfaction globale d'un utilisateur d'Amazon France.
 
-Lancement : double-clic sur app/lancer_app.bat (Windows) ou « python app/lancer_app.py » (tous postes) : le lanceur prépare l'environnement
-au premier lancement, puis démarre l'application avec « streamlit run app/app.py ».
+Lancement : double-clic sur application/lancer_app.bat (Windows) ou « python application/lancer_app.py » (tous postes) : le lanceur prépare l'environnement
+au premier lancement, puis démarre l'application avec « streamlit run application/app.py ».
 
 L'application suit le parcours : formulaire -> contrôles -> prédiction -> explication. Elle recharge le modèle retenu (notebook 06) et la
-référence de l'explication (notebook 07) ; elle n'entraîne rien et n'enregistre aucune réponse. Les calculs sont dans src/saisie.py
-(saisie, contrôles, observation) et src/explicabilite.py (contributions SHAP) ; ce fichier ne contient que l'interface.
+référence de l'explication (notebook 07) ; elle n'entraîne rien et n'enregistre aucune réponse. Les calculs sont dans sources/saisie.py
+(saisie, contrôles, observation) et sources/explicabilite.py (contributions SHAP) ; ce fichier ne contient que l'interface.
 """
 
 import sys
@@ -26,16 +26,16 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
-from src.collecte import formater_decimal, formater_pourcentage  # noqa: E402
-from src.config import (  # noqa: E402
+from sources.collecte import formater_decimal, formater_pourcentage  # noqa: E402
+from sources.config import (  # noqa: E402
     CODES_REPONSES,
     FICHIER_MODELE_NOTE,
     FICHIER_REFERENCE_EXPLICATION,
     PLAGES_VALIDES,
 )
-from src.explicabilite import calculer_contributions, charger_reference, nom_variable  # noqa: E402
-from src.modelisation import charger_modele  # noqa: E402
-from src.saisie import (  # noqa: E402
+from sources.explicabilite import calculer_contributions, charger_reference, nom_variable  # noqa: E402
+from sources.modelisation import charger_modele  # noqa: E402
+from sources.saisie import (  # noqa: E402
     CLE_CONTACT_SERVICE_CLIENT,
     CLE_DATE_DERNIERE_COMMANDE,
     COLONNE_NOTE_ASSISTANCE,

@@ -8,6 +8,7 @@ Mini-projet 7 « Programmation avancée avec Python » (ISI/UVT), sujet 2.
 | Prédire | la note de satisfaction globale (de 1 à 5), avec un modèle de régression logistique ordinale (`LogisticAT`) |
 | Expliquer | la contribution de chaque variable à chaque prédiction, avec la méthode SHAP |
 | Utiliser | une application Streamlit : saisie d'un profil, note prédite et principales explications |
+| Rapport | [rapport_mini_projet_7.pdf](rapports/livrables/rapport_mini_projet_7.pdf) : démarche, résultats et limites du projet |
 
 ## Sommaire
 
@@ -233,65 +234,65 @@ Six figures résument le projet ; chacune est suivie de sa lecture.
 
 **1. Répartition de la satisfaction globale (500 observations).**
 
-![Répartition de la note de satisfaction globale](reports/figures/repartition_satisfaction_globale.png)
+![Répartition de la note de satisfaction globale](rapports/figures/repartition_satisfaction_globale.png)
 
 Les notes élevées dominent : 40,8 % des observations ont la note 5 (204) et 32,2 % la note 4 (161), soit 73,0 % de satisfaction élevée. Les notes 1 et 2 sont rares (23 et 31 observations).
 
 **2. Comparaison des modèles.**
 
-![Comparaison des modèles : MAE de la note et exactitude équilibrée du niveau](reports/figures/comparaison_modeles.png)
+![Comparaison des modèles : MAE de la note et exactitude équilibrée du niveau](rapports/figures/comparaison_modeles.png)
 
 Barres bleues pleines : validation croisée du modèle retenu ; barres bleues vides : autres modèles et références ; barres orange : jeu de test (modèle retenu et sa référence seulement). À droite, les modèles de classification du niveau sont écartés pour surapprentissage : le niveau est déduit de la note prédite.
 
 **3. Comparaison des scénarios de variables.**
 
-![Comparaison des scénarios A, B et C](reports/figures/comparaison_scenarios.png)
+![Comparaison des scénarios A, B et C](rapports/figures/comparaison_scenarios.png)
 
 Les barres pleines sont les configurations retenues, les barres vides les autres. L'avantage de C sur B reste sous la marge d'incertitude : B est conservé. À droite, aucune configuration de classification n'est retenue.
 
 **4. Matrice de confusion de LogisticAT sur le jeu de test (150 observations).**
 
-![Matrice de confusion de LogisticAT sur le jeu de test](reports/figures/matrice_confusion_test.png)
+![Matrice de confusion de LogisticAT sur le jeu de test](rapports/figures/matrice_confusion_test.png)
 
 Chaque ligne est une note réelle ; la couleur donne la part de cette note dans chaque note prédite. Les notes 4 et 5 sont les mieux retrouvées (25 observations sur 48 et 36 sur 61), avec des confusions entre elles : 25 observations de note 5 sont prédites 4 et 17 observations de note 4 sont prédites 5. Les notes 1 à 3 sont rarement retrouvées : 16 des 24 observations de note 3 sont prédites 4, et seules 6 observations de test sont prédites 1 ou 2.
 
 **5. Contributions SHAP des variables les plus importantes.**
 
-![Contributions SHAP des variables les plus importantes](reports/figures/contributions_shap_globales.png)
+![Contributions SHAP des variables les plus importantes](rapports/figures/contributions_shap_globales.png)
 
 Chaque point est une observation de test ; sa position donne la contribution de la variable à la note prédite (à droite, elle la fait monter), sa couleur la valeur de la variable (plus foncée = plus haute). Une qualité élevée fait monter la note prédite, un nombre de problèmes élevé la fait baisser.
 
 **6. Explication d'une prédiction individuelle.**
 
-![Explication de la prédiction la plus basse du jeu de test](reports/figures/explication_prediction_individuelle.png)
+![Explication de la prédiction la plus basse du jeu de test](rapports/figures/explication_prediction_individuelle.png)
 
 Observation de test dont la note prédite est la plus basse (prédite 1, réelle 1). Les contributions s'ajoutent à la valeur de référence (4,18) : barres orange pour une contribution négative, barre bleue pour une contribution positive. Une qualité du service rendu de 2 (−0,78), quatre problèmes (−0,64) et une sécurité perçue de 2 (−0,58) pèsent le plus.
 
-Les autres figures de `reports/figures/` :
+Les autres figures de `rapports/figures/` :
 
 | Figure | Contenu |
 | --- | --- |
-| [`profil_des_repondants.png`](reports/figures/profil_des_repondants.png) | profil des 500 répondants : statut professionnel, zone de résidence, abonnement (notebook 04) |
-| [`repartition_reponses_par_question.png`](reports/figures/repartition_reponses_par_question.png) | répartition des réponses de 1 à 5 pour chaque question de la grille (notebook 04) |
-| [`correlation_variables_candidates.png`](reports/figures/correlation_variables_candidates.png) | corrélation de Spearman de chaque variable candidate avec la satisfaction globale (notebook 04) |
-| [`probabilites_cinq_notes.png`](reports/figures/probabilites_cinq_notes.png) | probabilités des cinq notes pour un exemple (voir [Lire une prédiction](#lire-une-prédiction)) |
-| [`chaine_de_traitement.png`](reports/figures/chaine_de_traitement.png) | schéma de la chaîne de traitement (voir [Chaîne de traitement](#chaîne-de-traitement)) |
+| [`profil_des_repondants.png`](rapports/figures/profil_des_repondants.png) | profil des 500 répondants : statut professionnel, zone de résidence, abonnement (notebook 04) |
+| [`repartition_reponses_par_question.png`](rapports/figures/repartition_reponses_par_question.png) | répartition des réponses de 1 à 5 pour chaque question de la grille (notebook 04) |
+| [`correlation_variables_candidates.png`](rapports/figures/correlation_variables_candidates.png) | corrélation de Spearman de chaque variable candidate avec la satisfaction globale (notebook 04) |
+| [`probabilites_cinq_notes.png`](rapports/figures/probabilites_cinq_notes.png) | probabilités des cinq notes pour un exemple (voir [Lire une prédiction](#lire-une-prédiction)) |
+| [`chaine_de_traitement.png`](rapports/figures/chaine_de_traitement.png) | schéma de la chaîne de traitement (voir [Chaîne de traitement](#chaîne-de-traitement)) |
 
-Les figures issues des notebooks sont copiées telles quelles de leurs sorties ; `python reports/generer_figures.py` les remet à jour et retrace les trois figures de comparaison et de probabilités.
+Les figures issues des notebooks sont copiées telles quelles de leurs sorties ; `python rapports/generer_figures.py` les remet à jour et retrace les trois figures de comparaison et de probabilités.
 
 ### Lire les notebooks sans code
 
-Chaque notebook est aussi exporté en Markdown, sans son code, avec ses tableaux et ses figures. Les tableaux de performances (comparaison des modèles et des scénarios, jeu de test, surapprentissage, variables importantes) sont de plus réunis dans `reports/synthese/` : `synthese_resultats.md` à lire, `metriques.json` pour un autre programme et un fichier CSV par tableau dans `tableaux/` (script `scripts/generer_rapports.py`).
+Chaque notebook est aussi exporté en Markdown, sans son code, avec ses tableaux et ses figures. Les tableaux de performances (comparaison des modèles et des scénarios, jeu de test, surapprentissage, variables importantes) sont de plus réunis dans `rapports/synthese/` : `synthese_resultats.md` à lire, `metriques.json` pour un autre programme et un fichier CSV par tableau dans `tableaux/` (script `scripts/generer_rapports.py`).
 
 | Notebook | Version Markdown sans code |
 | --- | --- |
-| 01 – Collecte | [01_collecte.md](reports/notebooks_md/01_collecte.md) |
-| 02 – Exploration initiale | [02_exploration_initiale.md](reports/notebooks_md/02_exploration_initiale.md) |
-| 03 – Nettoyage | [03_nettoyage.md](reports/notebooks_md/03_nettoyage.md) |
-| 04 – Analyse descriptive | [04_analyse_descriptive.md](reports/notebooks_md/04_analyse_descriptive.md) |
-| 05 – Préparation ML | [05_preparation_ml.md](reports/notebooks_md/05_preparation_ml.md) |
-| 06 – Modélisation et évaluation | [06_modelisation.md](reports/notebooks_md/06_modelisation.md) |
-| 07 – Explicabilité des prédictions | [07_explicabilite.md](reports/notebooks_md/07_explicabilite.md) |
+| 01 – Collecte | [01_collecte.md](rapports/notebooks_md/01_collecte.md) |
+| 02 – Exploration initiale | [02_exploration_initiale.md](rapports/notebooks_md/02_exploration_initiale.md) |
+| 03 – Nettoyage | [03_nettoyage.md](rapports/notebooks_md/03_nettoyage.md) |
+| 04 – Analyse descriptive | [04_analyse_descriptive.md](rapports/notebooks_md/04_analyse_descriptive.md) |
+| 05 – Préparation ML | [05_preparation_ml.md](rapports/notebooks_md/05_preparation_ml.md) |
+| 06 – Modélisation et évaluation | [06_modelisation.md](rapports/notebooks_md/06_modelisation.md) |
+| 07 – Explicabilité des prédictions | [07_explicabilite.md](rapports/notebooks_md/07_explicabilite.md) |
 
 ## Lancer l'application
 
@@ -299,8 +300,8 @@ Prérequis : Python 3.12 ou 3.13 ([python.org](https://www.python.org/downloads/
 
 | Poste | Lancement |
 | --- | --- |
-| Windows | double-clic sur `app\lancer_app.bat` |
-| macOS, Linux ou Windows (terminal) | `python app/lancer_app.py` (ou `python3 app/lancer_app.py`), depuis le dossier du projet |
+| Windows | double-clic sur `application\lancer_app.bat` |
+| macOS, Linux ou Windows (terminal) | `python application/lancer_app.py` (ou `python3 application/lancer_app.py`), depuis le dossier du projet |
 
 | Moment | Ce qui se passe |
 | --- | --- |
@@ -308,7 +309,7 @@ Prérequis : Python 3.12 ou 3.13 ([python.org](https://www.python.org/downloads/
 | Lancements suivants | l'application démarre en quelques secondes |
 | Dans le navigateur | l'application s'ouvre sur http://localhost:8501 (par défaut) ; pour l'arrêter, fermer la fenêtre ou taper Ctrl+C |
 
-Le fichier brut des réponses (`data/raw/soumissions_brutes.csv`, qui contient les commentaires libres des répondants) n'est **pas nécessaire** : le modèle (`models/modele_note_satisfaction.joblib`) et la référence de l'explication (`models/reference_explication.joblib`) sont fournis dans le dépôt, et l'application ne lit que ces deux fichiers.
+Le fichier brut des réponses (`donnees/raw/soumissions_brutes.csv`, qui contient les commentaires libres des répondants) n'est **pas nécessaire** : le modèle (`modeles/modele_note_satisfaction.joblib`) et la référence de l'explication (`modeles/reference_explication.joblib`) sont fournis dans le dépôt, et l'application ne lit que ces deux fichiers.
 
 ## Utiliser l'application
 
@@ -334,7 +335,7 @@ Exemple (une observation d'apprentissage, figure `probabilites_cinq_notes.png`) 
 
 La note 5 est la plus probable (43,3 %), mais la probabilité cumulée atteint 50 % à la note 4 (56,7 %) : la note prédite est **4**.
 
-![Probabilités des cinq notes pour une observation](reports/figures/probabilites_cinq_notes.png)
+![Probabilités des cinq notes pour une observation](rapports/figures/probabilites_cinq_notes.png)
 
 La note prédite s'écarte en moyenne de 0,620 point de la note réelle sur le jeu de test (MAE), sans garantir la même précision pour chaque prédiction : les notes basses (1 à 3) sont moins nombreuses dans les données et moins bien retrouvées. Les commentaires libres du questionnaire ne sont pas utilisés par le modèle.
 
@@ -357,38 +358,38 @@ Les trois captures ci-dessous montrent un même exemple de saisie (un utilisateu
 
 ### Formulaire de saisie
 
-![Formulaire de saisie](app/screenshots/formulaire.png)
+![Formulaire de saisie](application/screenshots/formulaire.png)
 
 ### Résultat de la prédiction
 
-![Résultat de la prédiction](app/screenshots/prediction.png)
+![Résultat de la prédiction](application/screenshots/prediction.png)
 
 ### Explicabilité de la prédiction
 
-![Explications SHAP](app/screenshots/explicabilite.png)
+![Explications SHAP](application/screenshots/explicabilite.png)
 
 ## Chaîne de traitement
 
-![Chaîne de traitement : du questionnaire à l'application](reports/figures/chaine_de_traitement.png)
+![Chaîne de traitement : du questionnaire à l'application](rapports/figures/chaine_de_traitement.png)
 
 ## Contenu du dépôt
 
 | Dossier ou fichier | Rôle |
 | --- | --- |
-| `app/` | application Streamlit (`app.py`), lanceur (`lancer_app.py`, `lancer_app.bat`) et captures d'écran du README (`screenshots/`) |
+| `application/` | application Streamlit (`app.py`), lanceur (`lancer_app.py`, `lancer_app.bat`) et captures d'écran du README (`screenshots/`) |
 | `notebooks/` | analyse, de `01_collecte` à `07_explicabilite` (à exécuter dans l'ordre) |
-| `reports/` | `notebooks_md/` : les sept notebooks exportés en Markdown sans code (script `exporter_notebooks.py`) ; `figures/` : figures retenues et schéma de la chaîne de traitement (script `generer_figures.py`) ; `synthese/` : tableaux de performances (CSV), synthèse des résultats et `metriques.json`, générés par `scripts/generer_rapports.py` ; `livrables/` : réservé aux documents rendus (rapport, présentation) |
-| `src/` | fonctions utilisées par les notebooks et par l'application (collecte, nettoyage, préparation, modélisation, explicabilité, saisie) ; les choix et les seuils sont dans `config.py` |
-| `models/` | modèle retenu et référence de l'explication, enregistrés par les notebooks 06 et 07 |
+| `rapports/` | `notebooks_md/` : les sept notebooks exportés en Markdown sans code (script `exporter_notebooks.py`) ; `figures/` : figures retenues et schéma de la chaîne de traitement (script `generer_figures.py`) ; `synthese/` : tableaux de performances (CSV), synthèse des résultats et `metriques.json`, générés par `scripts/generer_rapports.py` ; `livrables/` : documents rendus, dont le rapport (`rapport_mini_projet_7.pdf`) |
+| `sources/` | fonctions utilisées par les notebooks et par l'application (collecte, nettoyage, préparation, modélisation, explicabilité, saisie) ; les choix et les seuils sont dans `config.py` |
+| `modeles/` | modèle retenu et référence de l'explication, enregistrés par les notebooks 06 et 07 |
 | `questionnaire/` | questionnaire, dictionnaire des variables et script de création du formulaire |
-| `data/` | `raw/soumissions_anonymisees.csv` : copie anonymisée des observations (le fichier brut reste local) ; `processed/` : fichiers produits par les notebooks (non versionnés) |
+| `donnees/` | `raw/soumissions_anonymisees.csv` : copie anonymisée des observations (le fichier brut reste local) ; `processed/` : fichiers produits par les notebooks (non versionnés) |
 | `scripts/` | `verifier_projet.py` : vérification globale en une commande ; `generer_rapports.py` : tableaux de performances et synthèse des résultats, lus dans les notebooks ; `bilan_collecte.py` : bilan et conditions de la collecte d'un fichier CSV |
-| `tests/` | tests `pytest` (`test_*.py`), un fichier par module de `src/` plus la cohérence des résultats, l'isolement du jeu de test et la cohérence du dépôt ; `conftest.py` : réglages communs |
+| `tests/` | tests `pytest` (`test_*.py`), un fichier par module de `sources/` plus la cohérence des résultats, l'isolement du jeu de test et la cohérence du dépôt ; `conftest.py` : réglages communs |
 | `requirements.txt`, `requirements-dev.txt`, `pytest.ini`, `mypy.ini` | bibliothèques de l'application et des notebooks ; en plus `pytest`, `nbconvert`, `mypy` et `typeguard` ; configuration des tests et du contrôle des types |
 
 ## Rejouer les notebooks
 
-Les notebooks 01 à 07 lisent `data/raw/soumissions_brutes.csv`, l'export Google Sheets du questionnaire. Ce fichier n'est pas versionné (il contient les commentaires libres) ; seule la copie anonymisée `data/raw/soumissions_anonymisees.csv` est dans le dépôt. Les résultats des notebooks sont enregistrés dans les fichiers `.ipynb` et se lisent directement sur GitHub, sans les exécuter (ou dans `reports/notebooks_md/`, sans le code).
+Les notebooks 01 à 07 lisent `donnees/raw/soumissions_brutes.csv`, l'export Google Sheets du questionnaire. Ce fichier n'est pas versionné (il contient les commentaires libres) ; seule la copie anonymisée `donnees/raw/soumissions_anonymisees.csv` est dans le dépôt. Les résultats des notebooks sont enregistrés dans les fichiers `.ipynb` et se lisent directement sur GitHub, sans les exécuter (ou dans `rapports/notebooks_md/`, sans le code).
 
 Pour les rejouer : ouvrir le dossier dans VS Code, choisir l'interpréteur `.venv` (créé par le lanceur ou par `pip install -r requirements.txt`) et exécuter les notebooks dans l'ordre. Le notebook 07 est le plus long : environ 35 minutes sur le poste utilisé, pour deux calculs SHAP de 150 observations (1051 s chacun : l'un avec la graine 42, l'autre avec la graine 43 pour vérifier la stabilité).
 
@@ -398,8 +399,8 @@ La copie anonymisée suffit, à condition de la copier sous le nom attendu par l
 
 | Poste | Commande, depuis le dossier du projet |
 | --- | --- |
-| Windows (PowerShell) | `Copy-Item data\raw\soumissions_anonymisees.csv data\raw\soumissions_brutes.csv` |
-| macOS ou Linux | `cp data/raw/soumissions_anonymisees.csv data/raw/soumissions_brutes.csv` |
+| Windows (PowerShell) | `Copy-Item donnees\raw\soumissions_anonymisees.csv donnees\raw\soumissions_brutes.csv` |
+| macOS ou Linux | `cp donnees/raw/soumissions_anonymisees.csv donnees/raw/soumissions_brutes.csv` |
 
 La copie anonymisée contient les mêmes 501 observations ; l'élément personnel d'un commentaire libre y est déjà remplacé par « [supprimé] ». Rejouer les notebooks 01 à 05 avec cette copie ne change donc que deux résultats :
 
@@ -412,19 +413,19 @@ Le reste est identique : 500 observations après nettoyage, 350 en apprentissage
 
 ### Régénérer les fichiers Markdown et les figures
 
-Après avoir rejoué des notebooks, les fichiers de `reports/notebooks_md/` et les figures de `reports/figures/` se régénèrent, et la synthèse de `reports/synthese/` s'écrit (les notebooks ne sont pas modifiés) :
+Après avoir rejoué des notebooks, les fichiers de `rapports/notebooks_md/` et les figures de `rapports/figures/` se régénèrent, et la synthèse de `rapports/synthese/` s'écrit (les notebooks ne sont pas modifiés) :
 
 ```
 pip install -r requirements-dev.txt
-python reports/exporter_notebooks.py
+python rapports/exporter_notebooks.py
 python scripts/generer_rapports.py
 python scripts/verifier_projet.py --rapide
 ```
 
 | Commande | Effet |
 | --- | --- |
-| `python reports/exporter_notebooks.py` | exporte les sept notebooks en Markdown sans code |
-| `python scripts/generer_rapports.py` | remet à jour les figures de `reports/figures/` (via `generer_figures.py`, qui copie les figures venues des notebooks et retrace `comparaison_modeles.png`, `comparaison_scenarios.png` et `probabilites_cinq_notes.png`), puis écrit dans `reports/synthese/` les tableaux de performances et la synthèse des résultats |
+| `python rapports/exporter_notebooks.py` | exporte les sept notebooks en Markdown sans code |
+| `python scripts/generer_rapports.py` | remet à jour les figures de `rapports/figures/` (via `generer_figures.py`, qui copie les figures venues des notebooks et retrace `comparaison_modeles.png`, `comparaison_scenarios.png` et `probabilites_cinq_notes.png`), puis écrit dans `rapports/synthese/` les tableaux de performances et la synthèse des résultats |
 | `python scripts/verifier_projet.py --rapide` | signale tout écart entre les notebooks, les exports, les figures, la synthèse et les nombres du README (voir [Vérifier le code](#vérifier-le-code)) |
 
 Les nombres viennent des sorties enregistrées des notebooks et du modèle enregistré, sans réentraînement ni recopie à la main. Options de `generer_rapports.py` : `--sans-figures` laisse les figures de côté ; `--verifier` n'écrit rien et dit si tout est à jour.
@@ -449,13 +450,13 @@ pytest
 
 | Fichier | Ce qu'il vérifie |
 | --- | --- |
-| `test_config.py` | cohérence de `src/config.py` et concordance avec le dictionnaire des variables |
+| `test_config.py` | cohérence de `sources/config.py` et concordance avec le dictionnaire des variables |
 | `test_collecte.py`, `test_exploration_initiale.py`, `test_nettoyage.py` | collecte, exploration initiale et nettoyage des observations |
 | `test_analyse_descriptive.py`, `test_preparation_ml.py` | analyse descriptive, préparation et découpage des données |
 | `test_modelisation.py`, `test_explicabilite.py` | modèles, validation croisée, surapprentissage, évaluation sur le test, explications SHAP |
 | `test_app.py` | application Streamlit (saisie, résultat, explication) et lanceurs |
 | `test_resultats.py` | exports Markdown à jour, figures identiques aux sorties des notebooks, nombres et liens du README, exemple de probabilités |
-| `test_scripts.py` | scripts du dossier `scripts/` : bilan de la collecte, synthèse de `reports/synthese/` à jour, fonctions de `verifier_projet.py` |
+| `test_scripts.py` | scripts du dossier `scripts/` : bilan de la collecte, synthèse de `rapports/synthese/` à jour, fonctions de `verifier_projet.py` |
 | `test_isolement_du_test.py` | le jeu de test n'est utilisé qu'à l'évaluation finale |
 | `test_depot.py` | fichiers attendus, dépendances déclarées, fichier brut non versionné, README à jour |
 
@@ -467,16 +468,16 @@ Une seule commande lance tous les contrôles du projet, y compris ceux qui ne so
 python scripts/verifier_projet.py
 ```
 
-Les étapes, de la plus rapide à la plus lente : les versions de Python et des bibliothèques (celles de `requirements*.txt` et celles du modèle enregistré) ; les conditions de la collecte ; les exports Markdown, les figures et les nombres du README ; la synthèse de `reports/synthese/` ; le lanceur ; l'application Streamlit ; les tests rapides ; les types de `src/` (`mypy`) ; les tests longs. Rien n'est réentraîné et rien n'est écrit dans le projet.
+Les étapes, de la plus rapide à la plus lente : les versions de Python et des bibliothèques (celles de `requirements*.txt` et celles du modèle enregistré) ; les conditions de la collecte ; les exports Markdown, les figures et les nombres du README ; la synthèse de `rapports/synthese/` ; le lanceur ; l'application Streamlit ; les tests rapides ; les types de `sources/` (`mypy`) ; les tests longs. Rien n'est réentraîné et rien n'est écrit dans le projet.
 
 | Commande | Effet |
 | --- | --- |
 | `python scripts/verifier_projet.py --rapide` | sans les tests longs |
-| `python scripts/verifier_projet.py --typeguard` | ajoute le contrôle des types à l'exécution : chaque valeur passée ou renvoyée par `src/` doit avoir le type annoté |
+| `python scripts/verifier_projet.py --typeguard` | ajoute le contrôle des types à l'exécution : chaque valeur passée ou renvoyée par `sources/` doit avoir le type annoté |
 | `python scripts/verifier_projet.py --mutations` | ajoute les tests de mutation : de petites erreurs (arrondi de la note prédite, seuil de satisfaction, stratification, correction du khi-deux…) sont introduites une à une dans une copie du projet, et les tests doivent les détecter ; une mutation « survivante » montre un test manquant |
 | `python scripts/verifier_projet.py --seulement-mutations` | uniquement les tests de mutation |
 
-Les tests qui lisent le fichier brut sont **ignorés** (ligne « SKIPPED » dans le bilan) quand `data/raw/soumissions_brutes.csv` est absent : ce n'est pas une erreur. Avec la copie anonymisée placée sous ce nom (voir [Sans le fichier brut](#sans-le-fichier-brut)), ils sont lancés et réussissent aussi.
+Les tests qui lisent le fichier brut sont **ignorés** (ligne « SKIPPED » dans le bilan) quand `donnees/raw/soumissions_brutes.csv` est absent : ce n'est pas une erreur. Avec la copie anonymisée placée sous ce nom (voir [Sans le fichier brut](#sans-le-fichier-brut)), ils sont lancés et réussissent aussi.
 
 ## Technologies et bibliothèques
 
@@ -489,8 +490,8 @@ Les tests qui lisent le fichier brut sont **ignorés** (ligne « SKIPPED » dans
 | Figures | `matplotlib` |
 | Application | `streamlit` ; modèle et référence de l'explication enregistrés avec `joblib` |
 | Notebooks | Jupyter (`ipykernel`) dans VS Code ; export Markdown avec `nbconvert` |
-| Tests | `pytest` ; test intégré de Streamlit (`AppTest`) pour l'interface ; `mypy` pour les types de `src/` ; `typeguard` pour les types à l'exécution (à la demande) |
-| Journal | module `logging` de la bibliothèque standard : suivi technique minimal dans `src/` (lecture du CSV, nettoyage, enregistrement du modèle, calcul SHAP), silencieux tant qu'il n'est pas activé |
+| Tests | `pytest` ; test intégré de Streamlit (`AppTest`) pour l'interface ; `mypy` pour les types de `sources/` ; `typeguard` pour les types à l'exécution (à la demande) |
+| Journal | module `logging` de la bibliothèque standard : suivi technique minimal dans `sources/` (lecture du CSV, nettoyage, enregistrement du modèle, calcul SHAP), silencieux tant qu'il n'est pas activé |
 | Langage | Python 3.12 |
 
 ## Limites et perspectives

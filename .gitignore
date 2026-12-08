@@ -15,6 +15,6 @@ Thumbs.db
 .idea/
 
 # Données : le fichier brut reste local, seule la copie anonymisée est versionnée
-data/raw/*.csv
-!data/raw/soumissions_anonymisees.csv
-data/processed/*.csv
+donnees/raw/*.csv
+!donnees/raw/soumissions_anonymisees.csv
+donnees/processed/*.csv

@@ -1,14 +1,14 @@
 """
 test_resultats.py : vérifie que les résultats présentés hors des notebooks restent cohérents avec eux.
 
-- chaque notebook a son export Markdown sans code (reports/notebooks_md/), à jour, avec ses titres et ses figures ;
+- chaque notebook a son export Markdown sans code (rapports/notebooks_md/), à jour, avec ses titres et ses figures ;
 - les nombres de la section « Résultats principaux » du README se retrouvent dans les textes et les sorties des notebooks 06 et 07 ;
-- les figures de reports/figures/ sont des PNG lisibles, mentionnées par le README ; celles qui viennent des notebooks leur sont identiques
-  octet pour octet, celles qui sont tracées par reports/generer_figures.py lisent les tableaux du notebook 06 ;
+- les figures de rapports/figures/ sont des PNG lisibles, mentionnées par le README ; celles qui viennent des notebooks leur sont identiques
+  octet pour octet, celles qui sont tracées par rapports/generer_figures.py lisent les tableaux du notebook 06 ;
 - les liens et les ancres du README mènent quelque part ;
 - les probabilités de l'exemple du README viennent bien du modèle enregistré.
 
-Si un notebook est rejoué, ces tests indiquent la commande à relancer (python reports/exporter_notebooks.py, puis python reports/generer_figures.py).
+Si un notebook est rejoué, ces tests indiquent la commande à relancer (python rapports/exporter_notebooks.py, puis python rapports/generer_figures.py).
 """
 
 import json
@@ -20,13 +20,13 @@ import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
-sys.path.insert(0, str(RACINE / "reports"))
+sys.path.insert(0, str(RACINE / "rapports"))
 
 from exporter_notebooks import DOSSIER_NOTEBOOKS, DOSSIER_SORTIE, empreinte, nettoyer_markdown  # noqa: E402
 import generer_figures  # noqa: E402
 
 FICHIER_README = RACINE / "README.md"
-DOSSIER_FIGURES = RACINE / "reports" / "figures"
+DOSSIER_FIGURES = RACINE / "rapports" / "figures"
 DEBUT_RESULTATS = "## Résultats principaux"
 FIN_RESULTATS = "### Figures"
 NOTEBOOKS_DES_RESULTATS = ["06_modelisation", "07_explicabilite"]
@@ -100,14 +100,14 @@ def test_sept_notebooks():
 def test_export_markdown(notebook):
     """Le notebook a un export Markdown à jour, sans code, avec les mêmes titres et autant de figures."""
     export = DOSSIER_SORTIE / f"{notebook.stem}.md"
-    assert export.exists(), f"Export Markdown absent : {export.name} (python reports/exporter_notebooks.py)."
+    assert export.exists(), f"Export Markdown absent : {export.name} (python rapports/exporter_notebooks.py)."
     texte = export.read_text(encoding="utf-8")
     lignes = texte.splitlines()
 
     trouve = re.match(r"<!-- Export de .* Empreinte du notebook : ([0-9a-f]+)\. -->", lignes[0])
     assert trouve, f"{export.name} : l'en-tête d'empreinte est absent."
     assert trouve.group(1) == empreinte(notebook), (
-        f"{export.name} n'est plus à jour : le notebook a changé (python reports/exporter_notebooks.py)."
+        f"{export.name} n'est plus à jour : le notebook a changé (python rapports/exporter_notebooks.py)."
     )
 
     titres_export = [ligne.strip() for ligne in lignes if ligne.startswith("#")]
@@ -182,20 +182,20 @@ def test_tableau_des_performances_du_readme():
 
 def test_figures_lisibles():
     figures = sorted(DOSSIER_FIGURES.glob("*.png"))
-    assert len(figures) >= 6, f"6 figures au moins attendues dans reports/figures/ : {len(figures)}."
+    assert len(figures) >= 6, f"6 figures au moins attendues dans rapports/figures/ : {len(figures)}."
     for figure in figures:
         assert figure.read_bytes()[:8] == SIGNATURE_PNG, f"{figure.name} n'est pas un PNG."
 
 
 def test_figures_presentes_dans_le_readme():
-    """Les images du README existent, et chaque figure de reports/figures/ est mentionnée dans le README."""
+    """Les images du README existent, et chaque figure de rapports/figures/ est mentionnée dans le README."""
     readme = lire_readme()
     liens = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme)
-    assert any(lien.startswith("reports/figures/") for lien in liens), "Le README présente des figures de reports/figures/."
+    assert any(lien.startswith("rapports/figures/") for lien in liens), "Le README présente des figures de rapports/figures/."
     for lien in liens:
         assert (RACINE / lien).exists(), f"Figure du README absente : {lien}."
     non_mentionnees = [figure.name for figure in sorted(DOSSIER_FIGURES.glob("*.png")) if figure.name not in readme]
-    assert not non_mentionnees, f"Figures de reports/figures/ absentes du README : {non_mentionnees}."
+    assert not non_mentionnees, f"Figures de rapports/figures/ absentes du README : {non_mentionnees}."
 
 
 @pytest.mark.parametrize("fichier", sorted(generer_figures.FIGURES_DES_NOTEBOOKS))
@@ -205,7 +205,7 @@ def test_figure_identique_a_la_sortie_du_notebook(fichier):
     images = generer_figures.images_du_notebook(nom_notebook)
     assert rang < len(images), f"{nom_notebook} ne contient plus que {len(images)} images : {fichier} (rang {rang}) est introuvable."
     assert (DOSSIER_FIGURES / fichier).read_bytes() == images[rang], (
-        f"{fichier} diffère de l'image n°{rang} du notebook {nom_notebook} (python reports/generer_figures.py)."
+        f"{fichier} diffère de l'image n°{rang} du notebook {nom_notebook} (python rapports/generer_figures.py)."
     )
 
 
@@ -259,10 +259,10 @@ def test_schema_de_la_chaine_de_traitement(tmp_path):
 
 def test_probabilites_de_l_exemple():
     """Les probabilités de probabilites_cinq_notes.png : somme à 1 ; la note prédite est la première dont la probabilité cumulée atteint 50 %."""
-    from src.config import FICHIER_MODELE_NOTE, FICHIER_REFERENCE_EXPLICATION
+    from sources.config import FICHIER_MODELE_NOTE, FICHIER_REFERENCE_EXPLICATION
 
     if not (Path(FICHIER_MODELE_NOTE).exists() and Path(FICHIER_REFERENCE_EXPLICATION).exists()):
-        pytest.skip("Modèle enregistré ou fichier de référence de l'explication absent (models/).")
+        pytest.skip("Modèle enregistré ou fichier de référence de l'explication absent (modeles/).")
     probabilites, classes, note_predite = generer_figures.probabilites_de_l_exemple()
     assert [int(c) for c in classes] == [1, 2, 3, 4, 5]
     assert abs(sum(probabilites) - 1) < 1e-9, f"Les probabilités doivent sommer à 1 : {sum(probabilites)}."

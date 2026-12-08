@@ -44,13 +44,13 @@ from typing import Any
 import pandas as pd
 from scipy.stats import chi2_contingency, spearmanr
 
-from src.collecte import (
+from sources.collecte import (
     convertir_reponses_en_codes,
     formater_decimal,
     formater_nombre,
     formater_pourcentage,
 )
-from src.config import (
+from sources.config import (
     BORNES_TRANCHES_AGE,
     BORNES_TRANCHES_RECENCE_JOURS,
     CODES_REPONSES,
@@ -83,7 +83,7 @@ from src.config import (
     VARIABLES_TEXTUELLES,
     VARIABLES_USAGE,
 )
-from src.exploration_initiale import (
+from sources.exploration_initiale import (
     _classer_valeurs,
     _extraire_valeurs_valides,
     _part,

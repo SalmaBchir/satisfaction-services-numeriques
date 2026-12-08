@@ -158,17 +158,17 @@ Empreinte du texte et des sorties de chaque notebook au moment de la génératio
 
 | Notebook | Empreinte |
 | --- | --- |
-| 01_collecte.ipynb | 6ae7e8636109a1a9 |
-| 02_exploration_initiale.ipynb | 1a7ff9701480bee2 |
-| 03_nettoyage.ipynb | 5b15db6e244a22e3 |
-| 04_analyse_descriptive.ipynb | 9e4ce8ce920056eb |
-| 05_preparation_ml.ipynb | 38489d095466c2ec |
-| 06_modelisation.ipynb | 045e01eeffd79d68 |
-| 07_explicabilite.ipynb | 02d8e9f126d1ff26 |
+| 01_collecte.ipynb | 689d7b5d828c824c |
+| 02_exploration_initiale.ipynb | 62545bc2d8e5bcb7 |
+| 03_nettoyage.ipynb | c9ec1f1621e4b614 |
+| 04_analyse_descriptive.ipynb | a0194b6ddbada8dc |
+| 05_preparation_ml.ipynb | 62829a1711a0de8d |
+| 06_modelisation.ipynb | 58cda76784428cd6 |
+| 07_explicabilite.ipynb | 58f083efa039803b |
 
 Pour tout régénérer après avoir rejoué des notebooks :
 
 ```
-python reports/exporter_notebooks.py
+python rapports/exporter_notebooks.py
 python scripts/generer_rapports.py
 ```

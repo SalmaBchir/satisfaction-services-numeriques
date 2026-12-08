@@ -1,4 +1,4 @@
-<!-- Export de 02_exploration_initiale.ipynb sans le code. Empreinte du notebook : 1a7ff9701480bee2. -->
+<!-- Export de 02_exploration_initiale.ipynb sans le code. Empreinte du notebook : 62545bc2d8e5bcb7. -->
 # 02 – Exploration initiale des données brutes
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -17,7 +17,7 @@ Les observations sont repérées par leur **index dans le DataFrame** (ligne du 
 | 4 | Repérer les données personnelles dans les commentaires |
 | 5 | Synthétiser les points repérés et mesurer l'impact des exclusions théoriques |
 
-Ce notebook ne corrige aucune valeur et ne supprime aucune observation : le **fichier CSV brut** et le **DataFrame** restent inchangés (les fonctions de `src/exploration_initiale.py` travaillent sur des copies).
+Ce notebook ne corrige aucune valeur et ne supprime aucune observation : le **fichier CSV brut** et le **DataFrame** restent inchangés (les fonctions de `sources/exploration_initiale.py` travaillent sur des copies).
 
     501 lignes et 26 colonnes dans le DataFrame.
 

@@ -11,7 +11,7 @@ Ce module centralise les paramètres nécessaires :
 
 Ce module ne contient aucun traitement de données ni entraînement de modèle.
 
-Utilisation : from src.config import ...
+Utilisation : from sources.config import ...
 """
 
 from pathlib import Path
@@ -21,12 +21,12 @@ from pathlib import Path
 # 1. CHEMINS ET FICHIERS
 # ----------------------------------------------------------------------------------------
 
-# Racine du projet : répertoire parent de src/.
+# Racine du projet : répertoire parent de sources/.
 # __file__ désigne le fichier courant ; parent.parent permet de remonter à la racine.
 RACINE = Path(__file__).resolve().parent.parent
 
 # Répertoires de données
-DOSSIER_DONNEES_BRUTES = RACINE / "data" / "raw"
+DOSSIER_DONNEES_BRUTES = RACINE / "donnees" / "raw"
 DOSSIER_QUESTIONNAIRE = RACINE / "questionnaire"
 
 # Fichiers sources
@@ -35,7 +35,7 @@ FICHIER_DICTIONNAIRE = DOSSIER_QUESTIONNAIRE / "dictionnaire_variables.csv"
 
 # Modèle retenu : le notebook 06 enregistre le modèle qui prédit la note de satisfaction globale (aucun modèle n'est retenu pour le
 # niveau de satisfaction), que l'application charge ensuite.
-DOSSIER_MODELES = RACINE / "models"
+DOSSIER_MODELES = RACINE / "modeles"
 FICHIER_MODELE_NOTE = DOSSIER_MODELES / "modele_note_satisfaction.joblib"
 
 # Référence de l'explication : le notebook 07 enregistre les variables d'entrée des observations d'apprentissage (sans commentaire

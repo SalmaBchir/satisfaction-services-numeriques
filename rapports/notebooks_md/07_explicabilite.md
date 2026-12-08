@@ -1,4 +1,4 @@
-<!-- Export de 07_explicabilite.ipynb sans le code. Empreinte du notebook : 02d8e9f126d1ff26. -->
+<!-- Export de 07_explicabilite.ipynb sans le code. Empreinte du notebook : 58f083efa039803b. -->
 # 07 – Explicabilité des prédictions
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -349,7 +349,7 @@ Cette section permet de rappeler ce que l'explication ne dit pas, puis d'enregis
 
 ### 4.2 Enregistrer les observations de référence
 
-Pour expliquer une nouvelle observation, l'application a besoin du modèle, déjà enregistré, et des observations de référence. Les 22 variables d'entrée des 350 observations d'apprentissage, sans commentaire libre, sont enregistrées dans `models/reference_explication.joblib` (`FICHIER_REFERENCE_EXPLICATION`), puis rechargées pour vérifier qu'elles sont identiques.
+Pour expliquer une nouvelle observation, l'application a besoin du modèle, déjà enregistré, et des observations de référence. Les 22 variables d'entrée des 350 observations d'apprentissage, sans commentaire libre, sont enregistrées dans `modeles/reference_explication.joblib` (`FICHIER_REFERENCE_EXPLICATION`), puis rechargées pour vérifier qu'elles sont identiques.
 
 
 <table border="1" class="dataframe">
@@ -364,7 +364,7 @@ Pour expliquer une nouvelle observation, l'application a besoin du modèle, déj
   </thead>
   <tbody>
     <tr>
-      <td>models/reference_explication.joblib</td>
+      <td>modeles/reference_explication.joblib</td>
       <td>350</td>
       <td>22</td>
       <td>83</td>

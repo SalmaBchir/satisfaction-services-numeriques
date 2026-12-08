@@ -27,7 +27,7 @@ from typing import Any, SupportsFloat
 
 import pandas as pd
 
-from src.config import (
+from sources.config import (
     CODES_REPONSES,
     CONDITIONS_COLLECTE,
     ENCODAGE_CSV,
@@ -63,7 +63,7 @@ def charger_soumissions_brutes(chemin: Path | str = FICHIER_SOUMISSIONS_BRUTES) 
             "Exporter les observations Google Sheets au format CSV et enregistrer "
             "le fichier sous le nom soumissions_brutes.csv, ou générer un fichier "
             "de test avec : python tests/generer_exemple_factice.py "
-            "(puis copier data/raw/exemple_factice.csv sous le nom soumissions_brutes.csv)"
+            "(puis copier donnees/raw/exemple_factice.csv sous le nom soumissions_brutes.csv)"
         )
 
     try:
@@ -114,7 +114,7 @@ def noms_colonnes_csv_attendus() -> list[str]:
     if [ligne["variable"] for ligne in lignes] != NOMS_COLONNES_DATAFRAME:
         raise ValueError(
             "Le dictionnaire des variables ne correspond pas à NOMS_COLONNES_DATAFRAME. "
-            "Vérifier questionnaire/dictionnaire_variables.csv et src/config.py."
+            "Vérifier questionnaire/dictionnaire_variables.csv et sources/config.py."
         )
 
     noms = []

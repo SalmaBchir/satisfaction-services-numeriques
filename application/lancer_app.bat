@@ -7,12 +7,12 @@ cd /d "%~dp0.."
 
 where py >nul 2>nul
 if not errorlevel 1 (
-    py -3 app\lancer_app.py
+    py -3 application\lancer_app.py
     goto fin
 )
 where python >nul 2>nul
 if not errorlevel 1 (
-    python app\lancer_app.py
+    python application\lancer_app.py
     goto fin
 )
 echo Python est introuvable. Installez Python 3.12 ou 3.13 depuis https://www.python.org/downloads/

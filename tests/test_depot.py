@@ -16,7 +16,7 @@ import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 FICHIER_README = RACINE / "README.md"
-DOSSIERS_DE_CODE = ["src", "app", "reports", "scripts", "tests", "questionnaire"]
+DOSSIERS_DE_CODE = ["sources", "application", "rapports", "scripts", "tests", "questionnaire"]
 # Nom d'un module importé -> nom du paquet à installer, quand les deux diffèrent.
 PAQUET_DU_MODULE = {"sklearn": "scikit-learn", "PIL": "pillow", "IPython": "ipykernel"}  # IPython est installé avec ipykernel
 FICHIERS_ATTENDUS = [
@@ -27,19 +27,19 @@ FICHIERS_ATTENDUS = [
     "mypy.ini",
     ".gitignore",
     ".gitattributes",
-    "app/app.py",
-    "app/lancer_app.py",
-    "app/lancer_app.bat",
-    "src/config.py",
+    "application/app.py",
+    "application/lancer_app.py",
+    "application/lancer_app.bat",
+    "sources/config.py",
     "tests/conftest.py",
-    "reports/exporter_notebooks.py",
-    "reports/generer_figures.py",
+    "rapports/exporter_notebooks.py",
+    "rapports/generer_figures.py",
     "scripts/bilan_collecte.py",
     "scripts/generer_rapports.py",
     "scripts/verifier_projet.py",
-    "data/raw/soumissions_anonymisees.csv",
-    "models/modele_note_satisfaction.joblib",
-    "models/reference_explication.joblib",
+    "donnees/raw/soumissions_anonymisees.csv",
+    "modeles/modele_note_satisfaction.joblib",
+    "modeles/reference_explication.joblib",
     "questionnaire/questionnaire.md",
     "questionnaire/dictionnaire_variables.csv",
 ]
@@ -87,7 +87,7 @@ def codes_du_depot():
 
 
 def modules_locaux():
-    """Modules et dossiers du projet que les fichiers importent par leur nom (src, app, reports, tests…)."""
+    """Modules et dossiers du projet que les fichiers importent par leur nom (sources, application, rapports, tests…)."""
     noms = {fichier.stem for dossier in DOSSIERS_DE_CODE for fichier in (RACINE / dossier).rglob("*.py")}
     return noms | set(DOSSIERS_DE_CODE)
 
@@ -129,7 +129,7 @@ def test_pytest_dans_les_dependances_de_developpement():
 
 
 def test_nbconvert_dans_les_dependances_de_developpement():
-    """reports/exporter_notebooks.py a besoin de nbconvert : le README ne doit pas demander une installation à part."""
+    """rapports/exporter_notebooks.py a besoin de nbconvert : le README ne doit pas demander une installation à part."""
     assert "nbconvert" in paquets_declares("requirements-dev.txt")
 
 
@@ -153,7 +153,7 @@ def test_versions_du_readme_et_de_requirements():
 
 def test_gitignore():
     contenu = (RACINE / ".gitignore").read_text(encoding="utf-8").splitlines()
-    for motif in ("__pycache__/", ".venv/", ".pytest_cache/", "data/raw/*.csv", "!data/raw/soumissions_anonymisees.csv"):
+    for motif in ("__pycache__/", ".venv/", ".pytest_cache/", "donnees/raw/*.csv", "!donnees/raw/soumissions_anonymisees.csv"):
         assert motif in contenu, f".gitignore doit contenir « {motif} »."
 
 
@@ -162,14 +162,14 @@ def test_fichier_brut_non_versionne():
     if shutil.which("git") is None or not (RACINE / ".git").exists():
         pytest.skip("Dépôt Git absent : le suivi des fichiers ne peut pas être vérifié.")
     suivis = subprocess.run(["git", "ls-files"], cwd=RACINE, capture_output=True, text=True, check=True).stdout.splitlines()
-    assert "data/raw/soumissions_brutes.csv" not in suivis, "Le fichier brut ne doit pas être suivi par Git."
-    assert "data/raw/soumissions_anonymisees.csv" in suivis, "La copie anonymisée doit être suivie par Git."
+    assert "donnees/raw/soumissions_brutes.csv" not in suivis, "Le fichier brut ne doit pas être suivi par Git."
+    assert "donnees/raw/soumissions_anonymisees.csv" in suivis, "La copie anonymisée doit être suivie par Git."
     assert not [f for f in suivis if f.endswith((".pyc", ".joblib.bak")) or "__pycache__" in f or ".pytest_cache" in f], "Fichiers générés suivis."
 
 
 def test_copie_anonymisee_sans_coordonnees():
     """La copie anonymisée ne contient ni adresse électronique ni numéro de téléphone."""
-    texte = (RACINE / "data" / "raw" / "soumissions_anonymisees.csv").read_text(encoding="utf-8")
+    texte = (RACINE / "donnees" / "raw" / "soumissions_anonymisees.csv").read_text(encoding="utf-8")
     assert not re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", texte), "Une adresse électronique figure dans la copie anonymisée."
     assert not re.search(r"(?<!\d)(?:\+?33|0)\s?[1-9](?:[\s.-]?\d{2}){4}(?!\d)", texte), "Un numéro de téléphone figure dans la copie anonymisée."
 
@@ -197,7 +197,7 @@ def test_plus_de_scripts_verifier():
     ]
     assert not restants, f"Anciens scripts à supprimer : {restants}."
     citent = []
-    for fichier in [FICHIER_README, *sorted((RACINE / "src").glob("*.py")), *sorted((RACINE / "tests").glob("*.py")), *sorted((RACINE / "notebooks").glob("*.ipynb"))]:
+    for fichier in [FICHIER_README, *sorted((RACINE / "sources").glob("*.py")), *sorted((RACINE / "tests").glob("*.py")), *sorted((RACINE / "notebooks").glob("*.ipynb"))]:
         if any(nom != "verifier_projet.py" for nom in re.findall(r"verifier_[a-z_]+\.py", fichier.read_text(encoding="utf-8"))):
             citent.append(fichier.name)
     assert not citent, f"Textes qui citent encore un script verifier_*.py (autre que verifier_projet.py) : {citent}."

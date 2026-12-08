@@ -1,5 +1,5 @@
 """
-test_explicabilite.py : vérifie le fonctionnement de src/explicabilite.py.
+test_explicabilite.py : vérifie le fonctionnement de sources/explicabilite.py.
 
 Les contrôles utilisent 100 observations construites (celles de test_preparation_ml) et un petit nombre de permutations : ils
 fonctionnent partout et ne lisent ni le CSV réel ni le modèle enregistré. Le texte des commentaires n'est jamais utilisé.
@@ -17,16 +17,16 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 sys.path.insert(0, str(RACINE / "tests"))
 
-from src.config import COLONNE_CIBLE, ORDRE_ORDINAL  # noqa: E402
-from src.explicabilite import (  # noqa: E402
+from sources.config import COLONNE_CIBLE, ORDRE_ORDINAL  # noqa: E402
+from sources.explicabilite import (  # noqa: E402
     calculer_contributions,
     charger_reference,
     coder,
     enregistrer_reference,
     note_predite,
 )
-from src.modelisation import TACHE_NOTE, construire_modeles  # noqa: E402
-from src.preparation_ml import construire_donnees, separer_apprentissage_test, variables_des_scenarios  # noqa: E402
+from sources.modelisation import TACHE_NOTE, construire_modeles  # noqa: E402
+from sources.preparation_ml import construire_donnees, separer_apprentissage_test, variables_des_scenarios  # noqa: E402
 from test_collecte import exiger_erreur  # noqa: E402
 from test_preparation_ml import cent_soumissions  # noqa: E402
 

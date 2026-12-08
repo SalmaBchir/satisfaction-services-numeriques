@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.config import (
+from sources.config import (
     COLONNE_CIBLE,
     ECART_SATISFACTION_INTENTION,
     ECHELLE_MAX,

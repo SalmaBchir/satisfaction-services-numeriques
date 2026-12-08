@@ -1,17 +1,17 @@
 """
-generer_figures.py : met à jour les figures de reports/figures/ : celles qui viennent des notebooks et celles qui sont tracées ici.
+generer_figures.py : met à jour les figures de rapports/figures/ : celles qui viennent des notebooks et celles qui sont tracées ici.
 
 - figures des notebooks (FIGURES_DES_NOTEBOOKS) : copiées telles quelles depuis les sorties enregistrées des notebooks, sans rien recalculer ;
 - comparaison_modeles.png et comparaison_scenarios.png : les valeurs sont lues dans les tableaux enregistrés du notebook 06
   (sauf le nombre de variables du scénario C, lu dans le notebook 05 : il dépend des indicateurs de thèmes gardés)
   (rien n'est recalculé : si le notebook est rejoué, relancer ce script remet les figures à jour) ;
-- probabilites_cinq_notes.png : tracé avec le modèle enregistré (models/modele_note_satisfaction.joblib) sur une observation d'apprentissage
-  du fichier de référence de l'explication (models/reference_explication.joblib), choisie parce que sa note prédite diffère de sa note la plus probable.
+- probabilites_cinq_notes.png : tracé avec le modèle enregistré (modeles/modele_note_satisfaction.joblib) sur une observation d'apprentissage
+  du fichier de référence de l'explication (modeles/reference_explication.joblib), choisie parce que sa note prédite diffère de sa note la plus probable.
 - chaine_de_traitement.png : schéma des neuf étapes, du questionnaire à l'application ; les nombres viennent de questionnaire/questionnaire.md,
-  du fichier anonymisé de la collecte (data/raw/) et du tableau « Modèle expliqué » du notebook 07.
+  du fichier anonymisé de la collecte (donnees/raw/) et du tableau « Modèle expliqué » du notebook 07.
 
 Utilisation, depuis le dossier du projet, avec l'environnement du projet (matplotlib, scikit-learn, mord) :
-    python reports/generer_figures.py
+    python rapports/generer_figures.py
 """
 
 import base64
@@ -33,7 +33,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import FancyBboxPatch, Patch, Rectangle  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
-from src.collecte import charger_soumissions_brutes, formater_decimal, formater_pourcentage  # noqa: E402
+from sources.collecte import charger_soumissions_brutes, formater_decimal, formater_pourcentage  # noqa: E402
 
 DOSSIER_NOTEBOOKS = RACINE / "notebooks"
 NOTEBOOK_MODELISATION = DOSSIER_NOTEBOOKS / "06_modelisation.ipynb"
@@ -47,7 +47,7 @@ FIGURES_DES_NOTEBOOKS = {
     "contributions_shap_globales.png": ("07_explicabilite", 0),
     "explication_prediction_individuelle.png": ("07_explicabilite", 1),
 }
-DOSSIER_FIGURES = RACINE / "reports" / "figures"
+DOSSIER_FIGURES = RACINE / "rapports" / "figures"
 INDICE_EXEMPLE = 1  # ligne du fichier de référence de l'explication : sa note prédite (4) diffère de sa note la plus probable (5)
 RESOLUTION = 150
 # Note prédite par la référence de la note : la médiane des notes de satisfaction globale des 350 observations d'apprentissage (notebook 05).
@@ -422,9 +422,9 @@ def tracer_comparaison_scenarios(valeurs, fichier):
 
 def probabilites_de_l_exemple():
     """Probabilités des cinq notes et note prédite pour l'observation d'exemple, avec le modèle enregistré."""
-    from src.config import FICHIER_MODELE_NOTE, FICHIER_REFERENCE_EXPLICATION
-    from src.explicabilite import charger_reference
-    from src.modelisation import charger_modele
+    from sources.config import FICHIER_MODELE_NOTE, FICHIER_REFERENCE_EXPLICATION
+    from sources.explicabilite import charger_reference
+    from sources.modelisation import charger_modele
 
     enregistre = charger_modele(FICHIER_MODELE_NOTE)
     reference = charger_reference(FICHIER_REFERENCE_EXPLICATION)["reference"]
@@ -505,7 +505,7 @@ def tracer_probabilites(probabilites, classes, note_predite, fichier):
 
 
 FICHIER_QUESTIONNAIRE = RACINE / "questionnaire" / "questionnaire.md"
-FICHIER_ANONYMISE = RACINE / "data" / "raw" / "soumissions_anonymisees.csv"
+FICHIER_ANONYMISE = RACINE / "donnees" / "raw" / "soumissions_anonymisees.csv"
 NOTEBOOK_EXPLICABILITE = DOSSIER_NOTEBOOKS / "07_explicabilite.ipynb"
 
 
@@ -541,7 +541,7 @@ def tracer_chaine_de_traitement(valeurs, fichier):
         ("6. Préparation", f"notebook 05\n{valeurs['nb_apprentissage']} apprentissage, {valeurs['nb_test']} test", BLEU),
         ("7. Modélisation", f"notebook 06\n{valeurs['modele']}, scénario {valeurs['scenario']}", BLEU),
         ("8. SHAP", f"notebook 07\ncontribution de {valeurs['nb_variables']} variables", BLEU),
-        ("9. Application", "app/ : Streamlit\nnote prédite + explication", ORANGE),
+        ("9. Application", "application/ : Streamlit\nnote prédite + explication", ORANGE),
     ]
     largeur_figure, hauteur_figure = 13.75, 4.97
     largeur, hauteur, hauteur_entete, pas, marge = 2.41, 1.2, 0.45, 2.62, 0.32
@@ -598,7 +598,7 @@ def images_du_notebook(nom_notebook):
 
 
 def copier_figures_des_notebooks():
-    """Copie dans reports/figures/ les images de FIGURES_DES_NOTEBOOKS (octets identiques à ceux des sorties des notebooks)."""
+    """Copie dans rapports/figures/ les images de FIGURES_DES_NOTEBOOKS (octets identiques à ceux des sorties des notebooks)."""
     DOSSIER_FIGURES.mkdir(parents=True, exist_ok=True)
     for fichier, (nom_notebook, rang) in FIGURES_DES_NOTEBOOKS.items():
         images = images_du_notebook(nom_notebook)
@@ -616,7 +616,7 @@ def main():
     tracer_probabilites(probabilites, classes, note_predite, DOSSIER_FIGURES / "probabilites_cinq_notes.png")
     tracer_chaine_de_traitement(valeurs_de_la_chaine(), DOSSIER_FIGURES / "chaine_de_traitement.png")
     print(
-        f"Figures à jour dans reports/figures/ : {len(FIGURES_DES_NOTEBOOKS)} copiées des notebooks, 4 tracées "
+        f"Figures à jour dans rapports/figures/ : {len(FIGURES_DES_NOTEBOOKS)} copiées des notebooks, 4 tracées "
         "(comparaison_modeles, comparaison_scenarios, probabilites_cinq_notes, chaine_de_traitement)."
     )
 

@@ -4,10 +4,10 @@ conftest.py : réglages communs à tous les tests (lancés par la commande « py
 
 import pytest
 
-from src.modelisation import masquer_avertissement_mord
+from sources.modelisation import masquer_avertissement_mord
 
 
 @pytest.fixture(autouse=True)
 def avertissement_mord_masque():
-    """Rétablit, avant chaque test, le filtre que src/modelisation.py pose à l'import : pytest remet à zéro les filtres d'avertissements."""
+    """Rétablit, avant chaque test, le filtre que sources/modelisation.py pose à l'import : pytest remet à zéro les filtres d'avertissements."""
     masquer_avertissement_mord()

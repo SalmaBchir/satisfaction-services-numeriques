@@ -40,7 +40,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import GridSearchCV, KFold, StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 
-from src.config import (
+from sources.config import (
     COLONNE_CIBLE,
     COLONNE_SATISFACTION_ELEVEE,
     ECHELLE_MAX,
@@ -57,7 +57,7 @@ from src.config import (
     PROFONDEUR_FORET,
     SEUIL_SATISFACTION,
 )
-from src.preparation_ml import construire_preparation
+from sources.preparation_ml import construire_preparation
 
 logger = logging.getLogger(__name__)
 

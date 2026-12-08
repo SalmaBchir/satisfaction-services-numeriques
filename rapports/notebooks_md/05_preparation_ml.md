@@ -1,4 +1,4 @@
-<!-- Export de 05_preparation_ml.ipynb sans le code. Empreinte du notebook : 38489d095466c2ec. -->
+<!-- Export de 05_preparation_ml.ipynb sans le code. Empreinte du notebook : 62829a1711a0de8d. -->
 # 05 – Préparation des données pour le machine learning
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.

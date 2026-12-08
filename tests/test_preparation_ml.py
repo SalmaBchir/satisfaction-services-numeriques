@@ -1,8 +1,8 @@
 """
-test_preparation_ml.py : vérifie le fonctionnement de src/preparation_ml.py.
+test_preparation_ml.py : vérifie le fonctionnement de sources/preparation_ml.py.
 
 Les contrôles sur des cas construits fonctionnent partout : les résultats attendus sont calculés à la main.
-Ceux sur le CSV réel ne sont lancés que si data/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
+Ceux sur le CSV réel ne sont lancés que si donnees/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
 Le texte des commentaires n'est jamais affiché.
 """
 
@@ -22,12 +22,12 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 sys.path.insert(0, str(RACINE / "tests"))
 
-from src.collecte import (  # noqa: E402
+from sources.collecte import (  # noqa: E402
     charger_soumissions_brutes,
     convertir_dates,
     renommer_colonnes_dataframe,
 )
-from src.config import (  # noqa: E402
+from sources.config import (  # noqa: E402
     COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_CIBLE,
     COLONNE_RECENCE_DERNIERE_COMMANDE,
@@ -39,8 +39,8 @@ from src.config import (  # noqa: E402
     VARIABLES_SCENARIO_B,
     VARIABLES_TEXTUELLES,
 )
-from src.nettoyage import COLONNES_NEUTRALISEES, nettoyer_soumissions  # noqa: E402
-from src.preparation_ml import (  # noqa: E402
+from sources.nettoyage import COLONNES_NEUTRALISEES, nettoyer_soumissions  # noqa: E402
+from sources.preparation_ml import (  # noqa: E402
     INDICATEURS_THEMES,
     asymetries_avant_apres_log,
     bilan_valeurs_manquantes,

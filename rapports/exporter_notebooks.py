@@ -1,11 +1,11 @@
-"""Exporte chaque notebook en Markdown, sans son code, dans reports/notebooks_md/.
+"""Exporte chaque notebook en Markdown, sans son code, dans rapports/notebooks_md/.
 
 Les notebooks ne sont pas modifiés : leurs textes, tableaux et figures enregistrés sont repris tels quels.
 Chaque fichier Markdown se lit directement sur GitHub, sans ouvrir le notebook.
 
 Commande (nbconvert n'est pas dans requirements.txt) :
     pip install nbconvert
-    python reports/exporter_notebooks.py
+    python rapports/exporter_notebooks.py
 """
 import hashlib
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 DOSSIER_NOTEBOOKS = RACINE / "notebooks"
-DOSSIER_SORTIE = RACINE / "reports" / "notebooks_md"
+DOSSIER_SORTIE = RACINE / "rapports" / "notebooks_md"
 
 # Les styles et les identifiants aléatoires des tableaux pandas changent à chaque export : les retirer garde des fichiers stables.
 BLOC_STYLE = re.compile(r"<style\b.*?</style>\s*", flags=re.DOTALL)
@@ -62,7 +62,7 @@ def main():
     DOSSIER_SORTIE.mkdir(parents=True, exist_ok=True)
     for notebook in sorted(DOSSIER_NOTEBOOKS.glob("*.ipynb")):
         exporter(notebook, DOSSIER_SORTIE)
-        print(f"OK : {notebook.name} -> reports/notebooks_md/{notebook.stem}.md")
+        print(f"OK : {notebook.name} -> rapports/notebooks_md/{notebook.stem}.md")
 
 
 if __name__ == "__main__":

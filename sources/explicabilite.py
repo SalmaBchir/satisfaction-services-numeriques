@@ -21,8 +21,8 @@ import pandas as pd
 warnings.filterwarnings("ignore", message="IProgress not found")
 import shap  # noqa: E402
 
-from src.analyse_descriptive import NOMS_VARIABLES_PHRASES
-from src.config import (
+from sources.analyse_descriptive import NOMS_VARIABLES_PHRASES
+from sources.config import (
     CODES_REPONSES,
     GRAINE_EXPLICATION,
     NB_PERMUTATIONS,

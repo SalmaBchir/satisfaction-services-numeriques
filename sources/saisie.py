@@ -1,5 +1,5 @@
 """
-saisie.py : prépare la saisie de l'application de prédiction (app/app.py).
+saisie.py : prépare la saisie de l'application de prédiction (application/app.py).
 
 Le module ne contient aucun code d'interface : il lit l'intitulé des questions dans le dictionnaire des variables, choisit les valeurs
 initiales du formulaire, reproduit les contrôles du dictionnaire et construit l'observation transmise au modèle. Il n'entraîne aucun
@@ -17,8 +17,8 @@ from typing import Any, TypeGuard
 import numpy as np
 import pandas as pd
 
-from src.collecte import formater_nombre
-from src.config import (
+from sources.collecte import formater_nombre
+from sources.config import (
     CODES_REPONSES,
     COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_RECENCE_DERNIERE_COMMANDE,
@@ -28,7 +28,7 @@ from src.config import (
     PLAGES_VALIDES,
     VARIABLES_QUALITATIVES,
 )
-from src.explicabilite import coder, nom_variable
+from sources.explicabilite import coder, nom_variable
 
 COLONNE_NOTE_ASSISTANCE = "note_assistance"
 CLE_CONTACT_SERVICE_CLIENT = "contact_service_client"  # clé de la saisie : la case « J'ai déjà contacté le service client »

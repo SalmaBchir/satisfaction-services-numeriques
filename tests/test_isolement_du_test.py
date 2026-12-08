@@ -3,7 +3,7 @@ test_isolement_du_test.py : vérifie que le jeu de test reste à part jusqu'à l
 
 Le README affirme que le jeu de test n'intervient qu'une seule fois, pour l'évaluation finale. Ces contrôles le vérifient dans le code :
 - le découpage est fixe (graine, part de test, stratification par la note de satisfaction globale) et ne mélange pas les deux jeux ;
-- seules des fonctions connues de src/ reçoivent le jeu de test, et celles qui ajustent un modèle ne le lui donnent jamais ;
+- seules des fonctions connues de sources/ reçoivent le jeu de test, et celles qui ajustent un modèle ne le lui donnent jamais ;
 - le modèle ne dépend pas de la note réelle des observations de test ;
 - dans les notebooks 05, 06 et 07, aucun ajustement (fit) n'utilise le jeu de test, et le notebook 06 n'y touche qu'une fois, à la fin.
 """
@@ -21,14 +21,14 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 sys.path.insert(0, str(RACINE / "tests"))
 
-from src.config import COLONNE_CIBLE, GRAINE_DECOUPAGE, PART_TEST  # noqa: E402
-from src.modelisation import TACHE_NOTE, ajuster_et_evaluer_sur_test, construire_modeles  # noqa: E402
-from src.preparation_ml import separer_apprentissage_test  # noqa: E402
+from sources.config import COLONNE_CIBLE, GRAINE_DECOUPAGE, PART_TEST  # noqa: E402
+from sources.modelisation import TACHE_NOTE, ajuster_et_evaluer_sur_test, construire_modeles  # noqa: E402
+from sources.preparation_ml import separer_apprentissage_test  # noqa: E402
 from test_modelisation import cent_donnees  # noqa: E402
 
-DOSSIER_SRC = RACINE / "src"
+DOSSIER_SRC = RACINE / "sources"
 DOSSIER_NOTEBOOKS = RACINE / "notebooks"
-# Fonctions de src/ qui reçoivent le jeu de test dans un paramètre nommé « test » ou « *_test ».
+# Fonctions de sources/ qui reçoivent le jeu de test dans un paramètre nommé « test » ou « *_test ».
 FONCTIONS_RECEVANT_LE_TEST = {
     ("modelisation.py", "ajuster_et_evaluer_sur_test"),  # ajuste sur l'apprentissage seul, puis mesure sur le test
     ("modelisation.py", "resumer_test"),                 # compare les prédictions déjà faites sur le test
@@ -106,12 +106,12 @@ def test_decoupage_declare_dans_le_code():
 
 
 # ----------------------------------------------------------------------------------------
-# Fonctions de src/
+# Fonctions de sources/
 # ----------------------------------------------------------------------------------------
 
 
 def test_fonctions_recevant_le_test():
-    """Aucune nouvelle fonction de src/ ne reçoit le jeu de test sans que la liste de ce fichier soit revue."""
+    """Aucune nouvelle fonction de sources/ ne reçoit le jeu de test sans que la liste de ce fichier soit revue."""
     trouvees = set()
     for fichier in sorted(DOSSIER_SRC.glob("*.py")):
         for noeud in ast.walk(ast.parse(fichier.read_text(encoding="utf-8"))):
@@ -123,7 +123,7 @@ def test_fonctions_recevant_le_test():
 
 
 def test_aucun_ajustement_avec_le_test_dans_src():
-    """Dans src/, aucun appel fit / fit_transform ne reçoit le jeu de test."""
+    """Dans sources/, aucun appel fit / fit_transform ne reçoit le jeu de test."""
     for fichier in sorted(DOSSIER_SRC.glob("*.py")):
         fautifs = appels_qui_ajustent_avec_le_test(fichier.read_text(encoding="utf-8"))
         assert not fautifs, f"{fichier.name} : ajustement avec le jeu de test : {fautifs}."

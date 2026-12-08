@@ -1,4 +1,4 @@
-# Configuration de l'application Streamlit (lue quand on lance « streamlit run app/app.py » depuis le dossier du projet).
+# Configuration de l'application Streamlit (lue quand on lance « streamlit run application/app.py » depuis le dossier du projet).
 
 [theme]
 # Bleu des graphiques des notebooks, pour les curseurs et le bouton « Prédire ».

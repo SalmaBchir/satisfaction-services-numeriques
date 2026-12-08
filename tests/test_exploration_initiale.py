@@ -1,5 +1,5 @@
 """
-test_exploration_initiale.py : vérifie le fonctionnement de src/exploration_initiale.py.
+test_exploration_initiale.py : vérifie le fonctionnement de sources/exploration_initiale.py.
 """
 
 import random
@@ -19,12 +19,12 @@ from generer_exemple_factice import (  # noqa: E402
     injecter_anomalies,
     soumission_aleatoire,
 )
-from src.collecte import (  # noqa: E402
+from sources.collecte import (  # noqa: E402
     charger_soumissions_brutes,
     convertir_dates,
     renommer_colonnes_dataframe,
 )
-from src.config import (  # noqa: E402
+from sources.config import (  # noqa: E402
     ECART_SATISFACTION_INTENTION,
     FORMAT_HORODATEUR,
     NATURES_VARIABLES,
@@ -33,7 +33,7 @@ from src.config import (  # noqa: E402
     VARIABLES_FACULTATIVES,
     VARIABLES_GRILLE_EVALUATION,
 )
-from src.exploration_initiale import (  # noqa: E402
+from sources.exploration_initiale import (  # noqa: E402
     LIBELLE_ECART_SATISFACTION_INTENTION,
     LIBELLES_INCOHERENCES,
     NATURE_ANOMALIE,

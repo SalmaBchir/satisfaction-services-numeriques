@@ -1,8 +1,8 @@
 """
-test_modelisation.py : vérifie le fonctionnement de src/modelisation.py.
+test_modelisation.py : vérifie le fonctionnement de sources/modelisation.py.
 
 Les contrôles sur des cas construits fonctionnent partout : les résultats attendus sont calculés à la main.
-Ceux sur le CSV réel ne sont lancés que si data/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
+Ceux sur le CSV réel ne sont lancés que si donnees/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
 Le texte des commentaires n'est jamais utilisé.
 """
 
@@ -30,12 +30,12 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 sys.path.insert(0, str(RACINE / "tests"))
 
-from src.collecte import (  # noqa: E402
+from sources.collecte import (  # noqa: E402
     charger_soumissions_brutes,
     convertir_dates,
     renommer_colonnes_dataframe,
 )
-from src.config import (  # noqa: E402
+from sources.config import (  # noqa: E402
     COLONNE_CIBLE,
     COLONNE_SATISFACTION_ELEVEE,
     ECHELLE_MAX,
@@ -51,7 +51,7 @@ from src.config import (  # noqa: E402
     PROFONDEUR_FORET,
     SEUIL_SATISFACTION,
 )
-from src.modelisation import (  # noqa: E402
+from sources.modelisation import (  # noqa: E402
     CIBLES,
     CRITERES_CHOIX,
     TACHE_BINAIRE,
@@ -91,8 +91,8 @@ from src.modelisation import (  # noqa: E402
     resumer_test,
     scores_par_valeur,
 )
-from src.nettoyage import nettoyer_soumissions  # noqa: E402
-from src.preparation_ml import (  # noqa: E402
+from sources.nettoyage import nettoyer_soumissions  # noqa: E402
+from sources.preparation_ml import (  # noqa: E402
     construire_donnees,
     construire_preparation,
     separer_apprentissage_test,
@@ -1012,7 +1012,7 @@ def test_cible_permutee():
         return reel(tache, estimateur, apprentissage, variables_utilisees, **options)
 
     # Deux appels par permutation (le modèle, puis la référence), sur les mêmes cibles mélangées.
-    with mock.patch("src.modelisation.predire_par_validation_croisee", side_effect=espion):
+    with mock.patch("sources.modelisation.predire_par_validation_croisee", side_effect=espion):
         mesures = controler_cible_permutee(TACHE_NOTE, modeles["Ridge"], modeles["Référence"], donnees, variables, nb_permutations=4, graine=7)
     assert len(vues) == 8 and all(vue.equals(vues[2 * i]) for i, vue in enumerate(vues[1::2])), "Modèle et référence : mêmes cibles mélangées."
     assert donnees.equals(avant), "Le jeu d'apprentissage n'est jamais modifié."

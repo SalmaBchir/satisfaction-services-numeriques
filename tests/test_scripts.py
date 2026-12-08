@@ -2,13 +2,13 @@
 test_scripts.py : vérifie les trois scripts du dossier scripts/ (bilan_collecte.py, generer_rapports.py, verifier_projet.py).
 
 - bilan_collecte : le bilan est calculé sans rien afficher, affiché ensuite, et signale une condition de collecte non respectée ;
-- generer_rapports : les fichiers de reports/synthese/ viennent des sorties des notebooks et du modèle enregistré, sont à jour, et le script
+- generer_rapports : les fichiers de rapports/synthese/ viennent des sorties des notebooks et du modèle enregistré, sont à jour, et le script
   s'arrête avec un message clair quand un résultat manque ou ne concorde pas ;
-- verifier_projet : ses fonctions de lecture et d'affichage sont justes, et chaque mutation de la liste vise un texte qui existe encore dans src/
+- verifier_projet : ses fonctions de lecture et d'affichage sont justes, et chaque mutation de la liste vise un texte qui existe encore dans sources/
   (sans quoi les tests de mutation deviendraient muets sans que personne le voie).
 
 Les étapes longues de verifier_projet.py (tests relancés, mypy, mutations) ne sont pas rejouées ici : elles le sont par la commande elle-même.
-Si les fichiers de reports/synthese/ sont périmés : python scripts/generer_rapports.py
+Si les fichiers de rapports/synthese/ sont périmés : python scripts/generer_rapports.py
 """
 
 import argparse
@@ -27,7 +27,7 @@ import bilan_collecte  # noqa: E402
 import generer_rapports  # noqa: E402
 import verifier_projet  # noqa: E402
 
-FICHIER_ANONYMISE = RACINE / "data" / "raw" / "soumissions_anonymisees.csv"
+FICHIER_ANONYMISE = RACINE / "donnees" / "raw" / "soumissions_anonymisees.csv"
 
 
 # ----------------------------------------------------------------------------------------
@@ -86,7 +86,7 @@ def test_synthese_des_resultats(resultats):
     for specification in generer_rapports.TABLEAUX:
         assert f"## {specification['titre']}" in synthese, f"Tableau absent de la synthèse : {specification['titre']}"
     for fichier, _ in generer_rapports.FIGURES_DE_LA_SYNTHESE:
-        assert (RACINE / "reports" / "figures" / fichier).is_file(), f"La synthèse cite une figure absente : {fichier}."
+        assert (RACINE / "rapports" / "figures" / fichier).is_file(), f"La synthèse cite une figure absente : {fichier}."
         assert f"(../figures/{fichier})" in synthese
     assert "soumission" not in synthese.lower(), "La synthèse parle d'observations, pas de soumissions."
 
@@ -97,11 +97,11 @@ def test_synthese_des_resultats(resultats):
 
 
 def test_synthese_a_jour(resultats):
-    """Les fichiers de reports/synthese/ sont ceux que les notebooks donneraient aujourd'hui."""
+    """Les fichiers de rapports/synthese/ sont ceux que les notebooks donneraient aujourd'hui."""
     obsoletes = generer_rapports.fichiers_obsoletes(generer_rapports.construire_fichiers(resultats))
     assert not obsoletes, (
-        f"{len(obsoletes)} fichier(s) de reports/synthese/ absent(s) ou périmé(s), par exemple {obsoletes[0].name}. "
-        "Après avoir rejoué des notebooks : python reports/exporter_notebooks.py, puis python scripts/generer_rapports.py."
+        f"{len(obsoletes)} fichier(s) de rapports/synthese/ absent(s) ou périmé(s), par exemple {obsoletes[0].name}. "
+        "Après avoir rejoué des notebooks : python rapports/exporter_notebooks.py, puis python scripts/generer_rapports.py."
     )
 
 

@@ -12,7 +12,7 @@ verifier_projet.py : vérification globale du projet en une commande, avec un ve
   8. types (mypy, selon mypy.ini) ;
   9. tests longs (marqués « slow » : validation croisée, SHAP, constats).
 Étapes à part, à demander (elles ne tournent jamais sans l'option) :
-  --typeguard   les tests rapides rejoués en vérifiant à l'exécution que chaque valeur renvoyée par src/ a le type annoté ;
+  --typeguard   les tests rapides rejoués en vérifiant à l'exécution que chaque valeur renvoyée par sources/ a le type annoté ;
   --mutations   tests de mutation : de petites erreurs sont introduites une à une dans une COPIE du projet, et les tests doivent les
                 détecter (une mutation « survivante » montre un test manquant). Le projet lui-même n'est jamais modifié.
 
@@ -54,7 +54,7 @@ OK, ECHEC, IGNORE, ATTENTION = "OK", "ÉCHEC", "IGNORÉ", "ATTENTION"
 LARGEUR_NOM = 66
 DELAI_PYTEST = 1800  # secondes : au-delà, l'étape est déclarée en échec plutôt que d'attendre sans fin
 BIBLIOTHEQUES_DU_MODELE = {"scikit-learn": "scikit-learn", "mord": "mord", "pandas": "pandas", "numpy": "numpy", "joblib": "joblib"}
-COMMANDE_REEXPORT = "python reports/exporter_notebooks.py, puis python scripts/generer_rapports.py"
+COMMANDE_REEXPORT = "python rapports/exporter_notebooks.py, puis python scripts/generer_rapports.py"
 
 
 @dataclass
@@ -87,10 +87,10 @@ def lancer(commande: list[str], dossier: Path = RACINE, delai: int = DELAI_PYTES
 
 
 def lancer_pytest(arguments: list[str], dossier: Path = RACINE, typeguard: bool = False) -> tuple[int, str]:
-    """Lance pytest (en silence, sans cache) ; avec typeguard, les annotations de src/ sont vérifiées à l'exécution."""
+    """Lance pytest (en silence, sans cache) ; avec typeguard, les annotations de sources/ sont vérifiées à l'exécution."""
     options = ["-q", "--no-header", "-p", "no:cacheprovider", "--tb=short"]
     if typeguard:
-        code = "import sys; from typeguard import install_import_hook; install_import_hook('src'); import pytest; sys.exit(pytest.main(sys.argv[1:]))"
+        code = "import sys; from typeguard import install_import_hook; install_import_hook('sources'); import pytest; sys.exit(pytest.main(sys.argv[1:]))"
         return lancer([sys.executable, "-c", code, *options, *arguments], dossier)
     return lancer([sys.executable, "-m", "pytest", *options, *arguments], dossier)
 
@@ -176,7 +176,7 @@ def verifier_versions(options: argparse.Namespace) -> Resultat:
             for operateur, demandee in contraintes:
                 if not respecte(installee, operateur, demandee):
                     lignes.append(f"{paquet} {installee} installé, mais {fichier} demande {operateur}{demandee}.")
-    fichier_modele = RACINE / "models" / "modele_note_satisfaction.joblib"
+    fichier_modele = RACINE / "modeles" / "modele_note_satisfaction.joblib"
     if fichier_modele.exists():
         import joblib
 
@@ -189,7 +189,7 @@ def verifier_versions(options: argparse.Namespace) -> Resultat:
             if version_en_nombres(installee)[:2] != version_en_nombres(enregistree)[:2]:
                 lignes.append(f"Le modèle a été enregistré avec {paquet} {enregistree} ; {installee} est installé : rejouer le notebook 06.")
     else:
-        lignes.append("models/modele_note_satisfaction.joblib est absent : exécuter le notebook 06.")
+        lignes.append("modeles/modele_note_satisfaction.joblib est absent : exécuter le notebook 06.")
     if lignes:
         return Resultat(ECHEC, f"{len(lignes)} écart(s)", lignes, "pip install -r requirements-dev.txt dans l'environnement .venv activé")
     return Resultat(ATTENTION if avertissements else OK, f"Python {'.'.join(map(str, version_python))}, {controles} contrôles" + (f" ; {avertissements[0]}" if avertissements else ""))
@@ -200,7 +200,7 @@ def verifier_collecte(options: argparse.Namespace) -> Resultat:
     from bilan_collecte import FICHIER_ANONYMISE, calculer_bilan_collecte
 
     if not FICHIER_ANONYMISE.exists():
-        return Resultat(ECHEC, "data/raw/soumissions_anonymisees.csv est absent")
+        return Resultat(ECHEC, "donnees/raw/soumissions_anonymisees.csv est absent")
     bilan = calculer_bilan_collecte(FICHIER_ANONYMISE)
     if bilan["conditions_non_respectees"]:
         return Resultat(ECHEC, f"{len(bilan['conditions_non_respectees'])} condition(s) non respectée(s)", bilan["conditions_non_respectees"], "python scripts/bilan_collecte.py")
@@ -214,7 +214,7 @@ def verifier_exports(options: argparse.Namespace) -> Resultat:
 
 
 def verifier_synthese(options: argparse.Namespace) -> Resultat:
-    """reports/synthese/ correspond aux résultats actuels des notebooks."""
+    """rapports/synthese/ correspond aux résultats actuels des notebooks."""
     code, sortie = lancer([sys.executable, str(RACINE / "scripts" / "generer_rapports.py"), "--verifier", "--sans-figures"])
     lignes = [ligne for ligne in sortie.splitlines() if ligne.strip()]
     if code == 0:
@@ -225,20 +225,20 @@ def verifier_synthese(options: argparse.Namespace) -> Resultat:
 def verifier_lanceur(options: argparse.Namespace) -> Resultat:
     """Lanceur Windows (.bat) et lanceur Python : fichiers du modèle, Python accepté, bibliothèques, port libre."""
     problemes: list[str] = []
-    fichier_bat = RACINE / "app" / "lancer_app.bat"
-    fichier_python = RACINE / "app" / "lancer_app.py"
+    fichier_bat = RACINE / "application" / "lancer_app.bat"
+    fichier_python = RACINE / "application" / "lancer_app.py"
     if not fichier_bat.exists() or not fichier_python.exists():
-        return Resultat(ECHEC, "app/lancer_app.bat ou app/lancer_app.py est absent")
+        return Resultat(ECHEC, "application/lancer_app.bat ou application/lancer_app.py est absent")
     contenu = fichier_bat.read_bytes()
     if b"\r\n" not in contenu or b"\n" in contenu.replace(b"\r\n", b""):
-        problemes.append("app/lancer_app.bat doit avoir des fins de ligne Windows (CRLF) partout.")
+        problemes.append("application/lancer_app.bat doit avoir des fins de ligne Windows (CRLF) partout.")
     texte = contenu.decode("ascii", errors="replace")
-    for attendu in ("py -3 app\\lancer_app.py", "python app\\lancer_app.py", "pause"):
+    for attendu in ("py -3 application\\lancer_app.py", "python application\\lancer_app.py", "pause"):
         if attendu not in texte:
-            problemes.append(f"app/lancer_app.bat doit contenir « {attendu} ».")
+            problemes.append(f"application/lancer_app.bat doit contenir « {attendu} ».")
     specification = importlib.util.spec_from_file_location("lancer_app", fichier_python)
     if specification is None or specification.loader is None:
-        return Resultat(ECHEC, "app/lancer_app.py est illisible")
+        return Resultat(ECHEC, "application/lancer_app.py est illisible")
     lanceur = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(lanceur)
     manquants = lanceur.fichiers_manquants()
@@ -268,14 +268,14 @@ def verifier_tests_rapides(options: argparse.Namespace) -> Resultat:
 
 
 def verifier_types(options: argparse.Namespace) -> Resultat:
-    """mypy sur src/ (réglages dans mypy.ini : toute fonction de src/ doit avoir ses types)."""
+    """mypy sur sources/ (réglages dans mypy.ini : toute fonction de sources/ doit avoir ses types)."""
     if importlib.util.find_spec("mypy") is None:
         return Resultat(ECHEC, "mypy n'est pas installé", [], "pip install -r requirements-dev.txt")
     code, sortie = lancer([sys.executable, "-m", "mypy", "--no-incremental", "--no-color-output", "--no-error-summary"])
     erreurs = [ligne for ligne in sortie.splitlines() if ": error:" in ligne]
     if code == 0 and not erreurs:
-        nombre_fonctions = sum(len(re.findall(r"^\s*def ", fichier.read_text(encoding="utf-8"), flags=re.M)) for fichier in (RACINE / "src").glob("*.py"))
-        return Resultat(OK, f"aucune erreur, {nombre_fonctions} fonctions de src/ typées")
+        nombre_fonctions = sum(len(re.findall(r"^\s*def ", fichier.read_text(encoding="utf-8"), flags=re.M)) for fichier in (RACINE / "sources").glob("*.py"))
+        return Resultat(OK, f"aucune erreur, {nombre_fonctions} fonctions de sources/ typées")
     return Resultat(ECHEC, f"{len(erreurs)} erreur(s)", erreurs[:25] or sortie.splitlines()[-10:])
 
 
@@ -287,7 +287,7 @@ def verifier_tests_longs(options: argparse.Namespace) -> Resultat:
 
 
 def verifier_typeguard(options: argparse.Namespace) -> Resultat:
-    """Tests rapides rejoués en contrôlant, à l'exécution, que chaque valeur passée ou renvoyée par src/ a le type annoté."""
+    """Tests rapides rejoués en contrôlant, à l'exécution, que chaque valeur passée ou renvoyée par sources/ a le type annoté."""
     if importlib.util.find_spec("typeguard") is None:
         return Resultat(ECHEC, "typeguard n'est pas installé", [], "pip install -r requirements-dev.txt")
     code, sortie = lancer_pytest(["-m", "not slow", "--ignore=tests/test_resultats.py", "--ignore=tests/test_app.py"], typeguard=True)
@@ -300,7 +300,7 @@ def verifier_typeguard(options: argparse.Namespace) -> Resultat:
 # ----------------------------------------------------------------------------------------
 # 3. TESTS DE MUTATION (étape à part)
 # ----------------------------------------------------------------------------------------
-# Chaque mutation remplace un texte exact de src/ par une version fausse, dans une copie du projet ; les tests indiqués doivent alors échouer.
+# Chaque mutation remplace un texte exact de sources/ par une version fausse, dans une copie du projet ; les tests indiqués doivent alors échouer.
 
 @dataclass(frozen=True)
 class Mutation:
@@ -312,36 +312,36 @@ class Mutation:
 
 
 MUTATIONS: list[Mutation] = [
-    Mutation("note prédite : arrondi à l'entier le plus proche remplacé par la troncature", "src/modelisation.py",
+    Mutation("note prédite : arrondi à l'entier le plus proche remplacé par la troncature", "sources/modelisation.py",
              "notes = np.floor(self.regresseur_.predict(X) + 0.5)", "notes = np.floor(self.regresseur_.predict(X))", "tests/test_modelisation.py"),
-    Mutation("niveau « élevée » : seuil >= remplacé par >", "src/modelisation.py",
+    Mutation("niveau « élevée » : seuil >= remplacé par >", "sources/modelisation.py",
              "return (notes >= SEUIL_SATISFACTION).astype(int)", "return (notes > SEUIL_SATISFACTION).astype(int)", "tests/test_modelisation.py"),
-    Mutation("validation croisée : même graine pour toutes les répétitions", "src/modelisation.py",
+    Mutation("validation croisée : même graine pour toutes les répétitions", "sources/modelisation.py",
              "GRAINE_MODELISATION + repetition", "GRAINE_MODELISATION", "tests/test_modelisation.py"),
-    Mutation("cible permutée : p-value sans la correction « +1 »", "src/modelisation.py",
+    Mutation("cible permutée : p-value sans la correction « +1 »", "sources/modelisation.py",
              "(1 + au_moins_aussi_bon) / (1 + nb_permutations)", "au_moins_aussi_bon / nb_permutations", "tests/test_modelisation.py"),
-    Mutation("indicateurs de thèmes : effectif minimal arrondi à l'entier inférieur", "src/preparation_ml.py",
+    Mutation("indicateurs de thèmes : effectif minimal arrondi à l'entier inférieur", "sources/preparation_ml.py",
              "return math.ceil(EFFECTIF_MINIMAL_INDICATEUR_THEME * effectif / EFFECTIF_REFERENCE_INDICATEUR_THEME)",
              "return math.floor(EFFECTIF_MINIMAL_INDICATEUR_THEME * effectif / EFFECTIF_REFERENCE_INDICATEUR_THEME)", "tests/test_preparation_ml.py"),
-    Mutation("découpage apprentissage/test : stratification supprimée", "src/preparation_ml.py",
+    Mutation("découpage apprentissage/test : stratification supprimée", "sources/preparation_ml.py",
              "stratify=donnees[COLONNE_CIBLE]", "stratify=None", "tests/test_preparation_ml.py"),
-    Mutation("exploration : la première ligne de chaque groupe est comptée avec les autres", "src/exploration_initiale.py",
+    Mutation("exploration : la première ligne de chaque groupe est comptée avec les autres", "sources/exploration_initiale.py",
              "for index in ensemble[1:]", "for index in ensemble[:-1]", "tests/test_exploration_initiale.py"),
-    Mutation("exploration : seuil de groupe décalé (> 1 devient > 2)", "src/exploration_initiale.py",
+    Mutation("exploration : seuil de groupe décalé (> 1 devient > 2)", "sources/exploration_initiale.py",
              "if len(index) > 1", "if len(index) > 2", "tests/test_exploration_initiale.py"),
-    Mutation("application : « plus de problèmes que de commandes » devient « au moins autant »", "src/saisie.py",
+    Mutation("application : « plus de problèmes que de commandes » devient « au moins autant »", "sources/saisie.py",
              "problemes > commandes", "problemes >= commandes", "tests/test_app.py"),
-    Mutation("application : ancienneté de la dernière commande avec le signe inversé", "src/saisie.py",
+    Mutation("application : ancienneté de la dernière commande avec le signe inversé", "sources/saisie.py",
              "return (aujourdhui - derniere_commande).days", "return (derniere_commande - aujourdhui).days", "tests/test_app.py"),
-    Mutation("analyse descriptive : pluriel appliqué dès une observation", "src/analyse_descriptive.py",
+    Mutation("analyse descriptive : pluriel appliqué dès une observation", "sources/analyse_descriptive.py",
              "{'s' if nombre > 1 else ''}", "{'s' if nombre >= 1 else ''}", "tests/test_analyse_descriptive.py"),
-    Mutation("analyse descriptive : cumul décroissant avec le mauvais minimum", "src/analyse_descriptive.py",
+    Mutation("analyse descriptive : cumul décroissant avec le mauvais minimum", "sources/analyse_descriptive.py",
              ".cummin()[::-1]", ".cummax()[::-1]", "tests/test_analyse_descriptive.py"),
-    Mutation("analyse descriptive : test du khi-deux avec la correction de continuité", "src/analyse_descriptive.py",
+    Mutation("analyse descriptive : test du khi-deux avec la correction de continuité", "sources/analyse_descriptive.py",
              "correction=False", "correction=True", "tests/test_analyse_descriptive.py"),
-    Mutation("configuration : seuil de satisfaction 4 remplacé par 3", "src/config.py",
+    Mutation("configuration : seuil de satisfaction 4 remplacé par 3", "sources/config.py",
              "SEUIL_SATISFACTION = 4", "SEUIL_SATISFACTION = 3", "tests/test_modelisation.py"),
-    Mutation("nettoyage : variation en pourcentage multipliée par 10 au lieu de 100", "src/nettoyage.py",
+    Mutation("nettoyage : variation en pourcentage multipliée par 10 au lieu de 100", "sources/nettoyage.py",
              "variation = round(100 * _part(apres.loc[ligne] - avant.loc[ligne], avant.loc[ligne]), 1)",
              "variation = round(10 * _part(apres.loc[ligne] - avant.loc[ligne], avant.loc[ligne]), 1)", "tests/test_nettoyage.py"),
 ]
@@ -404,14 +404,14 @@ ETAPES_COURANTES: list[Etape] = [
     ("Versions de Python et des bibliothèques", verifier_versions),
     ("Données : conditions de la collecte", verifier_collecte),
     ("Exports Markdown, figures et nombres du README à jour", verifier_exports),
-    ("Synthèse des résultats (reports/synthese/) à jour", verifier_synthese),
+    ("Synthèse des résultats (rapports/synthese/) à jour", verifier_synthese),
     ("Lanceur de l'application", verifier_lanceur),
     ("Application Streamlit (tests/test_app.py)", verifier_application),
     ("Tests rapides", verifier_tests_rapides),
-    ("Types de src/ (mypy)", verifier_types),
+    ("Types de sources/ (mypy)", verifier_types),
     ("Tests longs (validation croisée, SHAP, constats)", verifier_tests_longs),
 ]
-ETAPE_TYPEGUARD: Etape = ("Types de src/ vérifiés à l'exécution (typeguard)", verifier_typeguard)
+ETAPE_TYPEGUARD: Etape = ("Types de sources/ vérifiés à l'exécution (typeguard)", verifier_typeguard)
 ETAPE_MUTATIONS: Etape = ("Tests de mutation (copie du projet)", tester_mutations)
 
 

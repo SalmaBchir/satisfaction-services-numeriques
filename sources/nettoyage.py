@@ -14,7 +14,7 @@ from typing import Any
 
 import pandas as pd
 
-from src.config import (
+from sources.config import (
     COLONNE_CIBLE,
     ECHELLE_MAX,
     ECHELLE_MIN,
@@ -25,8 +25,8 @@ from src.config import (
     VARIABLES_TEMPORELLES,
     VARIABLES_TEXTUELLES,
 )
-from src.collecte import formater_pourcentage
-from src.exploration_initiale import (
+from sources.collecte import formater_pourcentage
+from sources.exploration_initiale import (
     LIBELLE_ECART_SATISFACTION_INTENTION,
     LIBELLES_INCOHERENCES,
     POINT_DONNEE_PERSONNELLE,

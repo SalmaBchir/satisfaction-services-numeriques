@@ -1,8 +1,8 @@
 """
-test_analyse_descriptive.py : vérifie le fonctionnement de src/analyse_descriptive.py.
+test_analyse_descriptive.py : vérifie le fonctionnement de sources/analyse_descriptive.py.
 
 Les contrôles sur des cas construits fonctionnent partout : les résultats attendus sont calculés à la main.
-Ceux sur le CSV réel ne sont lancés que si data/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
+Ceux sur le CSV réel ne sont lancés que si donnees/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
 Le texte des commentaires n'est jamais affiché.
 """
 
@@ -18,8 +18,8 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 sys.path.insert(0, str(RACINE / "tests"))
 
-import src.analyse_descriptive as analyse_descriptive  # noqa: E402
-from src.analyse_descriptive import (  # noqa: E402
+import sources.analyse_descriptive as analyse_descriptive  # noqa: E402
+from sources.analyse_descriptive import (  # noqa: E402
     COLONNE_INTENTION,
     COLONNE_SERVICE_CLIENT,
     COLONNE_TRANCHE_AGE,
@@ -118,12 +118,12 @@ from src.analyse_descriptive import (  # noqa: E402
     trouver_themes,
     valeurs_numeriques_valides,
 )
-from src.collecte import (  # noqa: E402
+from sources.collecte import (  # noqa: E402
     charger_soumissions_brutes,
     convertir_dates,
     renommer_colonnes_dataframe,
 )
-from src.config import (  # noqa: E402
+from sources.config import (  # noqa: E402
     CODES_REPONSES,
     COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_CIBLE,
@@ -155,7 +155,7 @@ from src.config import (  # noqa: E402
     VARIABLES_TEXTUELLES,
     VARIABLES_USAGE,
 )
-from src.nettoyage import (  # noqa: E402
+from sources.nettoyage import (  # noqa: E402
     _compter_niveaux_satisfaction,
     _compter_notes,
     nettoyer_soumissions,

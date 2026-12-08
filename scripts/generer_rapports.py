@@ -2,14 +2,14 @@
 generer_rapports.py : génère les tableaux de performances et la synthèse des résultats, à partir de ce que les notebooks ont déjà calculé.
 
 Rien n'est réentraîné et aucun nombre n'est recopié à la main :
-- les tableaux de performances sont lus dans les sorties enregistrées des notebooks 06 et 07 (comme le fait reports/generer_figures.py) ;
-- le modèle retenu (nom, scénario, variables, MAE et RMSE de test) est lu dans models/modele_note_satisfaction.joblib, sans être réentraîné,
+- les tableaux de performances sont lus dans les sorties enregistrées des notebooks 06 et 07 (comme le fait rapports/generer_figures.py) ;
+- le modèle retenu (nom, scénario, variables, MAE et RMSE de test) est lu dans modeles/modele_note_satisfaction.joblib, sans être réentraîné,
   et comparé aux tableaux du notebook 06 : un écart arrête le script ;
 - le bilan de la collecte est calculé par scripts/bilan_collecte.py sur la copie anonymisée du CSV (les mêmes observations que le fichier brut) ;
-- les figures de reports/figures/ sont remises à jour par reports/generer_figures.py.
+- les figures de rapports/figures/ sont remises à jour par rapports/generer_figures.py.
 Si un notebook est rejoué, relancer ce script remet tout à jour. Les fichiers générés ne sont jamais à modifier à la main.
 
-Fichiers écrits dans reports/synthese/ :
+Fichiers écrits dans rapports/synthese/ :
 - synthese_resultats.md : la synthèse lisible (collecte, modèle retenu, comparaisons, jeu de test, surapprentissage, variables importantes, figures) ;
 - metriques.json : les mêmes résultats sous forme exploitable par un autre programme (rapport, présentation) ;
 - tableaux/*.csv : un fichier par tableau de performances (séparateur « ; » et virgule décimale, lisibles directement dans Excel en France).
@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 RACINE = Path(__file__).resolve().parent.parent
-for _dossier in (RACINE, RACINE / "reports", RACINE / "scripts"):
+for _dossier in (RACINE, RACINE / "rapports", RACINE / "scripts"):
     if str(_dossier) not in sys.path:
         sys.path.insert(0, str(_dossier))
 
@@ -41,18 +41,18 @@ from exporter_notebooks import empreinte  # noqa: E402
 from generer_figures import nombre, tableaux_du_notebook  # noqa: E402
 
 import generer_figures  # noqa: E402
-from src.collecte import formater_decimal  # noqa: E402
+from sources.collecte import formater_decimal  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
 DOSSIER_NOTEBOOKS = RACINE / "notebooks"
-DOSSIER_SYNTHESE = RACINE / "reports" / "synthese"
-FICHIER_MODELE = RACINE / "models" / "modele_note_satisfaction.joblib"
+DOSSIER_SYNTHESE = RACINE / "rapports" / "synthese"
+FICHIER_MODELE = RACINE / "modeles" / "modele_note_satisfaction.joblib"
 NOTEBOOKS = ["01_collecte", "02_exploration_initiale", "03_nettoyage", "04_analyse_descriptive", "05_preparation_ml", "06_modelisation", "07_explicabilite"]
 NOTEBOOKS_DES_RESULTATS = ["06_modelisation", "07_explicabilite"]
 ENTETE_FICHIERS = "Fichier généré par scripts/generer_rapports.py à partir des notebooks : ne pas le modifier à la main."
 
-# Figures de reports/figures/ reprises dans la synthèse : (fichier, légende).
+# Figures de rapports/figures/ reprises dans la synthèse : (fichier, légende).
 FIGURES_DE_LA_SYNTHESE = [
     ("repartition_satisfaction_globale.png", "Répartition de la note de satisfaction globale (500 observations)"),
     ("comparaison_modeles.png", "Comparaison des modèles, en validation croisée et sur le jeu de test"),
@@ -209,7 +209,7 @@ def valeur(cellule: str) -> Any:
 # ----------------------------------------------------------------------------------------
 
 def lire_modele() -> dict[str, Any]:
-    """Description du modèle retenu enregistré dans models/ (le modèle n'est pas réentraîné)."""
+    """Description du modèle retenu enregistré dans modeles/ (le modèle n'est pas réentraîné)."""
     if not FICHIER_MODELE.exists():
         raise ResultatIntrouvable(f"{FICHIER_MODELE.relative_to(RACINE)} est introuvable : exécuter le notebook 06.")
     contenu = joblib.load(FICHIER_MODELE)
@@ -235,14 +235,14 @@ def controler_coherence(modele: dict[str, Any], tables: dict[str, Tableau]) -> N
     mae_notebook = nombre(ligne_retenue[colonne_mae])
     if mae_notebook is None or round(modele["mae_test"], 3) != mae_notebook:
         raise ResultatIntrouvable(
-            f"MAE de test : {formater_decimal(modele['mae_test'], 3)} dans models/ contre {ligne_retenue[colonne_mae]} dans le notebook 06. "
+            f"MAE de test : {formater_decimal(modele['mae_test'], 3)} dans modeles/ contre {ligne_retenue[colonne_mae]} dans le notebook 06. "
             "Le modèle enregistré et le notebook ne viennent pas de la même exécution : rejouer le notebook 06 en entier."
         )
     ligne_rmse = tables["jeu_de_test_rmse"][1][0]
     rmse_notebook = nombre(ligne_rmse[1])
     if rmse_notebook is None or round(modele["rmse_test"], 3) != rmse_notebook:
         raise ResultatIntrouvable(
-            f"RMSE de test : {formater_decimal(modele['rmse_test'], 3)} dans models/ contre {ligne_rmse[1]} dans le notebook 06. "
+            f"RMSE de test : {formater_decimal(modele['rmse_test'], 3)} dans modeles/ contre {ligne_rmse[1]} dans le notebook 06. "
             "Rejouer le notebook 06 en entier."
         )
 
@@ -263,7 +263,7 @@ def notebooks_non_executes() -> list[str]:
 # ----------------------------------------------------------------------------------------
 
 def lire_resultats() -> dict[str, Any]:
-    """Tous les résultats dont les fichiers générés ont besoin, lus dans les notebooks, dans models/ et dans le CSV."""
+    """Tous les résultats dont les fichiers générés ont besoin, lus dans les notebooks, dans modeles/ et dans le CSV."""
     sources = {nom: lire_tableaux(nom) for nom in NOTEBOOKS_DES_RESULTATS}
     tables = {specification["cle"]: extraire(sources[specification["notebook"]], specification) for specification in TABLEAUX}
     modele = lire_modele()
@@ -308,7 +308,7 @@ def jour(horodatage: Any) -> str:
 
 
 def construire_synthese(resultats: dict[str, Any]) -> str:
-    """Texte de reports/synthese/synthese_resultats.md."""
+    """Texte de rapports/synthese/synthese_resultats.md."""
     tables: dict[str, Tableau] = resultats["tables"]
     modele = resultats["modele"]
     collecte = resultats["collecte"]
@@ -354,12 +354,12 @@ def construire_synthese(resultats: dict[str, Any]) -> str:
         lignes += [f"![{legende}](../figures/{fichier})", ""]
     lignes += ["## Sources", "", "Empreinte du texte et des sorties de chaque notebook au moment de la génération (elle change dès qu'un résultat change).", ""]
     lignes += [tableau_markdown(["Notebook", "Empreinte"], [[f"{nom}.ipynb", resultats["empreintes"][nom]] for nom in NOTEBOOKS])]
-    lignes += ["", "Pour tout régénérer après avoir rejoué des notebooks :", "", "```", "python reports/exporter_notebooks.py", "python scripts/generer_rapports.py", "```", ""]
+    lignes += ["", "Pour tout régénérer après avoir rejoué des notebooks :", "", "```", "python rapports/exporter_notebooks.py", "python scripts/generer_rapports.py", "```", ""]
     return "\n".join(lignes)
 
 
 def construire_json(resultats: dict[str, Any]) -> str:
-    """Texte de reports/synthese/metriques.json."""
+    """Texte de rapports/synthese/metriques.json."""
     collecte = resultats["collecte"]
     periode = collecte["periode"]
     contenu = {
@@ -432,7 +432,7 @@ def fichiers_obsoletes(fichiers: dict[Path, str]) -> list[Path]:
 
 def main(arguments: list[str] | None = None) -> int:
     analyseur = argparse.ArgumentParser(description="Génère les tableaux de performances et la synthèse des résultats à partir des notebooks.")
-    analyseur.add_argument("--sans-figures", action="store_true", help="ne pas remettre à jour reports/figures/")
+    analyseur.add_argument("--sans-figures", action="store_true", help="ne pas remettre à jour rapports/figures/")
     analyseur.add_argument("--verifier", action="store_true", help="n'écrire aucun fichier : indiquer seulement si tout est à jour")
     options = analyseur.parse_args(arguments)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
@@ -447,11 +447,11 @@ def main(arguments: list[str] | None = None) -> int:
     if options.verifier:
         obsoletes = fichiers_obsoletes(fichiers)
         if obsoletes:
-            print(f"{len(obsoletes)} fichier(s) de reports/synthese/ absent(s) ou périmé(s) : relancer python scripts/generer_rapports.py")
+            print(f"{len(obsoletes)} fichier(s) de rapports/synthese/ absent(s) ou périmé(s) : relancer python scripts/generer_rapports.py")
             for chemin in obsoletes:
                 print(f"  - {chemin_affiche(chemin)}")
             return 1
-        print(f"reports/synthese/ est à jour ({len(fichiers)} fichiers).")
+        print(f"rapports/synthese/ est à jour ({len(fichiers)} fichiers).")
         return 0
 
     for nom in notebooks_non_executes():
@@ -462,7 +462,7 @@ def main(arguments: list[str] | None = None) -> int:
     for chemin, texte in fichiers.items():
         if chemin in ecrits:
             ecrire_texte(chemin, texte)
-    print(f"reports/synthese/ : {len(ecrits)} fichier(s) écrit(s) ou mis à jour, {len(fichiers) - len(ecrits)} déjà à jour.")
+    print(f"rapports/synthese/ : {len(ecrits)} fichier(s) écrit(s) ou mis à jour, {len(fichiers) - len(ecrits)} déjà à jour.")
     return 0
 
 

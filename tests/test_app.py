@@ -1,10 +1,10 @@
 """
-test_app.py : vérifie l'application de prédiction (app/app.py) et son module de saisie (src/saisie.py).
+test_app.py : vérifie l'application de prédiction (application/app.py) et son module de saisie (sources/saisie.py).
 
 Les contrôles utilisent le modèle et la référence construits à partir des 100 observations de test_preparation_ml, enregistrés dans un
 dossier temporaire : ils fonctionnent partout et ne lisent ni le CSV réel ni le texte des commentaires. Un dernier contrôle lance
-l'application sur les fichiers réels du dossier models/ ; il est ignoré s'ils sont absents.
-L'interface est testée avec le test intégré de Streamlit (AppTest), qui exécute app/app.py sans navigateur.
+l'application sur les fichiers réels du dossier modeles/ ; il est ignoré s'ils sont absents.
+L'interface est testée avec le test intégré de Streamlit (AppTest), qui exécute application/app.py sans navigateur.
 """
 
 import ast
@@ -27,11 +27,11 @@ import pytest
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 sys.path.insert(0, str(RACINE / "tests"))
-sys.path.insert(0, str(RACINE / "app"))
+sys.path.insert(0, str(RACINE / "application"))
 
-import src.config as config  # noqa: E402
-from src.collecte import formater_decimal, formater_pourcentage  # noqa: E402
-from src.config import (  # noqa: E402
+import sources.config as config  # noqa: E402
+from sources.collecte import formater_decimal, formater_pourcentage  # noqa: E402
+from sources.config import (  # noqa: E402
     CODES_REPONSES,
     COLONNE_A_NOTE_ASSISTANCE,
     COLONNE_RECENCE_DERNIERE_COMMANDE,
@@ -40,9 +40,9 @@ from src.config import (  # noqa: E402
     MOIS_COHERENCE_COMMANDE,
     PLAGES_VALIDES,
 )
-from src.explicabilite import calculer_contributions, nom_variable  # noqa: E402
-from src.modelisation import charger_modele  # noqa: E402
-from src.saisie import (  # noqa: E402
+from sources.explicabilite import calculer_contributions, nom_variable  # noqa: E402
+from sources.modelisation import charger_modele  # noqa: E402
+from sources.saisie import (  # noqa: E402
     CLE_CONTACT_SERVICE_CLIENT,
     CLE_DATE_DERNIERE_COMMANDE,
     COLONNE_NOTE_ASSISTANCE,
@@ -66,9 +66,9 @@ from test_explicabilite import modele_et_donnees  # noqa: E402
 
 AUJOURDHUI = date(2026, 12, 7)
 MAE_DU_MODELE_DE_TEST = 0.4321  # valeur sans rapport avec la MAE réelle : elle prouve que l'application la lit dans le fichier du modèle
-FICHIER_APPLICATION = RACINE / "app" / "app.py"
-FICHIER_LANCEUR = RACINE / "app" / "lancer_app.bat"
-FICHIER_LANCEUR_PYTHON = RACINE / "app" / "lancer_app.py"
+FICHIER_APPLICATION = RACINE / "application" / "app.py"
+FICHIER_LANCEUR = RACINE / "application" / "lancer_app.bat"
+FICHIER_LANCEUR_PYTHON = RACINE / "application" / "lancer_app.py"
 
 
 def saisie_valide():
@@ -261,7 +261,7 @@ def test_valeurs_initiales():
 # ----------------------------------------------------------------------------------------
 
 def enregistrement_de_test(modifier=None):
-    """Dictionnaire du modèle enregistré et dictionnaire de la référence, comme les fichiers de models/ (modifiables avant les contrôles)."""
+    """Dictionnaire du modèle enregistré et dictionnaire de la référence, comme les fichiers de modeles/ (modifiables avant les contrôles)."""
     modele, variables, reference = ressources_de_test()
     modele_enregistre = {
         "nom_modele": "LogisticAT",
@@ -692,9 +692,9 @@ def test_application_au_demarrage():
 
 
 def test_application_reelle():
-    """L'application fonctionne avec le modèle et la référence réels de models/ (ignoré s'ils sont absents)."""
+    """L'application fonctionne avec le modèle et la référence réels de modeles/ (ignoré s'ils sont absents)."""
     if not (FICHIER_MODELE_NOTE.exists() and FICHIER_REFERENCE_EXPLICATION.exists()):
-        pytest.skip("IGNORÉ : application avec les fichiers réels (models/modele_note_satisfaction.joblib et reference_explication.joblib absents).")
+        pytest.skip("IGNORÉ : application avec les fichiers réels (modeles/modele_note_satisfaction.joblib et reference_explication.joblib absents).")
     st.cache_resource.clear()
     modele_enregistre = charger_modele(FICHIER_MODELE_NOTE)
     reference = joblib.load(FICHIER_REFERENCE_EXPLICATION)["reference"]
@@ -717,13 +717,13 @@ def test_lanceur():
     contenu = FICHIER_LANCEUR.read_bytes()
     assert b"\r\n" in contenu and b"\n" not in contenu.replace(b"\r\n", b""), "Fins de ligne Windows (CRLF) partout."
     texte = contenu.decode("ascii")
-    for attendu in ["cd /d", "py -3 app\\lancer_app.py", "python app\\lancer_app.py", "pause"]:
+    for attendu in ["cd /d", "py -3 application\\lancer_app.py", "python application\\lancer_app.py", "pause"]:
         assert attendu in texte, f"Le lanceur doit contenir : {attendu}"
     attributs = (RACINE / ".gitattributes").read_text(encoding="utf-8").splitlines()
     assert "*.bat text eol=crlf" in attributs, ".gitattributes : le .bat garde ses fins de ligne Windows après un clone."
 
     # Lanceur Python : uniquement la bibliothèque standard, et sans effet à l'importation.
-    assert FICHIER_LANCEUR_PYTHON.exists(), "app/lancer_app.py existe."
+    assert FICHIER_LANCEUR_PYTHON.exists(), "application/lancer_app.py existe."
     import lancer_app
 
     assert lancer_app.RACINE == RACINE and lancer_app.FICHIER_APPLICATION == FICHIER_APPLICATION
@@ -735,8 +735,8 @@ def test_lanceur():
     assert lancer_app.avertissement_python((3, 14, 0)) != "" and lancer_app.avertissement_python((3, 13, 1)) == "", "Avertissement après 3.13."
     with tempfile.TemporaryDirectory() as dossier:
         dossier = Path(dossier)
-        assert lancer_app.fichiers_manquants(dossier) == lancer_app.FICHIERS_DU_MODELE, "Tout est signalé quand models/ est vide."
-        (dossier / "models").mkdir()
+        assert lancer_app.fichiers_manquants(dossier) == lancer_app.FICHIERS_DU_MODELE, "Tout est signalé quand modeles/ est vide."
+        (dossier / "modeles").mkdir()
         (dossier / lancer_app.FICHIERS_DU_MODELE[0]).write_bytes(b"x")
         assert lancer_app.fichiers_manquants(dossier) == lancer_app.FICHIERS_DU_MODELE[1:], "Seul le fichier absent est signalé."
         (dossier / lancer_app.FICHIERS_DU_MODELE[1]).write_bytes(b"x")
@@ -757,18 +757,18 @@ def test_lanceur():
     for ligne in ["pandas>=3.1,<3.2", "numpy>=2.5,<2.6", "scikit-learn>=1.9,<1.10", "mord==0.7"]:
         assert ligne in exigences.splitlines(), f"requirements.txt doit contenir : {ligne}"
     readme = (RACINE / "README.md").read_text(encoding="utf-8")
-    for attendu in ["app\\lancer_app.bat", "python app/lancer_app.py", "n'est **pas nécessaire**", "models/modele_note_satisfaction.joblib"]:
+    for attendu in ["application\\lancer_app.bat", "python application/lancer_app.py", "n'est **pas nécessaire**", "modeles/modele_note_satisfaction.joblib"]:
         assert attendu in readme, f"Le README doit contenir : {attendu}"
-    # Captures d'écran du README : trois images PNG dans app/screenshots/, affichées par le README (chemins relatifs, lisibles sur GitHub).
+    # Captures d'écran du README : trois images PNG dans application/screenshots/, affichées par le README (chemins relatifs, lisibles sur GitHub).
     for nom, legende in [("formulaire", "Formulaire de saisie"), ("prediction", "Résultat de la prédiction"), ("explicabilite", "Explications SHAP")]:
-        image = RACINE / "app" / "screenshots" / f"{nom}.png"
+        image = RACINE / "application" / "screenshots" / f"{nom}.png"
         assert image.exists(), f"Capture manquante : {image.name}"
         contenu = image.read_bytes()
         assert contenu[:8] == b"\x89PNG\r\n\x1a\n", f"{image.name} n'est pas un fichier PNG."
         assert 20_000 < len(contenu) < 2_000_000, f"{image.name} : taille inattendue ({len(contenu)} octets)."
-        assert f"![{legende}](app/screenshots/{nom}.png)" in readme, f"Le README doit afficher app/screenshots/{nom}.png."
+        assert f"![{legende}](application/screenshots/{nom}.png)" in readme, f"Le README doit afficher application/screenshots/{nom}.png."
 
-    # L'application ne lit que models/ : le fichier brut n'est jamais ouvert (il n'est pas dans Git).
+    # L'application ne lit que modeles/ : le fichier brut n'est jamais ouvert (il n'est pas dans Git).
     application = FICHIER_APPLICATION.read_text(encoding="utf-8")
     assert "metriques_test" in application and "0,620" not in application and "0.620" not in application, (
         "La MAE est lue dans le fichier du modèle, pas écrite en dur dans l'application."

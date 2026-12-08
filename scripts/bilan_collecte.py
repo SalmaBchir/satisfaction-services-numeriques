@@ -6,8 +6,8 @@ Le bilan est calculé par `calculer_bilan_collecte` (il renvoie des valeurs, rie
 sont dans tests/test_collecte.py ; ce script vérifie, lui, les conditions de la collecte sur le fichier de données.
 
 Utilisation, depuis le dossier du projet, avec l'environnement du projet :
-    python scripts/bilan_collecte.py                              (fichier brut : data/raw/soumissions_brutes.csv ; à défaut, la copie anonymisée)
-    python scripts/bilan_collecte.py data/raw/soumissions_anonymisees.csv
+    python scripts/bilan_collecte.py                              (fichier brut : donnees/raw/soumissions_brutes.csv ; à défaut, la copie anonymisée)
+    python scripts/bilan_collecte.py donnees/raw/soumissions_anonymisees.csv
 
 Code de sortie : 0 si toutes les conditions de la collecte sont respectées, 1 sinon, 2 si le fichier est introuvable.
 """
@@ -20,7 +20,7 @@ from typing import Any
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
-from src.collecte import (  # noqa: E402
+from sources.collecte import (  # noqa: E402
     bilan_diversite,
     bilan_taille_collecte,
     charger_soumissions_brutes,
@@ -29,11 +29,11 @@ from src.collecte import (  # noqa: E402
     periode_collecte,
     renommer_colonnes_dataframe,
 )
-from src.config import FICHIER_SOUMISSIONS_BRUTES  # noqa: E402
+from sources.config import FICHIER_SOUMISSIONS_BRUTES  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-FICHIER_ANONYMISE = RACINE / "data" / "raw" / "soumissions_anonymisees.csv"
+FICHIER_ANONYMISE = RACINE / "donnees" / "raw" / "soumissions_anonymisees.csv"
 
 
 def calculer_bilan_collecte(fichier: Path | str) -> dict[str, Any]:
@@ -158,7 +158,7 @@ def main(arguments: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
     fichier = choisir_fichier(sys.argv[1:] if arguments is None else arguments)
     if fichier is None or not fichier.exists():
-        print(f"Fichier absent : {fichier or Path(FICHIER_SOUMISSIONS_BRUTES)}. Indiquer un CSV : python scripts/bilan_collecte.py data/raw/soumissions_anonymisees.csv")
+        print(f"Fichier absent : {fichier or Path(FICHIER_SOUMISSIONS_BRUTES)}. Indiquer un CSV : python scripts/bilan_collecte.py donnees/raw/soumissions_anonymisees.csv")
         return 2
     return 0 if afficher_bilan_collecte(fichier) else 1
 

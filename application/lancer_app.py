@@ -1,13 +1,13 @@
 """
 lancer_app.py : lance l'application de prédiction sur n'importe quel poste (Windows, macOS, Linux), sans préparation manuelle.
 
-Commande : python app/lancer_app.py   (sous Windows : double-clic sur app\\lancer_app.bat)
+Commande : python application/lancer_app.py   (sous Windows : double-clic sur application\\lancer_app.bat)
 
 Le script s'occupe de tout, y compris au premier lancement :
-  1. il vérifie la version de Python et la présence du modèle et de la référence de l'explication (dossier models/) ;
+  1. il vérifie la version de Python et la présence du modèle et de la référence de l'explication (dossier modeles/) ;
   2. il crée l'environnement .venv s'il n'existe pas, puis y installe requirements.txt si une bibliothèque manque ;
   3. il démarre l'application Streamlit et ouvre le navigateur dès qu'elle répond.
-Le fichier brut des réponses (data/raw/soumissions_brutes.csv) n'est pas nécessaire : l'application ne lit que le dossier models/.
+Le fichier brut des réponses (donnees/raw/soumissions_brutes.csv) n'est pas nécessaire : l'application ne lit que le dossier modeles/.
 Ce script n'utilise que la bibliothèque standard de Python : il fonctionne avant l'installation des autres bibliothèques.
 """
 
@@ -24,11 +24,11 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 DOSSIER_VENV = RACINE / ".venv"
 FICHIER_EXIGENCES = RACINE / "requirements.txt"
-FICHIER_APPLICATION = RACINE / "app" / "app.py"
+FICHIER_APPLICATION = RACINE / "application" / "app.py"
 
 PYTHON_MINIMAL = (3, 12)  # numpy et shap, dans les versions de requirements.txt, ne s'installent pas avec un Python plus ancien
 PYTHON_DERNIERE_VERSION_TESTEE = (3, 13)
-FICHIERS_DU_MODELE = ["models/modele_note_satisfaction.joblib", "models/reference_explication.joblib"]
+FICHIERS_DU_MODELE = ["modeles/modele_note_satisfaction.joblib", "modeles/reference_explication.joblib"]
 BIBLIOTHEQUES = ["streamlit", "shap", "mord", "sklearn", "pandas", "numpy", "scipy", "matplotlib", "joblib"]
 PORT_INITIAL = 8501
 NB_PORTS_ESSAYES = 20
@@ -53,7 +53,7 @@ def avertissement_python(version):
 
 
 def fichiers_manquants(racine=RACINE):
-    """Liste les fichiers du modèle et de la référence de l'explication absents du dossier models/."""
+    """Liste les fichiers du modèle et de la référence de l'explication absents du dossier modeles/."""
     return [fichier for fichier in FICHIERS_DU_MODELE if not (Path(racine) / fichier).exists()]
 
 

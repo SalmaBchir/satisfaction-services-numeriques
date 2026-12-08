@@ -1,5 +1,5 @@
 """
-test_config.py : vérifie la cohérence de src/config.py.
+test_config.py : vérifie la cohérence de sources/config.py.
 """
 
 import csv
@@ -14,7 +14,7 @@ import pytest
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
-from src.config import (  # noqa: E402
+from sources.config import (  # noqa: E402
     BORNES_TRANCHES_AGE,
     BORNES_TRANCHES_RECENCE_JOURS,
     CODES_REPONSES,
@@ -531,7 +531,7 @@ def test_parametres_modelisation():
 
 
 def test_configuration():
-    """Vérifie la cohérence des paramètres définis dans src/config.py."""
+    """Vérifie la cohérence des paramètres définis dans sources/config.py."""
 
     # Vérification du nombre et de l'unicité des colonnes du DataFrame
     assert NB_COLONNES_ATTENDU == 26, (

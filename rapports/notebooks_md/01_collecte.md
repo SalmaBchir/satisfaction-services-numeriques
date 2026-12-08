@@ -1,4 +1,4 @@
-<!-- Export de 01_collecte.ipynb sans le code. Empreinte du notebook : 6ae7e8636109a1a9. -->
+<!-- Export de 01_collecte.ipynb sans le code. Empreinte du notebook : 689d7b5d828c824c. -->
 # 01 – Collecte et chargement des données brutes
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -23,7 +23,7 @@ Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame brut** non plus
 
 ## 1. Importer le fichier CSV des données brutes
 
-`src/collecte.py` lit le CSV, vérifie sa structure (nombre, ordre et conformité des en-têtes avec le questionnaire diffusé), renomme les colonnes du DataFrame avec des noms courts et convertit les variables temporelles au format datetime. En cas d'anomalie dans la structure du CSV, le chargement s'arrête avec un message précisant le problème.
+`sources/collecte.py` lit le CSV, vérifie sa structure (nombre, ordre et conformité des en-têtes avec le questionnaire diffusé), renomme les colonnes du DataFrame avec des noms courts et convertit les variables temporelles au format datetime. En cas d'anomalie dans la structure du CSV, le chargement s'arrête avec un message précisant le problème.
 
 Le CSV est lu **entièrement en texte**, sans conversion automatique des types : toutes les colonnes du DataFrame sont d'abord des chaînes de caractères, et seules les cellules vides du CSV deviennent des valeurs manquantes (NaN) dans le DataFrame.
 

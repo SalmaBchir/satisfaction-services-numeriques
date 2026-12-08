@@ -1,8 +1,8 @@
 """
-test_nettoyage.py : vérifie le fonctionnement de src/nettoyage.py.
+test_nettoyage.py : vérifie le fonctionnement de sources/nettoyage.py.
 
 Les contrôles sur des cas construits fonctionnent partout.
-Ceux sur le CSV réel ne sont lancés que si data/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
+Ceux sur le CSV réel ne sont lancés que si donnees/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
 """
 
 import sys
@@ -16,19 +16,19 @@ sys.path.insert(0, str(RACINE))
 
 from test_collecte import dataframe_renomme, exiger_dataframe_inchange, exiger_erreur  # noqa: E402
 
-from src.collecte import (  # noqa: E402
+from sources.collecte import (  # noqa: E402
     charger_soumissions_brutes,
     convertir_dates,
     formater_pourcentage,
     renommer_colonnes_dataframe,
 )
-from src.config import (  # noqa: E402
+from sources.config import (  # noqa: E402
     FICHIER_SOUMISSIONS_BRUTES,
     NOMS_COLONNES_DATAFRAME,
     VARIABLES_FACULTATIVES,
     VARIABLES_TEXTUELLES,
 )
-from src.exploration_initiale import (  # noqa: E402
+from sources.exploration_initiale import (  # noqa: E402
     LIBELLES_INCOHERENCES,
     detecter_donnees_personnelles,
     detecter_doublons,
@@ -36,7 +36,7 @@ from src.exploration_initiale import (  # noqa: E402
     lister_doublons_a_retirer,
     synthese_anomalies,
 )
-from src.nettoyage import (  # noqa: E402
+from sources.nettoyage import (  # noqa: E402
     ACTION_MASQUAGE,
     ACTION_RETRAIT,
     ACTION_NEUTRALISATION,
