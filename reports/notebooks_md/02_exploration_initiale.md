@@ -1,4 +1,4 @@
-<!-- Export de 02_exploration_initiale.ipynb sans le code. Empreinte du notebook : 482bdf40552adcd0. -->
+<!-- Export de 02_exploration_initiale.ipynb sans le code. Empreinte du notebook : 1a7ff9701480bee2. -->
 # 02 – Exploration initiale des données brutes
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -228,7 +228,7 @@ Une **anomalie** est une valeur ou une observation qui contredit le questionnair
 
 ### 2.1 Repérer les valeurs manquantes non autorisées
 
-Une cellule vide du CSV dans une question **obligatoire** est une **anomalie** : le questionnaire exigeait une réponse.
+Une cellule vide du CSV est une **anomalie** dans une question **obligatoire** : le questionnaire exigeait une réponse. Elle est permise dans une question facultative.
 
     Valeurs manquantes non autorisées : 0, dans 0 colonne(s) du DataFrame.
 

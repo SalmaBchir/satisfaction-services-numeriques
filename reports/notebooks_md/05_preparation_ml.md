@@ -1,4 +1,4 @@
-<!-- Export de 05_preparation_ml.ipynb sans le code. Empreinte du notebook : 94661312c6a93d90. -->
+<!-- Export de 05_preparation_ml.ipynb sans le code. Empreinte du notebook : 38489d095466c2ec. -->
 # 05 – Préparation des données pour le machine learning
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -31,7 +31,7 @@ Sauf mention contraire, les constats portent sur les 500 lignes de données.
 | **Variable cible complémentaire** : satisfaction élevée (note supérieure ou égale à 4) ou faible à modérée (`SEUIL_SATISFACTION` = 4). | Les classes sont déséquilibrées : 365 observations (73,0 %) pour la satisfaction élevée et 135 (27,0 %) pour l'autre classe. |
 | **Colonnes exclues des variables explicatives** : `satisfaction_globale`, `horodateur`, `intention_reutilisation`. | `satisfaction_globale` est la variable à prédire ; `horodateur` indique le moment de la soumission ; `intention_reutilisation`, renseignée dans le même questionnaire, est étroitement associée à la satisfaction globale (corrélation de Spearman : 0,63) et fournirait au modèle une information très proche de la cible. |
 | **Commentaires** : seuls des indicateurs de thèmes sont retenus, pas le texte brut. | Les commentaires sont facultatifs (321 observations sur 500 en comportent au moins un). Les indicateurs sont plus synthétiques et interprétables que le texte brut, dont l'exploitation serait peu adaptée à cet effectif. |
-| **Trois scénarios emboîtés** : **A** (11 variables) regroupe le profil du répondant (âge, statut professionnel, zone de résidence, aisance numérique, abonnement Amazon Prime) et son usage d'Amazon (appareil le plus utilisé, fréquence d'utilisation, nombre de commandes et nombre de commandes ayant posé un problème sur 12 mois, durée d'une visite, récence de la dernière commande) ; **B** (22 variables) ajoute à **A** les neuf notes de la grille d'évaluation, la note du service client (`note_assistance`, question facultative posée à ceux qui ont déjà contacté le service client) et l'indicateur de recours au service client (`a_note_assistance`, « oui » quand cette note est renseignée) ; **C** ajoute à **B** les indicateurs de thèmes des commentaires suffisamment fréquents (11 sur 24 candidats sur les 350 observations d'apprentissage). | Cette progression mesure l'apport des évaluations du service étudié (B) puis des commentaires (C). **A** ne constitue pas un véritable scénario d'anticipation : toutes les informations proviennent du même questionnaire, et les questions sur les usages sont posées après celle sur la satisfaction globale. |
+| **Trois scénarios emboîtés** : A (11 variables), B (22 variables) et C (33 variables), détaillés dans le tableau après celui-ci. | Cette progression mesure l'apport des évaluations du service étudié (B) puis des commentaires (C). **A** ne constitue pas un véritable scénario d'anticipation : toutes les informations proviennent du même questionnaire, et les questions sur les usages sont posées après celle sur la satisfaction globale. |
 | **Indicateurs de thèmes** : les douze thèmes de l'analyse descriptive, identifiés par mots-clés, donnent chacun deux indicateurs (présence dans les « points forts », présence dans les « points faibles »). Seuls ceux présents dans au moins 10 observations sur 350 sont retenus, sélection répétée dans chaque pli de validation croisée. | Un indicateur rare donne peu d'exemples au modèle. La sélection se fait uniquement sur les données d'ajustement de chaque pli, sans utiliser les données réservées à la validation. |
 | **Encodage** : one-hot pour les variables nominales ; encodage ordinal **et** one-hot pour `zone_residence` et `frequence_utilisation`. | Les niveaux de ces deux variables sont ordonnés, sans garantie d'écarts égaux : la modélisation comparera les deux encodages. |
 | **Valeurs manquantes** : remplacées par la médiane pour le nombre de commandes, le nombre de problèmes et la récence de la dernière commande. | Elles sont peu nombreuses (respectivement 9, 5 et 11) et la médiane est moins sensible aux valeurs extrêmes que la moyenne. |
@@ -41,6 +41,12 @@ Sauf mention contraire, les constats portent sur les 500 lignes de données.
 | **Aucun regroupement de réponses**, pas de tranches d'âge, aucune réduction de dimension. | Chaque modalité du statut, de la zone, de l'abonnement, de l'appareil et de la fréquence d'utilisation a été choisie au moins 63 fois : regrouper n'est pas justifié, et garder les variables séparées facilite l'interprétation. |
 | **Critères principaux de comparaison** : erreur absolue moyenne (MAE) pour la note de satisfaction globale ; exactitude équilibrée pour les configurations de classification candidates. | La MAE mesure l'écart moyen entre notes prédites et réelles, en points sur l'échelle de 1 à 5. L'exactitude équilibrée évite de favoriser la classe majoritaire : prédire toujours « satisfaction élevée » donnerait 73,0 % d'exactitude classique, mais 50 % d'exactitude équilibrée. |
 | **Critères complémentaires** : RMSE pour la note ; précision, rappel et F1 pour les erreurs de classification, aussi calculés pour le niveau de satisfaction déduit de la note prédite. | La RMSE pénalise davantage les erreurs importantes que la MAE. La précision, le rappel et le F1 évaluent mieux la détection de la classe « faible à modérée », minoritaire. |
+
+| Scénario | Variables | Contenu |
+|:---:|:---:|---|
+| **A** | 11 | 5 caractéristiques du répondant (âge, statut professionnel, zone de résidence, aisance numérique, abonnement Amazon Prime) et 6 variables sur son usage d'Amazon (appareil le plus utilisé, fréquence d'utilisation, nombre de commandes sur 12 mois, nombre de commandes ayant posé un problème sur 12 mois, durée d'une visite, récence de la dernière commande). |
+| **B** | 22 | Les 11 variables de A, plus les 9 notes de la grille d'évaluation, la note du service client (`note_assistance`, question facultative posée à ceux qui ont déjà contacté le service client) et le recours ou non au service client (`a_note_assistance`, « oui » quand cette note est renseignée). |
+| **C** | 33 | Les 22 variables de B, plus 11 indicateurs de thèmes des commentaires gardés parmi les 24 candidats (indicateurs présents dans au moins 10 des 350 observations d'apprentissage ; sélection refaite à chaque entraînement). |
 
 Tout ce qui s'apprend sur les données (médianes, minimums et maximums, indicateurs de thèmes gardés) est appris sur le **jeu d'apprentissage seul** (pendant la validation croisée, sur la partie d'apprentissage de chaque pli). Après le découpage, le jeu de test ne sert qu'à la fin. L'analyse descriptive a toutefois porté sur les 500 observations, avant le découpage, et a orienté certains choix de préparation : le jeu de test n'est pas entièrement indépendant de ces choix exploratoires.
 
@@ -170,9 +176,14 @@ Cinq éléments ont guidé le choix des modèles à comparer : un effectif d'app
 
 ## 4. Sélectionner les indicateurs de thèmes des commentaires
 
-Les douze thèmes de l'analyse descriptive donnent 24 indicateurs candidats : un pour les commentaires « points forts » et un pour les commentaires « points faibles » de chaque thème.
+Les douze thèmes de l'analyse descriptive donnent 24 indicateurs candidats : un pour les commentaires « points forts » et un pour les commentaires « points faibles » de chaque thème. Un indicateur est gardé s'il est présent dans au moins 10 observations sur 350.
 
-Un indicateur est retenu s'il est présent dans au moins 10 observations sur 350. Cette règle est appliquée dans chaque pli de validation croisée, sur les seules données d'apprentissage du pli, puis les indicateurs retenus sont appliqués à la partie de validation. Pour le modèle final, la sélection est effectuée sur les 350 observations d'apprentissage avant d'être appliquée au jeu de test. Le tableau montre ce que la règle donne sur ces 350 observations.
+| Situation | Indicateurs choisis sur | Sélection appliquée à |
+|---|---|---|
+| Chaque pli de la validation croisée | la partie d'apprentissage du pli | la partie de validation du pli |
+| Modèle final | les 350 observations d'apprentissage | le jeu de test |
+
+Le tableau suivant montre ce que la règle donne sur les 350 observations d'apprentissage.
 
 
 <table border="1" class="dataframe">
@@ -280,17 +291,19 @@ Un indicateur est retenu s'il est présent dans au moins 10 observations sur 350
     (11 variables du scénario A + 11 variables ajoutées par le scénario B + 11 indicateurs retenus sur 24).
 
 
-Deux limites :
+**Limites de la sélection des indicateurs de thèmes**
 
-- la grille de thèmes et les mots-clés ont été établis après lecture de tous les commentaires du jeu de données, y compris ceux du jeu de test. La sélection par pli ne corrige pas cette limite : les résultats du scénario C peuvent être légèrement favorisés. Les scénarios A et B ne sont pas concernés par cette limite ;
-- le scénario C ne mesure que les thèmes repérés par mots-clés, pas tout ce que disent les commentaires.
-
-## 5. Préparer les variables
+| Limite | Conséquence |
+|---|---|
+| La grille de thèmes et les mots-clés ont été établis après lecture de tous les commentaires du jeu de données, y compris ceux du jeu de test. | La sélection par pli ne corrige pas cette limite : les résultats du scénario C peuvent être légèrement favorisés. Les scénarios A et B ne sont pas concernés. |
+| Le scénario C ne mesure que les thèmes repérés par mots-clés. | Il ne reflète pas tout ce que disent les commentaires. |
 
 ### 5.1 Compléter les valeurs manquantes
 
-- Les valeurs manquantes des variables `nombre_commandes_12_mois`, `nombre_problemes_12_mois`, `recence_derniere_commande_jours` reçoivent la médiane du jeu d'apprentissage.
-- La note du service client `note_assistance` non renseignée reçoit 0, une valeur hors de l'échelle de 1 à 5.
+| Variable | Règle de remplacement | Raison |
+|---|---|---|
+| `nombre_commandes_12_mois`, `nombre_problemes_12_mois`, `recence_derniere_commande_jours` | Médiane du jeu d'apprentissage | La médiane est moins sensible aux valeurs extrêmes que la moyenne. La même médiane sert pour le jeu de test : aucune médiane n'est recalculée sur lui. |
+| `note_assistance` non renseignée | 0 | Valeur hors de l'échelle de 1 à 5 : elle marque l'absence de note, et `a_note_assistance` évite qu'elle soit lue comme une note très basse. |
 
 
 <table border="1" class="dataframe">
@@ -338,9 +351,10 @@ Deux limites :
 
 ### 5.2 Encoder les variables qualitatives
 
-**Trois variables sont encodées en one-hot seulement** : `statut_professionnel`, `abonnement` et `equipement_numerique`. Leurs modalités n'ont pas d'ordre naturel : leur donner un nombre reviendrait à inventer un ordre.
-
-**Deux variables sont préparées avec les deux encodages** : `zone_residence` (rural, ville moyenne, grande ville) et `frequence_utilisation`. Leurs modalités sont ordonnées, mais rien ne garantit que l'écart est le même entre deux niveaux successifs : aucun des deux encodages n'est sûr d'être le meilleur.
+| Variables | Encodage préparé | Raison |
+|---|---|---|
+| `statut_professionnel`, `abonnement`, `equipement_numerique` | One-hot seulement | Leurs modalités n'ont pas d'ordre naturel : leur donner un nombre reviendrait à inventer un ordre. |
+| `zone_residence`, `frequence_utilisation` | Ordinal **et** one-hot | Leurs modalités sont ordonnées, mais rien ne garantit que l'écart est le même entre deux niveaux successifs : aucun des deux encodages n'est sûr d'être le meilleur. |
 
 | Encodage | Avantage | Inconvénient |
 |---|---|---|
@@ -408,9 +422,12 @@ Le choix se fera à la modélisation, en comparant les deux sur le jeu d'apprent
 
 ### 5.3 Réduire l'asymétrie des variables quantitatives
 
-La transformation `log(1 + x)` s'applique à **quatre variables** : le nombre de commandes, la durée des sessions, le nombre de problèmes et la récence de la dernière commande. Chacune a surtout des valeurs petites et quelques valeurs très grandes : en apprentissage, la durée d'une session a pour médiane 10 minutes et pour maximum 480. Ces valeurs très grandes sont plausibles et conservées, mais elles pèsent fortement dans les modèles linéaires (Ridge, régressions logistiques) et écrasent les autres valeurs lors de la mise à l'échelle qui suit.
-
-Le logarithme rapproche les grandes valeurs sans les supprimer ; le « + 1 » permet de garder les valeurs égales à 0, pour lesquelles le logarithme n'existe pas. L'âge, moins étiré (asymétrie de 1,0), et les notes de 1 à 5, qui sont bornées, ne sont pas transformés.
+| Point | Choix |
+|---|---|
+| Variables transformées par `log(1 + x)` | Le nombre de commandes, la durée des sessions, le nombre de problèmes et la récence de la dernière commande. |
+| Pourquoi | Chacune a surtout des valeurs petites et quelques valeurs très grandes : en apprentissage, la durée d'une session a pour médiane 10 minutes et pour maximum 480. Ces valeurs très grandes sont plausibles et conservées, mais elles pèsent fortement dans les modèles linéaires (Ridge, régressions logistiques) et écrasent les autres valeurs lors de la mise à l'échelle qui suit. |
+| Effet du logarithme | Il rapproche les grandes valeurs sans les supprimer. Le « + 1 » permet de garder les valeurs égales à 0, pour lesquelles le logarithme n'existe pas. |
+| Variables non transformées | L'âge, moins étiré (asymétrie de 1,0), et les notes de 1 à 5, qui sont bornées. |
 
 
 <table border="1" class="dataframe">
@@ -593,7 +610,7 @@ Cette section permet de contrôler les trois scénarios avec les deux encodages 
 </table>
 
 
-Les six préparations conservent les 350 observations d'apprentissage et les 150 observations de test, sans valeur manquante. La plus large comporte 42 colonnes pour 350 observations d'apprentissage, ce qui justifie de privilégier des modèles dont la complexité est maîtrisée.
+**Lecture.** Aucune préparation ne laisse de valeur manquante. Dans le cas le plus large (scénario C, encodage one-hot), il y a à peine 8 observations d'apprentissage par colonne : ce rapport justifie de privilégier des modèles dont la complexité est maîtrisée.
 
     Prochaine étape : le notebook 06 compare les modèles candidats sur les trois scénarios et vérifie leur généralisation avant de déterminer lesquels peuvent être retenus.
 

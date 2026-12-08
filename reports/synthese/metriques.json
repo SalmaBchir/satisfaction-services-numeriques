@@ -2,12 +2,12 @@
   "genere_par": "scripts/generer_rapports.py",
   "empreintes_des_notebooks": {
     "01_collecte": "6ae7e8636109a1a9",
-    "02_exploration_initiale": "482bdf40552adcd0",
+    "02_exploration_initiale": "1a7ff9701480bee2",
     "03_nettoyage": "5b15db6e244a22e3",
-    "04_analyse_descriptive": "ee29480a6141bf11",
-    "05_preparation_ml": "94661312c6a93d90",
-    "06_modelisation": "9385dc385d0cf500",
-    "07_explicabilite": "8344726d1de6fa32"
+    "04_analyse_descriptive": "9e4ce8ce920056eb",
+    "05_preparation_ml": "38489d095466c2ec",
+    "06_modelisation": "045e01eeffd79d68",
+    "07_explicabilite": "02d8e9f126d1ff26"
   },
   "collecte": {
     "fichier": "soumissions_anonymisees.csv",

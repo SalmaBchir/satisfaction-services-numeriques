@@ -1,4 +1,4 @@
-<!-- Export de 04_analyse_descriptive.ipynb sans le code. Empreinte du notebook : ee29480a6141bf11. -->
+<!-- Export de 04_analyse_descriptive.ipynb sans le code. Empreinte du notebook : 9e4ce8ce920056eb. -->
 # 04 – Analyse descriptive
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -960,14 +960,7 @@ Cette section vérifie si les neuf critères se ressemblent entre eux : des crit
 
 ## 7. Comparer la satisfaction globale selon le profil des répondants
 
-Cette section vérifie si la part de satisfaction élevée change d'un groupe de répondants à l'autre selon les variables de profil (`VARIABLES_PROFIL`, `config.py`) : âge (en tranches), statut professionnel, zone de résidence, aisance numérique (une ligne par note de 1 à 5) et abonnement.
-
-Chaque groupe est présenté avec :
-
-- l'**effectif du groupe** ;
-- la **médiane de la note de satisfaction globale** du groupe ;
-- sa **part en satisfaction élevée** (notes de 4 à 5) et sa **part en satisfaction faible à modérée** (notes de 1 à 3), calculées sur les observations du groupe (elles font 100 %) ;
-- la mention « oui » ou « non » de la dernière colonne : le groupe est-il **comparable** ?
+Cette section vérifie si la part de satisfaction élevée change d'un groupe de répondants à l'autre selon les variables de profil (`VARIABLES_PROFIL`, `config.py`) : âge (en tranches), statut professionnel, zone de résidence, aisance numérique (une ligne par note de 1 à 5) et abonnement. Les deux parts d'un groupe (satisfaction élevée : notes de 4 à 5 ; faible à modérée : notes de 1 à 3) sont calculées sur ses observations : elles font 100 %.
 
 Un groupe de moins de 30 observations (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES` = 30, `config.py`) est trop petit pour que sa part de satisfaction élevée soit comparée à celle des autres groupes. Il reste dans le tableau avec « non » dans la colonne « Groupe comparable ? », et sa barre est en bleu clair dans le graphique. Le trait pointillé indique la part de satisfaction élevée de l'ensemble des répondants.
 
@@ -2600,12 +2593,13 @@ Un thème cité dans peu de commentaires donne un groupe trop petit pour être c
 
 ### 11.5 Examiner la complémentarité des commentaires avec les informations du questionnaire
 
-Cette section repère les thèmes des commentaires déjà renseignés par une question du questionnaire (note de 1 à 5, nombre de commandes, abonnement…) et ceux que seuls les commentaires apportent. Le tableau donne, pour chaque thème :
+Cette section repère les thèmes des commentaires déjà renseignés par une question du questionnaire (note de 1 à 5, nombre de commandes, abonnement…) et ceux que seuls les commentaires apportent. La couverture est évaluée en comparant la définition du thème aux questions posées. Dans le tableau, la part des commentaires qui abordent un thème réunit points forts et points faibles (un commentaire compte pour un).
 
-- le rappel de sa définition ;
-- la part des commentaires qui l'abordent, points forts et points faibles réunis (un commentaire compte pour un) ;
-- s'il est couvert par le questionnaire, en comparant la définition du thème aux questions posées : **Oui** si chaque aspect de la définition est mesuré par au moins une question (même mêlée à d'autres sujets), **Oui en partie** si au moins un aspect n'est mesuré par aucune question, **Non** si aucune question ne porte sur le thème ;
-- ce qui est couvert et par quelle question, puis ce qui ne l'est pas.
+| Couvert par le questionnaire ? | Signification |
+|---|---|
+| **Oui** | Chaque aspect de la définition du thème est mesuré par au moins une question (même mêlée à d'autres sujets). |
+| **Oui en partie** | Au moins un aspect de la définition n'est mesuré par aucune question. |
+| **Non** | Aucune question ne porte sur le thème. |
 
 
 <table border="1" class="dataframe">
@@ -3219,13 +3213,6 @@ Trois règles de lecture :
 
 ### 12.2 Résumer la relation de chaque variable candidate avec la satisfaction globale
 
-Le tableau récapitulatif donne, pour chaque variable candidate :
-
-- la **famille** (profil, usage, évaluations de la grille ou assistance) et le **type** de la variable ;
-- l'**effectif concerné** et le **nombre de valeurs manquantes** de la variable ;
-- la **mesure** utilisée (corrélation de Spearman, ou écart de satisfaction élevée entre groupes) ;
-- l'**association observée** : force et sens de la corrélation, ou plus grand écart entre deux groupes comparables.
-
 Une corrélation **non calculable** vient d'une variable constante (tous les répondants ont la même valeur) ou d'un effectif insuffisant. Les variables sont présentées dans l'ordre des familles, **pas du plus fort au plus faible** : l'ordre n'est pas un classement de leur intérêt pour la modélisation. Le graphique trace les corrélations de Spearman (bleu : sens positif, rouge : sens négatif) ; les traits pointillés marquent les seuils indicatifs de force.
 
 
@@ -3711,9 +3698,16 @@ Quatre précautions de lecture :
 **14 variables sur 22 testées** ont une association distincte du hasard (p-value corrigée inférieure à 0,05).
 
 
-**Résultat.** 14 des 22 variables candidates ont une association distincte du hasard : les neuf critères de la grille d'évaluation, la note du service client (`note_assistance`), le nombre de problèmes des 12 derniers mois, le nombre de commandes des 12 derniers mois, la fréquence d'utilisation et la récence de la dernière commande. Les huit autres ne se distinguent pas du hasard : les cinq variables de profil (âge, statut professionnel, zone de résidence, aisance numérique, abonnement), l'équipement numérique, la durée de session et la présence d'une note du service client (`a_note_assistance`).
+**Résultat.** 14 des 22 variables candidates ont une association distincte du hasard.
 
-Toutes les associations distinctes du hasard sont faibles à modérées (corrélation de Spearman de 0,10 à 0,49 en valeur absolue). Celles de la fréquence d'utilisation et de la récence de la dernière commande passent le seuil de justesse (p-values corrigées de 0,033 et 0,036) : elles sont à lire avec prudence. Ce test confirme que les neuf critères de la grille et la note du service client sont liés à la satisfaction globale, ce que la modélisation exploite ; il ne remplace ni la validation croisée ni le jeu de test pour juger de l'apport des variables à la prédiction.
+| Famille | Associations distinctes du hasard |
+|---|---|
+| Profil | 0 sur 5 |
+| Usage | 4 sur 6 : nombre de problèmes, nombre de commandes, fréquence d'utilisation et récence de la dernière commande (l'équipement numérique et la durée de session ne se distinguent pas du hasard) |
+| Évaluations de la grille | 9 sur 9 |
+| Assistance | 1 sur 2 : la note du service client (`note_assistance`), mais pas sa présence (`a_note_assistance`) |
+
+Toutes les associations distinctes du hasard sont faibles à modérées (corrélation de Spearman de 0,10 à 0,49 en valeur absolue). Celles de la fréquence d'utilisation et de la récence de la dernière commande sont les plus proches du seuil : elles sont à lire avec prudence. Ce test confirme que les neuf critères de la grille et la note du service client sont liés à la satisfaction globale, ce que la modélisation exploite ; il ne remplace ni la validation croisée ni le jeu de test pour juger de l'apport des variables à la prédiction.
 
 ## 13. Synthétiser les principaux constats
 
