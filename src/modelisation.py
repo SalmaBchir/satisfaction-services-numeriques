@@ -58,7 +58,14 @@ from src.preparation_ml import construire_preparation
 # mord, 0 par défaut). Scipy 1.18 ne la connaît plus et le signale à chaque ajustement : « Unknown solver options: disp ». Elle
 # n'a aucun effet sur le résultat (mêmes coefficients, seuils et prédictions avec ou sans elle) : seul ce message est masqué, les
 # autres avertissements restent visibles.
-warnings.filterwarnings("ignore", message=r"Unknown solver options: disp$", category=OptimizeWarning)
+
+
+def masquer_avertissement_mord():
+    """Masque « Unknown solver options: disp » (appelée à l'import ; pytest remet à zéro les filtres, les tests la rappellent)."""
+    warnings.filterwarnings("ignore", message=r"Unknown solver options: disp$", category=OptimizeWarning)
+
+
+masquer_avertissement_mord()
 
 TACHE_NOTE = "note"
 TACHE_BINAIRE = "binaire"

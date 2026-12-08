@@ -1,7 +1,7 @@
 """
-verifier_explicabilite.py : vérifie le fonctionnement de src/explicabilite.py.
+test_explicabilite.py : vérifie le fonctionnement de src/explicabilite.py.
 
-Les contrôles utilisent 100 observations construites (celles de verifier_preparation_ml) et un petit nombre de permutations : ils
+Les contrôles utilisent 100 observations construites (celles de test_preparation_ml) et un petit nombre de permutations : ils
 fonctionnent partout et ne lisent ni le CSV réel ni le modèle enregistré. Le texte des commentaires n'est jamais utilisé.
 """
 
@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
@@ -26,8 +27,8 @@ from src.explicabilite import (  # noqa: E402
 )
 from src.modelisation import TACHE_NOTE, construire_modeles  # noqa: E402
 from src.preparation_ml import construire_donnees, separer_apprentissage_test, variables_des_scenarios  # noqa: E402
-from verifier_collecte import exiger_erreur  # noqa: E402
-from verifier_preparation_ml import cent_soumissions  # noqa: E402
+from test_collecte import exiger_erreur  # noqa: E402
+from test_preparation_ml import cent_soumissions  # noqa: E402
 
 NB_PERMUTATIONS_TEST = 3
 
@@ -55,7 +56,7 @@ class NotesFixes:
 # 1. VARIABLES ATTENDUES PAR LE MODÈLE
 # ----------------------------------------------------------------------------------------
 
-def verifier_variables_attendues():
+def test_variables_attendues():
     """Les variables du modèle sont présentes dans les observations et gardent l'ordre du modèle ; les modalités sont codées par leur rang."""
     modele, variables, apprentissage, a_expliquer = modele_et_donnees()
     assert set(variables) <= set(apprentissage.columns), "Les variables du scénario B sont dans les observations."
@@ -92,7 +93,7 @@ def verifier_variables_attendues():
 # 2. NOTE PRÉDITE
 # ----------------------------------------------------------------------------------------
 
-def verifier_note_predite():
+def test_note_predite():
     """La note expliquée est celle de modele.predict : un entier de 1 à 5, la première note dont la probabilité cumulée atteint 50 %."""
     observations = pd.DataFrame({"age": [20, 30, 40]})
     notes = note_predite(NotesFixes([4, 1, 5]), observations)
@@ -118,7 +119,7 @@ def verifier_note_predite():
 # 3. ADDITIVITÉ
 # ----------------------------------------------------------------------------------------
 
-def verifier_additivite():
+def test_additivite():
     """Valeur de référence + somme des contributions = note prédite de l'observation ; la valeur de référence est la moyenne des notes prédites d'apprentissage."""
     modele, variables, apprentissage, a_expliquer = modele_et_donnees()
     contributions, valeur_reference = calculer_contributions(
@@ -137,7 +138,8 @@ def verifier_additivite():
 # 4. REPRODUCTIBILITÉ
 # ----------------------------------------------------------------------------------------
 
-def verifier_reproductibilite():
+@pytest.mark.slow
+def test_reproductibilite():
     """Deux calculs avec la même graine donnent exactement les mêmes contributions ; le nombre de permutations modifie le calcul."""
     modele, variables, apprentissage, a_expliquer = modele_et_donnees()
     premier, base_premier = calculer_contributions(modele, variables, apprentissage, a_expliquer, graine=7, nb_permutations=NB_PERMUTATIONS_TEST)
@@ -157,7 +159,7 @@ def verifier_reproductibilite():
 # 5. RÉFÉRENCE ENREGISTRÉE
 # ----------------------------------------------------------------------------------------
 
-def verifier_reference():
+def test_reference():
     """La référence se recharge à l'identique, avec les seules variables d'entrée dans l'ordre du modèle."""
     _, variables, apprentissage, _ = modele_et_donnees()
 
@@ -174,20 +176,3 @@ def verifier_reference():
     pd.testing.assert_frame_equal(contenu["reference"], apprentissage[variables].reset_index(drop=True), check_exact=True)
 
     print("OK : référence enregistrée (dossier créé, mêmes valeurs après rechargement, variables d'entrée seules, fichier absent signalé).")
-
-
-# ----------------------------------------------------------------------------------------
-# LANCEMENT DE TOUS LES CONTRÔLES
-# ----------------------------------------------------------------------------------------
-
-def verifier_explicabilite():
-    """Lance tous les contrôles."""
-    verifier_variables_attendues()
-    verifier_note_predite()
-    verifier_additivite()
-    verifier_reproductibilite()
-    verifier_reference()
-
-
-if __name__ == "__main__":
-    verifier_explicabilite()

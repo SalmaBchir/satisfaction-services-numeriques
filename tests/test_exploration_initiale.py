@@ -1,10 +1,9 @@
 """
-verifier_exploration_initiale.py : vérifie le fonctionnement de src/exploration_initiale.py.
+test_exploration_initiale.py : vérifie le fonctionnement de src/exploration_initiale.py.
 """
 
 import random
 import sys
-import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -64,7 +63,7 @@ from src.exploration_initiale import (  # noqa: E402
     synthese_anomalies,
     trouver_elements_personnels,
 )
-from verifier_collecte import (  # noqa: E402
+from test_collecte import (  # noqa: E402
     dataframe_renomme,
     ecrire_csv,
     exiger_dataframe_inchange,
@@ -97,7 +96,7 @@ def table_par_variable(tableau):
 # 1. DESCRIPTION DES VARIABLES ET CONVERSION NUMÉRIQUE
 # ----------------------------------------------------------------------------------------
 
-def verifier_description_variables():
+def test_description_variables():
     """Vérifie la description des 26 variables du DataFrame."""
     description = decrire_variables()
 
@@ -131,7 +130,7 @@ def verifier_description_variables():
     print("OK : description des variables (26 colonnes, rôles, natures, variables facultatives).")
 
 
-def verifier_valeurs_manquantes():
+def test_valeurs_manquantes():
     """Vérifie le comptage des valeurs manquantes et le statut de leur absence."""
     soumissions, anomalies_dates = dataframe_converti(
         nombre=5,
@@ -188,7 +187,7 @@ def verifier_valeurs_manquantes():
     print("OK : valeurs manquantes (cellules vides du CSV, dates NaT non comptées, statut de l'absence, valeurs non convertibles par colonne).")
 
 
-def verifier_conversion_numerique():
+def test_conversion_numerique():
     """Vérifie la conversion des colonnes numériques et le repérage des valeurs non convertibles."""
     soumissions, _ = dataframe_converti(
         nombre=11,
@@ -229,7 +228,7 @@ def verifier_conversion_numerique():
     print("OK : conversion numérique du DataFrame (virgule décimale, signe, espaces, valeurs non convertibles, cellules vides du CSV, DataFrame inchangé).")
 
 
-def verifier_hors_plage():
+def test_hors_plage():
     """Vérifie le repérage des valeurs hors plage."""
     soumissions, _ = dataframe_converti(
         nombre=9,
@@ -262,7 +261,7 @@ def verifier_hors_plage():
     print("OK : valeurs hors plage (bornes comprises, non entières, durée décimale acceptée, valeurs non convertibles ignorées).")
 
 
-def verifier_valeurs_a_examiner():
+def test_valeurs_a_examiner():
     """Vérifie le repérage des valeurs qui dépassent les seuils de vigilance."""
     assert SEUILS_VIGILANCE == {
         "age": 80, "nombre_commandes_12_mois": 200, "nombre_problemes_12_mois": 200, "duree_session_minutes": 360,
@@ -290,7 +289,7 @@ def verifier_valeurs_a_examiner():
     print("OK : valeurs à examiner (seuil strict, valeurs hors plage et non entières exclues, durée décimale).")
 
 
-def verifier_incoherences():
+def test_incoherences():
     """Vérifie la recherche des incohérences entre les variables d'une même soumission."""
     horodateur = "10/11/2026 09:00:00"   # jour de soumission : 10/11/2026 ; date limite : 10/11/2025
     cas = [
@@ -359,7 +358,7 @@ def verifier_incoherences():
     print("OK : incohérences (4 règles, jours limites, mois calendaires dont le 29/02, données absentes ou non convertibles, dates non converties refusées).")
 
 
-def verifier_ecarts_satisfaction_intention():
+def test_ecarts_satisfaction_intention():
     """Vérifie le repérage des soumissions dont la satisfaction globale et l'intention de réutilisation sont très différentes."""
     notes = [
         # satisfaction, intention, soumission repérée ?
@@ -400,7 +399,7 @@ def verifier_ecarts_satisfaction_intention():
     print("OK : écart entre satisfaction globale et intention de réutilisation (écart minimal, deux sens, notes absentes, non convertibles ou invalides non comparées).")
 
 
-def verifier_soumissions_uniformes():
+def test_soumissions_uniformes():
     """Vérifie le repérage des soumissions dont les neuf notes de la grille sont identiques."""
     notes = {colonne: ["3", "3", "3", "3", "5", "7"] for colonne in VARIABLES_GRILLE_EVALUATION}
     notes["facilite_utilisation"][1] = "4"            # une note différente
@@ -417,7 +416,7 @@ def verifier_soumissions_uniformes():
     print("OK : profils à notes uniformes (note différente, manquante ou non convertible : non uniforme).")
 
 
-def verifier_doublons():
+def test_doublons():
     """Vérifie le repérage des doublons probables."""
     soumissions, _ = dataframe_converti(
         nombre=10,
@@ -440,7 +439,7 @@ def verifier_doublons():
     print("OK : doublons probables (identiques hors horodateur avec un commentaire, commentaire d'espaces ignoré, aucune ligne supprimée).")
 
 
-def verifier_elements_personnels():
+def test_elements_personnels():
     """Vérifie le repérage des e-mails, téléphones et liens web dans un texte."""
     cas = [
         ("Écrivez à jean.dupont@exemple.fr pour plus de détails.", [("e-mail", "jean.dupont@exemple.fr")]),
@@ -473,7 +472,7 @@ def verifier_elements_personnels():
     print("OK : éléments personnels d'un texte (e-mail, téléphone, lien web, recoupements, ponctuation finale, faux positifs).")
 
 
-def verifier_donnees_personnelles():
+def test_donnees_personnelles():
     """Vérifie le repérage et le comptage des données personnelles du DataFrame."""
     soumissions, _ = dataframe_converti(
         nombre=4,
@@ -514,7 +513,7 @@ def verifier_donnees_personnelles():
     print("OK : données personnelles du DataFrame (un dictionnaire par élément, éléments et soumissions comptés séparément).")
 
 
-def verifier_sans_soumission():
+def test_sans_soumission():
     """Vérifie que l'exploration fonctionne sur un DataFrame sans soumission."""
     soumissions, anomalies_dates = dataframe_converti()
     vide = soumissions.iloc[0:0]
@@ -545,7 +544,7 @@ def verifier_sans_soumission():
     print("OK : DataFrame sans soumission (tableaux calculables, parts nulles).")
 
 
-def verifier_synthese():
+def test_synthese():
     """Vérifie la synthèse des anomalies, le comptage des soumissions distinctes et l'effet de chaque point."""
     abonnement = libelle("abonnement", "avec_abonnement")
     facilite = ["4"] * 12
@@ -696,7 +695,7 @@ def tableau_de_synthese(lignes, nombre):
     )
 
 
-def verifier_distribution_par_point():
+def test_distribution_par_point():
     """Vérifie l'effet de l'exclusion théorique de chaque point repéré, pris isolément, sur la satisfaction globale."""
     soumissions, _ = dataframe_converti(nombre=10, satisfaction_globale=[str(note) for note in NOTES_DE_TEST])
     synthese = {
@@ -800,8 +799,9 @@ def verifier_distribution_par_point():
     print("OK : effet de chaque point sur la satisfaction globale (anomalies puis points de vigilance, notes valides seules, doublons probables à une soumission conservée par ensemble).")
 
 
-def verifier_fichier_factice(dossier):
+def test_fichier_factice(tmp_path):
     """Vérifie que les anomalies du fichier factice sont repérées, et elles seules."""
+    dossier = tmp_path
     hasard = random.Random(GRAINE)
     inventees = [soumission_aleatoire(hasard) for _ in range(NB_SOUMISSIONS)]
     inventees.sort(key=lambda soumission: datetime.strptime(soumission["horodateur"], FORMAT_HORODATEUR))
@@ -843,32 +843,3 @@ def verifier_fichier_factice(dossier):
     )
 
     print("OK : fichier factice (7 anomalies injectées repérées aux bonnes positions, aucune autre).")
-
-
-# ----------------------------------------------------------------------------------------
-# PROGRAMME PRINCIPAL
-# ----------------------------------------------------------------------------------------
-
-def verifier_exploration_initiale():
-    """Lance tous les contrôles de src/exploration_initiale.py."""
-    verifier_description_variables()
-    verifier_valeurs_manquantes()
-    verifier_conversion_numerique()
-    verifier_hors_plage()
-    verifier_valeurs_a_examiner()
-    verifier_incoherences()
-    verifier_ecarts_satisfaction_intention()
-    verifier_soumissions_uniformes()
-    verifier_doublons()
-    verifier_elements_personnels()
-    verifier_donnees_personnelles()
-    verifier_sans_soumission()
-    verifier_synthese()
-    verifier_distribution_par_point()
-
-    with tempfile.TemporaryDirectory() as dossier_temporaire:
-        verifier_fichier_factice(Path(dossier_temporaire))
-
-
-if __name__ == "__main__":
-    verifier_exploration_initiale()

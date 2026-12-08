@@ -1,10 +1,9 @@
 """
-verifier_collecte.py : vérifie le fonctionnement de src/collecte.py.
+test_collecte.py : vérifie le fonctionnement de src/collecte.py.
 """
 
 import csv
 import sys
-import tempfile
 import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -134,8 +133,9 @@ def exiger_dataframe_inchange(fonction, soumissions, explication):
 # 1. CHARGEMENT DU CSV
 # ----------------------------------------------------------------------------------------
 
-def verifier_chargement(dossier):
+def test_chargement(tmp_path):
     """Chargement du CSV dans un DataFrame : cas valide puis anomalies introduites volontairement."""
+    dossier = tmp_path
     lignes = [valeurs_de(ligne_valide(numero)) for numero in range(3)]
 
     # Cas valide : 3 soumissions, 26 colonnes, tout en texte.
@@ -225,8 +225,9 @@ def verifier_chargement(dossier):
 # 2. EN-TÊTES DU CSV ET RENOMMAGE DES COLONNES DU DATAFRAME
 # ----------------------------------------------------------------------------------------
 
-def verifier_en_tetes(dossier):
+def test_en_tetes(tmp_path):
     """En-têtes du CSV : concordance avec le dictionnaire, tolérance typographique, écarts signalés."""
+    dossier = tmp_path
     attendus = noms_colonnes_csv_attendus()
 
     assert len(attendus) == NB_COLONNES_ATTENDU, f"{len(attendus)} en-têtes du CSV attendus au lieu de {NB_COLONNES_ATTENDU}."
@@ -327,7 +328,7 @@ def verifier_en_tetes(dossier):
 # 3. CONVERSION DES DATES
 # ----------------------------------------------------------------------------------------
 
-def verifier_dates():
+def test_dates():
     """Dates du DataFrame : lecture jour/mois/année, valeurs non convertibles en date signalées, horodateur absent refusé."""
     soumissions = dataframe_renomme(
         nombre=6,
@@ -392,7 +393,7 @@ def verifier_dates():
 # 4. BILAN DE LA COLLECTE
 # ----------------------------------------------------------------------------------------
 
-def verifier_taille():
+def test_taille():
     """Taille de la collecte : comparaison à la taille minimale et à la taille cible (bornes comprises)."""
     minimale = CONDITIONS_COLLECTE["taille_minimale_collecte"]
     cible = CONDITIONS_COLLECTE["taille_cible_collecte"]
@@ -424,7 +425,7 @@ def verifier_taille():
     print("OK : taille de la collecte (taille minimale et taille cible, bornes comprises).")
 
 
-def verifier_codes_et_ecarts():
+def test_codes_et_ecarts():
     """Conversion des réponses du DataFrame en codes et concordance avec les choix du questionnaire diffusé."""
     avec = libelle("abonnement", "avec_abonnement")
     sans = libelle("abonnement", "sans_abonnement")
@@ -474,7 +475,7 @@ def verifier_codes_et_ecarts():
     print("OK : conversion en codes et concordance avec le questionnaire diffusé (variantes tolérées, écarts comptés).")
 
 
-def verifier_diversite():
+def test_diversite():
     """Diversité : proportion minimale par groupe d'abonnement et de non-étudiants (bornes comprises)."""
     nombre = 100
     avec = libelle("abonnement", "avec_abonnement")
@@ -542,7 +543,7 @@ def verifier_diversite():
     print("OK : diversité (proportion minimale par groupe d'abonnement et de non-étudiants, bornes comprises).")
 
 
-def verifier_periode():
+def test_periode():
     """Période de collecte : première et dernière soumission du DataFrame, nombre de jours (premier et dernier jours inclus)."""
     def periode(horodateurs):
         soumissions = dataframe_renomme(nombre=len(horodateurs), horodateur=horodateurs)
@@ -568,106 +569,7 @@ def verifier_periode():
     print("OK : période de collecte (premier et dernier jours inclus, passage de minuit, horodateurs non convertibles en date ignorés).")
 
 
-# ----------------------------------------------------------------------------------------
-# 5. BILAN D'UN CSV (FACULTATIF)
-# ----------------------------------------------------------------------------------------
-
-def afficher_bilan_collecte(fichier):
-    """Affiche le bilan de la collecte du CSV indiqué (calculé sur le DataFrame)."""
-    brutes = charger_soumissions_brutes(fichier)
-    brutes_initiales = brutes.copy(deep=True)
-
-    print(f"\nFichier CSV : {fichier}")
-    print(
-        f"Soumissions lues dans le CSV : {brutes.shape[0]} | "
-        f"Colonnes lues dans le CSV : {brutes.shape[1]}"
-    )
-    print(
-        "Valeurs manquantes dans le DataFrame (cellules vides du CSV) : "
-        f"{int(brutes.isna().sum().sum())}"
-    )
-    print(
-        "Types des colonnes du DataFrame à la lecture :",
-        sorted({str(type_) for type_ in brutes.dtypes})
-    )
-
-    soumissions_renommees = renommer_colonnes_dataframe(brutes)
-
-    print("\nStructure du DataFrame :")
-    print("  En-têtes du CSV vérifiés ; colonnes du DataFrame renommées.")
-    print(
-        "  Colonnes du DataFrame :",
-        ", ".join(soumissions_renommees.columns[:4]),
-        "...",
-        soumissions_renommees.columns[-1]
-    )
-
-    converties, anomalies = convertir_dates(soumissions_renommees)
-
-    print(
-        "  Valeurs du CSV non convertibles en date (index du DataFrame ; ligne du CSV = index + 2) :",
-        anomalies if anomalies else "aucune"
-    )
-
-    print("\nBilan de la collecte (calculé sur le DataFrame) :")
-
-    bilan_taille = bilan_taille_collecte(soumissions_renommees)
-
-    print(
-        f"  Taille de la collecte : {bilan_taille['taille_collecte']} soumissions (lignes du DataFrame) | "
-        f"Taille minimale définie : {bilan_taille['taille_minimale']} "
-        f"({'atteinte' if bilan_taille['taille_minimale_atteinte'] else 'non atteinte'}) | "
-        f"Taille cible souhaitée : {bilan_taille['taille_cible']} "
-        f"({'atteinte' if bilan_taille['taille_cible_atteinte'] else 'non atteinte'})"
-    )
-    print(
-        f"  Soumissions manquantes pour atteindre la taille cible souhaitée : "
-        f"{bilan_taille['manque_pour_taille_cible']}"
-    )
-
-    periode = periode_collecte(converties)
-
-    print(
-        f"  Période de collecte : du {periode['debut']:%d/%m/%Y} "
-        f"au {periode['fin']:%d/%m/%Y} "
-        f"({periode['nb_jours']} jours)"
-    )
-
-    ecarts_choix = detecter_ecarts_choix_questionnaire(soumissions_renommees)
-
-    print(
-        "  Comparaison du DataFrame au questionnaire diffusé :",
-        ecarts_choix if ecarts_choix else "aucune discordance"
-    )
-
-    diversite = bilan_diversite(soumissions_renommees)
-
-    print("  Répartition par abonnement :")
-
-    for code, valeurs in diversite["abonnement"].items():
-        print(
-            f"    {code} : {valeurs['nombre']} soumissions "
-            f"({valeurs['part']:.0%}) | "
-            f"Proportion minimale attendue : {valeurs['part_minimale']:.0%} "
-            f"({'condition respectée' if valeurs['condition_respectee'] else 'condition non respectée'})"
-        )
-
-    non_etudiants = diversite["non_etudiants"]
-
-    print(
-        f"  Non-étudiants : {non_etudiants['nombre']} soumissions "
-        f"({non_etudiants['part']:.0%}) | "
-        f"Proportion minimale attendue : {non_etudiants['part_minimale']:.0%} "
-        f"({'condition respectée' if non_etudiants['condition_respectee'] else 'condition non respectée'})"
-    )
-
-    print(
-        "\nDataFrame brut inchangé en mémoire :",
-        brutes.equals(brutes_initiales)
-    )
-
-
-def verifier_ecriture_nombres():
+def test_ecriture_nombres():
     """Contrôle l'écriture des nombres avec la virgule décimale."""
     assert formater_decimal(3.5, 2) == "3,50", "Deux décimales demandées."
     assert formater_decimal(-0.001, 2) == "0,00", "Un zéro s'écrit sans signe."
@@ -677,29 +579,3 @@ def verifier_ecriture_nombres():
     assert formater_nombre(float("nan")) == "—", "Une valeur manquante s'écrit « — »."
 
     print("OK : écriture des nombres (virgule décimale, pourcentage, valeur manquante).")
-
-
-# ----------------------------------------------------------------------------------------
-# PROGRAMME PRINCIPAL
-# ----------------------------------------------------------------------------------------
-
-def verifier_collecte():
-    """Lance tous les contrôles de collecte.py."""
-    with tempfile.TemporaryDirectory() as dossier_temporaire:
-        dossier = Path(dossier_temporaire)
-        verifier_chargement(dossier)
-        verifier_en_tetes(dossier)
-
-    verifier_dates()
-    verifier_taille()
-    verifier_codes_et_ecarts()
-    verifier_diversite()
-    verifier_periode()
-    verifier_ecriture_nombres()
-
-
-if __name__ == "__main__":
-    verifier_collecte()
-
-    if len(sys.argv) > 1:
-        afficher_bilan_collecte(sys.argv[1])

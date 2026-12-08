@@ -1,5 +1,5 @@
 """
-verifier_modelisation.py : vérifie le fonctionnement de src/modelisation.py.
+test_modelisation.py : vérifie le fonctionnement de src/modelisation.py.
 
 Les contrôles sur des cas construits fonctionnent partout : les résultats attendus sont calculés à la main.
 Ceux sur le CSV réel ne sont lancés que si data/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
@@ -24,6 +24,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
 from sklearn.model_selection import GridSearchCV, KFold, StratifiedKFold
 from sklearn.pipeline import Pipeline
+import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
@@ -95,8 +96,8 @@ from src.preparation_ml import (  # noqa: E402
     separer_apprentissage_test,
     variables_des_scenarios,
 )
-from verifier_collecte import exiger_erreur  # noqa: E402
-from verifier_preparation_ml import cent_soumissions  # noqa: E402
+from test_collecte import exiger_erreur  # noqa: E402
+from test_preparation_ml import cent_soumissions  # noqa: E402
 
 NOMS_MODELES = {
     TACHE_NOTE: ["Référence", "Ridge", "LogisticAT", "Forêt peu profonde"],
@@ -156,7 +157,7 @@ def plis_enregistres(journal, nombre_repetitions, nb_plis=NB_PLIS_VALIDATION):
 # 1. MODÈLES
 # ----------------------------------------------------------------------------------------
 
-def verifier_note_entiere():
+def test_note_entiere():
     """La prédiction d'un modèle de régression est arrondie (0,5 vers le haut) puis bornée entre 1 et 5."""
     entrees = pd.DataFrame({"x": [0, 1, 2]})
 
@@ -171,7 +172,7 @@ def verifier_note_entiere():
     print("OK : prédictions d'un modèle de régression arrondies (0,5 vers le haut) puis bornées entre 1 et 5.")
 
 
-def verifier_metriques():
+def test_metriques():
     """MAE, RMSE, exactitudes, précision, rappel et F1 de « faible à modérée », calculés à la main."""
     # Erreurs absolues 0, 1, 0, 1 et 3 : MAE = 5 / 5, RMSE = racine de (0 + 1 + 0 + 1 + 9) / 5.
     note = calculer_metriques(TACHE_NOTE, [1, 2, 3, 4, 5], [1, 3, 3, 5, 2])
@@ -203,7 +204,7 @@ def verifier_metriques():
     print("OK : MAE, RMSE, exactitudes, précision, rappel et F1 de « faible à modérée » (calculés à la main, référence sans avertissement).")
 
 
-def verifier_modeles():
+def test_modeles():
     """Les modèles de chaque tâche : valeurs fixes de config.py, réglage par liste de valeurs, préparation devant eux."""
     variables = variables_des_scenarios()["B"]
 
@@ -284,7 +285,7 @@ def verifier_modeles():
 # 2. VALIDATION CROISÉE
 # ----------------------------------------------------------------------------------------
 
-def verifier_plis():
+def test_plis():
     """Plis stratifiés sur la note, une prédiction par soumission et par répétition, mêmes plis pour les deux tâches."""
     donnees, variables = cent_donnees()
     plis_par_tache = {}
@@ -325,7 +326,7 @@ def verifier_plis():
     print("OK : validation croisée (plis stratifiés sur la note, une prédiction par soumission, mêmes plis pour tous, reproductibles).")
 
 
-def verifier_alternatives():
+def test_alternatives():
     """Les réglages de config.py peuvent être remplacés par paramètres, pour comparer des alternatives (notebook 06)."""
     donnees, variables = cent_donnees()
 
@@ -371,7 +372,8 @@ def verifier_alternatives():
     print("OK : alternatives (plis de réglage, grilles, arbres, nombre de plis et de répétitions, plis non stratifiés).")
 
 
-def verifier_comparaison_alternatives():
+@pytest.mark.slow
+def test_comparaison_alternatives():
     """comparer_alternatives mesure chaque alternative comme le ferait un appel direct ; resumer_alternatives compte à la main."""
     donnees, variables = cent_donnees()
     alternatives = {
@@ -481,7 +483,8 @@ def petit_jeu():
     return pd.DataFrame({COLONNE_CIBLE: cible, COLONNE_SATISFACTION_ELEVEE: (cible >= 4).astype(int)})
 
 
-def verifier_comparaison_de_configurations():
+@pytest.mark.slow
+def test_comparaison_de_configurations():
     """comparer_configurations mesure chaque configuration comme un appel direct ; choisir_configuration applique la règle à la main."""
     donnees, variables = cent_donnees()
     # Les cent soumissions ont toutes la même zone et la même fréquence : on les fait varier pour que l'encodage compte.
@@ -559,7 +562,7 @@ def verifier_comparaison_de_configurations():
     print("OK : configurations (mesures identiques à un appel direct, modèle inconnu refusé, choix calculé à la main, non-candidates jamais choisies).")
 
 
-def verifier_matrice_de_confusion():
+def test_matrice_de_confusion():
     """La matrice de confusion moyenne est la moyenne des matrices des répétitions, calculée à la main."""
     petit = pd.DataFrame({COLONNE_CIBLE: [1, 2, 3, 3, 4, 5], COLONNE_SATISFACTION_ELEVEE: [0, 0, 0, 0, 1, 1]})
     predictions = pd.DataFrame([[1, 2, 3, 4, 4, 5], [1, 3, 3, 3, 4, 4]])
@@ -581,7 +584,7 @@ def verifier_matrice_de_confusion():
     print("OK : matrice de confusion moyenne (moyenne des matrices des répétitions, classes jamais prédites à zéro).")
 
 
-def verifier_niveau_deduit_et_metriques_par_classe():
+def test_niveau_deduit_et_metriques_par_classe():
     """Le niveau déduit applique le seuil à la note prédite ; les indicateurs par classe sont calculés à la main."""
     # Niveau déduit : 0 sous le seuil, 1 à partir du seuil, pour une série comme pour un tableau de répétitions.
     assert SEUIL_SATISFACTION == 4, "Le contrôle suppose un seuil de 4."
@@ -632,7 +635,8 @@ def verifier_niveau_deduit_et_metriques_par_classe():
     print("OK : niveau déduit de la note prédite et indicateurs par classe (moyenne des répétitions, moyenne macro).")
 
 
-def verifier_surapprentissage():
+@pytest.mark.slow
+def test_surapprentissage():
     """La mesure sur l'entraînement et sur la validation suit les mêmes plis ; le résumé et sa lecture sont calculés à la main."""
     donnees, variables = cent_donnees()
 
@@ -712,7 +716,7 @@ def verifier_surapprentissage():
     print("OK : surapprentissage (mêmes plis, entraînement jamais vu en validation, critères calculés à la main, lecture fixée à l'avance).")
 
 
-def verifier_resume_sur_le_test():
+def test_resume_sur_le_test():
     """Le résumé sur le jeu de test compare le modèle retenu et sa référence soumission par soumission, calculé à la main."""
     petit = petit_jeu()
     cible = petit[COLONNE_CIBLE].to_numpy()
@@ -748,7 +752,7 @@ def verifier_resume_sur_le_test():
     print("OK : résumé sur le test (modèle et référence sur les mêmes soumissions, gain, marge et erreur-type calculés à la main).")
 
 
-def verifier_enregistrement_du_modele():
+def test_enregistrement_du_modele():
     """Le modèle enregistré se recharge avec sa préparation, ses variables dans l'ordre, ses réglages, ses métriques et ses versions."""
     donnees, variables = cent_donnees()
     apprentissage, test = separer_apprentissage_test(donnees)
@@ -785,7 +789,7 @@ def verifier_enregistrement_du_modele():
     print("OK : enregistrement (dossier créé, contenu complet, modèle rechargé avec sa préparation et mêmes prédictions, fichier absent signalé).")
 
 
-def verifier_justification_des_reglages():
+def test_justification_des_reglages():
     """Plis communs, incertitude due aux soumissions, scores par valeur et mesure sans imbrication, contrôlés sur des cas simples."""
     donnees, variables = cent_donnees()
 
@@ -826,7 +830,8 @@ def verifier_justification_des_reglages():
     print("OK : justification des réglages (plis communs, incertitude d'un critère et d'un gain, scores par valeur).")
 
 
-def verifier_preparation_par_pli():
+@pytest.mark.slow
+def test_preparation_par_pli():
     """La préparation est ajustée de nouveau, sur les seules soumissions d'entraînement, à chaque pli (et à chaque réglage)."""
     donnees, variables = cent_donnees()
     # Un âge de 99 ans, seul au-dessus de 59 : il fixe le maximum du Min-Max quand cette soumission est apprise.
@@ -854,7 +859,7 @@ def verifier_preparation_par_pli():
     print("OK : préparation ajustée de nouveau à chaque pli (et à chaque réglage), sur les seules soumissions d'entraînement.")
 
 
-def verifier_reglage_sur_entrainement_seul():
+def test_reglage_sur_entrainement_seul():
     """GridSearchCV ne reçoit, à chaque pli externe, que les soumissions d'entraînement de ce pli ; la préparation en fait autant."""
     donnees, variables = cent_donnees()
     nb_plis = 5
@@ -889,7 +894,7 @@ def verifier_reglage_sur_entrainement_seul():
     print("OK : réglage par GridSearchCV et préparation ajustés sur les seules soumissions d'entraînement de chaque pli externe.")
 
 
-def verifier_parallelisme_sans_imbrication():
+def test_parallelisme_sans_imbrication():
     """Seule la validation croisée est parallélisée (n_jobs) : ni GridSearchCV, ni les forêts, ni les modèles ne le sont."""
     donnees, variables = cent_donnees()
     for tache in NOMS_MODELES:
@@ -909,7 +914,7 @@ def verifier_parallelisme_sans_imbrication():
     print("OK : parallélisme limité aux plis de la validation croisée (aucun n_jobs imbriqué, mêmes résultats qu'en série).")
 
 
-def verifier_avertissement_mord():
+def test_avertissement_mord():
     """Seul l'avertissement « Unknown solver options: disp » de mord est masqué ; les autres options inconnues restent signalées."""
     donnees, variables = cent_donnees()
     with warnings.catch_warnings(record=True) as enregistres:
@@ -946,7 +951,7 @@ def verifier_avertissement_mord():
 # 3. ÉVALUATION SUR LE JEU DE TEST
 # ----------------------------------------------------------------------------------------
 
-def verifier_evaluation_sur_test():
+def test_evaluation_sur_test():
     """Le modèle est ajusté sur l'apprentissage seul, mesuré sur le test, et enregistrable avec sa préparation."""
     donnees, variables = cent_donnees()
     apprentissage, test = separer_apprentissage_test(donnees)
@@ -996,11 +1001,10 @@ def verifier_evaluation_sur_test():
 TOTAUX_ATTENDUS = {501: {"notes_apprentissage": [16, 21, 57, 113, 143]}}
 
 
-def verifier_csv_reel():
+def test_csv_reel():
     """Contrôles sur le CSV réel : références calculées à la main, modèles ajustés, convergence de LogisticAT."""
     if not FICHIER_SOUMISSIONS_BRUTES.exists():
-        print(f"IGNORÉ : {FICHIER_SOUMISSIONS_BRUTES} est absent (il n'est pas dans Git) : contrôles sur le CSV réel non lancés.")
-        return
+        pytest.skip(f"IGNORÉ : {FICHIER_SOUMISSIONS_BRUTES} est absent (il n'est pas dans Git) : contrôles sur le CSV réel non lancés.")
 
     soumissions, _ = convertir_dates(renommer_colonnes_dataframe(charger_soumissions_brutes(FICHIER_SOUMISSIONS_BRUTES)))
     nettoyees, _ = nettoyer_soumissions(soumissions)
@@ -1054,34 +1058,3 @@ def verifier_csv_reel():
         f"OK : CSV réel ({len(apprentissage)} soumissions d'apprentissage, {len(test)} de test) : références retrouvées à la main, "
         f"tous les modèles ajustés (scénarios A et C), LogisticAT converge ; {bilan}."
     )
-
-
-# ----------------------------------------------------------------------------------------
-# LANCEMENT DE TOUS LES CONTRÔLES
-# ----------------------------------------------------------------------------------------
-
-def verifier_modelisation():
-    """Lance tous les contrôles."""
-    verifier_note_entiere()
-    verifier_metriques()
-    verifier_modeles()
-    verifier_plis()
-    verifier_alternatives()
-    verifier_comparaison_alternatives()
-    verifier_comparaison_de_configurations()
-    verifier_matrice_de_confusion()
-    verifier_niveau_deduit_et_metriques_par_classe()
-    verifier_justification_des_reglages()
-    verifier_preparation_par_pli()
-    verifier_reglage_sur_entrainement_seul()
-    verifier_parallelisme_sans_imbrication()
-    verifier_avertissement_mord()
-    verifier_evaluation_sur_test()
-    verifier_surapprentissage()
-    verifier_resume_sur_le_test()
-    verifier_enregistrement_du_modele()
-    verifier_csv_reel()
-
-
-if __name__ == "__main__":
-    verifier_modelisation()

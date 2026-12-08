@@ -1,0 +1,5 @@
+# Dépendances pour lancer les tests (pytest) et régénérer les exports Markdown des notebooks (nbconvert).
+# Installation : pip install -r requirements-dev.txt
+-r requirements.txt
+pytest>=8.0
+nbconvert>=7.0

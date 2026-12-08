@@ -1,5 +1,5 @@
 """
-verifier_analyse_descriptive.py : vérifie le fonctionnement de src/analyse_descriptive.py.
+test_analyse_descriptive.py : vérifie le fonctionnement de src/analyse_descriptive.py.
 
 Les contrôles sur des cas construits fonctionnent partout : les résultats attendus sont calculés à la main.
 Ceux sur le CSV réel ne sont lancés que si data/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 import pandas as pd
+import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
@@ -152,8 +153,8 @@ from src.nettoyage import (  # noqa: E402
     _compter_notes,
     nettoyer_soumissions,
 )
-from verifier_collecte import exiger_dataframe_inchange, libelle  # noqa: E402
-from verifier_exploration_initiale import dataframe_converti  # noqa: E402
+from test_collecte import exiger_dataframe_inchange, libelle  # noqa: E402
+from test_exploration_initiale import dataframe_converti  # noqa: E402
 
 
 # ----------------------------------------------------------------------------------------
@@ -194,6 +195,13 @@ THEMES_ESSAI = {
 # ----------------------------------------------------------------------------------------
 # OUTILS DE FABRICATION DES JEUX DE TEST
 # ----------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def themes_d_essai(monkeypatch):
+    """La logique des thèmes est vérifiée sur les thèmes d'essai ; le contenu de config.py l'est à part (test_themes_de_config)."""
+    monkeypatch.setattr(analyse_descriptive, "THEMES_COMMENTAIRES", THEMES_ESSAI)
+
 
 def soumissions_de_test(nombre, **colonnes):
     """DataFrame de test sans anomalie (dates converties) : les colonnes données remplacent celles de base."""
@@ -249,7 +257,7 @@ def exiger_tableau_comparaison(tableau, variable, modalites, explication, minimu
 # 1. DISTRIBUTIONS (NOTES, VARIABLES QUALITATIVES ET NUMÉRIQUES, TRANCHES D'ÂGE)
 # ----------------------------------------------------------------------------------------
 
-def verifier_tableau_notes():
+def test_tableau_notes():
     """Répartition des réponses de 1 à 5 : effectifs, manquantes, absence autorisée, médiane et mode."""
     soumissions = soumissions_de_test(
         nombre=10,
@@ -293,7 +301,7 @@ def verifier_tableau_notes():
     print("OK : répartition des réponses de 1 à 5 (effectifs, manquantes, absence autorisée, médiane, mode, égalité du mode).")
 
 
-def verifier_tableau_qualitatives():
+def test_tableau_qualitatives():
     """Variables qualitatives : effectif et part de chaque modalité, et valeurs manquantes."""
     avec = libelle("abonnement", "avec_abonnement")
     sans = libelle("abonnement", "sans_abonnement")
@@ -354,7 +362,7 @@ def verifier_tableau_qualitatives():
     print("OK : variables qualitatives (modalités dans l'ordre, manquantes à part, parts sur les réponses valides, DataFrame sans soumission, profil et usage séparés).")
 
 
-def verifier_statistiques_numeriques():
+def test_statistiques_numeriques():
     """Statistiques des variables quantitatives : valeurs valides seulement (ni manquantes, ni non convertibles, ni hors plage) ; aucune note de Likert."""
     soumissions = soumissions_de_test(nombre=5, age=["20", "30", "40", "abc", "150"], nombre_problemes_12_mois=["abc"] * 5)
     tableau = exiger_dataframe_inchange(statistiques_numeriques, soumissions, "statistiques_numeriques")
@@ -388,7 +396,7 @@ def verifier_statistiques_numeriques():
     print("OK : statistiques des variables quantitatives (quatre variables, aucune note de Likert, valeurs hors plage et non convertibles exclues comme les manquantes, colonne vide).")
 
 
-def verifier_tranches_age():
+def test_tranches_age():
     """Tranches d'âge : bornes basses incluses, bornes hautes exclues, âges invalides hors tranche."""
     ages = ["17", "18", "24", "25", "34", "35", "99", "100", "25,5", "abc", pd.NA, "65"]
     soumissions = soumissions_de_test(nombre=len(ages), age=ages)
@@ -410,7 +418,7 @@ def verifier_tranches_age():
     print("OK : tranches d'âge (bornes basses incluses et hautes exclues, âges hors limites, non entiers ou non convertibles).")
 
 
-def verifier_politique_valeurs_manquantes():
+def test_politique_valeurs_manquantes():
     """Une seule politique : parts sur les valeurs valides, manquantes à part, invalides traitées comme manquantes, aucune imputation."""
     # Valeurs numériques valides : une valeur manquante, non convertible, hors plage ou décimale (entier attendu) devient manquante.
     soumissions = soumissions_de_test(
@@ -470,7 +478,7 @@ def verifier_politique_valeurs_manquantes():
     print("OK : politique des valeurs manquantes ou invalides (valeurs valides seulement, parts sur le nombre de valeurs valides, manquantes à part, aucune imputation).")
 
 
-def verifier_familles_profil_et_usage():
+def test_familles_profil_et_usage():
     """Profil et usage : chaque variable est rangée dans une seule famille et décrite selon sa nature (qualitative, numérique ou note)."""
     assert VARIABLES_QUALITATIVES_PROFIL == ["statut_professionnel", "zone_residence", "abonnement"], (
         f"Variables qualitatives du profil : {VARIABLES_QUALITATIVES_PROFIL}."
@@ -514,7 +522,7 @@ def verifier_familles_profil_et_usage():
 # 2. SATISFACTION GLOBALE
 # ----------------------------------------------------------------------------------------
 
-def verifier_satisfaction_globale():
+def test_satisfaction_globale():
     """Répartition de la satisfaction globale : notes valides, niveaux, bornes du seuil, parts et DataFrame sans soumission."""
     assert niveau_satisfaction(SEUIL_SATISFACTION - 1) == NIVEAU_FAIBLE, "Une note juste sous le seuil est faible à modérée."
     assert niveau_satisfaction(SEUIL_SATISFACTION) == NIVEAU_ELEVE, "Une note égale au seuil est élevée."
@@ -569,7 +577,7 @@ def verifier_satisfaction_globale():
     print("OK : satisfaction globale (notes valides seules, niveaux, bornes du seuil, parts, accord avec nettoyage.py, sans soumission).")
 
 
-def verifier_question_notee():
+def test_question_notee():
     """Fonctions communes aux questions notées : mêmes résultats que les fonctions de chaque question, seuil et absence lus à chaque appel."""
     reponses = ["1", "2", "2", "3", "4", "4", "4", "5", "5", "abc", pd.NA, "6"]
     soumissions = soumissions_de_test(
@@ -610,7 +618,7 @@ def verifier_question_notee():
 # 3. CORRÉLATIONS DE SPEARMAN
 # ----------------------------------------------------------------------------------------
 
-def verifier_qualification_correlation():
+def test_qualification_correlation():
     """Qualification de la force d'une corrélation : bornes, signe ignoré, valeur non calculable."""
     attendus = [
         (0.0, "faible"), (0.29, "faible"), (0.3, "modérée"), (0.49, "modérée"),
@@ -628,7 +636,7 @@ def verifier_qualification_correlation():
     print("OK : qualification des corrélations (bornes incluses dans la classe supérieure, signe ignoré, valeur manquante).")
 
 
-def verifier_correlation_spearman():
+def test_correlation_spearman():
     """Corrélation de Spearman : monotone, inversée, ex æquo, valeurs manquantes, cas non calculables."""
     croissante = pd.Series([1, 2, 3, 4, 5])
 
@@ -665,7 +673,7 @@ def verifier_correlation_spearman():
     print("OK : corrélation de Spearman (monotone, inversée, ex æquo, couples incomplets écartés, cas non calculables).")
 
 
-def verifier_moyenne_criteres():
+def test_moyenne_criteres():
     """Moyenne des neuf critères : calculée seulement si les neuf notes sont valides."""
     soumissions = soumissions_de_test(
         nombre=5,
@@ -688,7 +696,7 @@ def verifier_moyenne_criteres():
     print("OK : moyenne des neuf critères (neuf notes valides exigées, manquante, hors plage et non convertible exclues).")
 
 
-def verifier_correlation_satisfaction_criteres():
+def test_correlation_satisfaction_criteres():
     """Corrélation entre la satisfaction globale et la moyenne des critères : valeur, qualification, sens et effectif."""
     notes = ["1", "2", "3", "4", "5"]
     montante = soumissions_de_test(nombre=5, satisfaction_globale=notes, facilite_utilisation=notes)
@@ -721,7 +729,7 @@ def verifier_correlation_satisfaction_criteres():
     print("OK : corrélation satisfaction globale / moyenne des critères (positive, négative, soumission incomplète écartée, non calculable).")
 
 
-def verifier_moyenne_criteres_par_note():
+def test_moyenne_criteres_par_note():
     """Moyenne des critères par note de satisfaction : effectif, médiane et quartiles, note sans soumission."""
     notes = ["1", "1", "3", "3", "3", "5"]
     soumissions = soumissions_de_test(
@@ -745,7 +753,7 @@ def verifier_moyenne_criteres_par_note():
     print("OK : moyenne des critères par note de satisfaction (effectifs, médiane, quartiles, note sans soumission).")
 
 
-def verifier_matrice_spearman():
+def test_matrice_spearman():
     """Matrice de Spearman 9 x 9 : forme, symétrie, relations parfaites, critère constant et résumé des paires."""
     notes = ["1", "2", "3", "4", "5", "4", "3", "2"]
     soumissions = soumissions_de_test(
@@ -804,7 +812,7 @@ def verifier_matrice_spearman():
 # 4. SATISFACTION SELON LE PROFIL ET SELON L'USAGE
 # ----------------------------------------------------------------------------------------
 
-def verifier_satisfaction_selon_profil():
+def test_satisfaction_selon_profil():
     """Satisfaction par groupe : effectifs, parts élevée et faible à modérée, effectif minimal, notes invalides exclues."""
     avec = libelle("abonnement", "avec_abonnement")
     sans = libelle("abonnement", "sans_abonnement")
@@ -882,7 +890,7 @@ def verifier_satisfaction_selon_profil():
     print("OK : satisfaction selon le profil (âge en tranches, aisance par note, forme commune, effectifs, médiane, parts, effectif minimal, notes invalides exclues, groupe vide).")
 
 
-def verifier_satisfaction_selon_usage():
+def test_satisfaction_selon_usage():
     """Satisfaction par groupe d'usage : équipement, fréquence et tranche de récence ; les nombres ne forment pas de groupes."""
     equipement = [libelle("equipement_numerique", code) for code in ["smartphone"] * 3 + ["ordinateur"] * 3 + ["les_deux"] * 2]
     frequence = [libelle("frequence_utilisation", code) for code in ORDRE_ORDINAL["frequence_utilisation"][:1] * 4 + ORDRE_ORDINAL["frequence_utilisation"][1:2] * 4]
@@ -947,7 +955,7 @@ def verifier_satisfaction_selon_usage():
     print("OK : satisfaction selon l'usage (équipement, fréquence, tranches de récence, effectif minimal, groupes vides, nombres sans groupes).")
 
 
-def verifier_correlations_usage():
+def test_correlations_usage():
     """Corrélation de Spearman de la satisfaction globale avec les variables d'usage qui se comptent : nombres, durée et récence."""
     soumissions = soumissions_de_test(
         nombre=6,
@@ -996,7 +1004,7 @@ def verifier_correlations_usage():
     print("OK : corrélations de la satisfaction globale avec l'usage (nombres, durée, récence ; couples invalides écartés, variable constante non calculable).")
 
 
-def verifier_plus_grand_ecart_groupes():
+def test_plus_grand_ecart_groupes():
     """Plus grand écart de satisfaction entre groupes comparables : choix, groupes non comparables ignorés, absence d'écart."""
     def ligne(variable, modalite, effectif, part, comparable="oui"):
         return {
@@ -1038,7 +1046,7 @@ def verifier_plus_grand_ecart_groupes():
 REPONSES_SERVICE_CLIENT = ["5", "4", "4", "3", "1", "2", "5", "abc", pd.NA, "6", "3,5", pd.NA]
 
 
-def verifier_service_client():
+def test_service_client():
     """Service client : note renseignée ou non, répartition des cinq notes et indicateurs calculés sur les seules notes renseignées."""
     echelle = list(range(ECHELLE_MIN, ECHELLE_MAX + 1))
     soumissions = soumissions_de_test(nombre=12, note_assistance=REPONSES_SERVICE_CLIENT)
@@ -1159,7 +1167,7 @@ SATISFACTION_NOTE_ASSISTANCE = ["5", "2", "3", "4", "3", "1", "5", pd.NA]
 NOTES_NOTE_ASSISTANCE = ["5", "2", pd.NA, pd.NA, "3", pd.NA, "abc", "4"]
 
 
-def verifier_satisfaction_selon_a_note_assistance():
+def test_satisfaction_selon_a_note_assistance():
     """Satisfaction globale selon que la note du service client est renseignée ou non : deux groupes, effectif, médiane, parts, effectif minimal."""
     soumissions = soumissions_de_test(nombre=8, satisfaction_globale=SATISFACTION_NOTE_ASSISTANCE, note_assistance=NOTES_NOTE_ASSISTANCE)
     comparaison = exiger_dataframe_inchange(satisfaction_selon_a_note_assistance, soumissions, "satisfaction_selon_a_note_assistance")
@@ -1223,7 +1231,7 @@ def verifier_satisfaction_selon_a_note_assistance():
 REPONSES_INTENTION = ["1", "2", "2", "3", "4", "4", "4", "5", "5", "abc", pd.NA, "6"]
 
 
-def verifier_intention_reutilisation():
+def test_intention_reutilisation():
     """Intention de réutilisation : exclue des variables explicatives, mais décrite comme le service client (notes, groupes, Spearman)."""
     echelle = list(range(ECHELLE_MIN, ECHELLE_MAX + 1))
 
@@ -1332,7 +1340,8 @@ def verifier_intention_reutilisation():
 # 7. COMMENTAIRES LIBRES
 # ----------------------------------------------------------------------------------------
 
-def verifier_normalisation_et_themes():
+@pytest.mark.usefixtures("themes_d_essai")
+def test_normalisation_et_themes():
     """Repérage des thèmes : normalisation du texte, mots entiers, pluriels, plusieurs thèmes, lecture de config.py."""
     assert normaliser_commentaire("  Livraison RAPIDE !! ") == "livraison rapide", "Minuscules, ponctuation retirée, espaces simples."
     assert normaliser_commentaire("L'appli, très bien") == "l appli tres bien", "Apostrophe, virgule et accent."
@@ -1389,7 +1398,8 @@ def verifier_normalisation_et_themes():
     print("OK : repérage des thèmes (normalisation, mots entiers, pluriels, plusieurs thèmes, ordre de config.py, config.py lu à chaque appel).")
 
 
-def verifier_situations_commentaires():
+@pytest.mark.usefixtures("themes_d_essai")
+def test_situations_commentaires():
     """Situations des commentaires (quatre cas qui s'excluent) et effectifs séparés de chaque question ouverte."""
     soumissions = soumissions_de_test(
         nombre=6,
@@ -1440,7 +1450,8 @@ def verifier_situations_commentaires():
     print("OK : situations des commentaires (quatre cas exclusifs, cellule d'espaces ignorée) et effectifs séparés de chaque question.")
 
 
-def verifier_themes_commentaires():
+@pytest.mark.usefixtures("themes_d_essai")
+def test_themes_commentaires():
     """Thèmes par colonne : effectifs, parts sur les commentaires renseignés et plusieurs thèmes."""
     soumissions = soumissions_de_test(
         nombre=4,
@@ -1527,7 +1538,8 @@ def verifier_themes_commentaires():
     print("OK : thèmes des commentaires (effectifs, parts sur les commentaires renseignés, plusieurs thèmes, sans thème).")
 
 
-def verifier_comparaison_themes_forts_faibles():
+@pytest.mark.usefixtures("themes_d_essai")
+def test_comparaison_themes_forts_faibles():
     """Comparaison des parts d'un thème dans les points forts et les points faibles : lecture, bornes de l'écart minimal."""
     # 10 commentaires renseignés par question. Parts dans les points forts / faibles (config.py : Livraison, Service client,
     # Application, Prix, Prime, Choix) : 0,5 / 0,3 ; 0,1 / 0,4 ; 0,2 / 0,2 ; 0,3 / 0,2 ; 0 / 0 ; 0,2 / 0,3.
@@ -1589,7 +1601,8 @@ def verifier_comparaison_themes_forts_faibles():
     print("OK : comparaison des thèmes entre points forts et points faibles (lecture, bornes de l'écart minimal, thème d'un seul côté, aucun thème).")
 
 
-def verifier_satisfaction_selon_theme():
+@pytest.mark.usefixtures("themes_d_essai")
+def test_satisfaction_selon_theme():
     """Satisfaction globale selon qu'un thème est repéré ou non : seuls les répondants qui ont commenté, une variable par thème et question."""
     # Points forts : lignes 0, 1, 2, 4, 5 ont commenté (la ligne 3 n'a pas écrit de points forts). La satisfaction de la ligne 5 est invalide.
     soumissions = soumissions_de_test(
@@ -1653,7 +1666,8 @@ def verifier_satisfaction_selon_theme():
     print("OK : satisfaction selon les thèmes des commentaires (seuls les commentateurs, groupes repéré et non repéré, satisfaction invalide exclue, groupe vide).")
 
 
-def verifier_aucun_texte_de_commentaire():
+@pytest.mark.usefixtures("themes_d_essai")
+def test_aucun_texte_de_commentaire():
     """Aucun résultat, tableau ou phrase, ne montre le texte d'un commentaire."""
     secrets = ["ZQXJ4 secret livraison", "Jean Dupont trouve le prix cher", "mot inedit zorglub"]
     soumissions = soumissions_de_test(
@@ -1693,7 +1707,7 @@ def verifier_aucun_texte_de_commentaire():
 # 7 bis. THÈMES DE CONFIG.PY
 # ----------------------------------------------------------------------------------------
 
-def verifier_themes_de_config():
+def test_themes_de_config():
     """Les vrais thèmes de config.py : chaque mot-clé est repéré, et des cas précis donnent les thèmes attendus."""
     # Chaque mot-clé, écrit seul, doit faire repérer son thème : il est bien trouvé comme mot entier après la normalisation.
     for theme, mots_cles in THEMES_COMMENTAIRES.items():
@@ -1795,7 +1809,7 @@ def dates_il_y_a(jours):
     return [pd.NA if nombre is None else date_il_y_a(nombre) for nombre in jours]
 
 
-def verifier_recence():
+def test_recence():
     """Récence de la dernière commande : calcul en jours, dates postérieures, indicateurs, tranches, satisfaction, corrélation."""
     # Récence = jour de soumission moins jour de la dernière commande ; une date postérieure donne un nombre négatif.
     jours = [0, 1, 10, -1, None, 92]
@@ -1937,7 +1951,7 @@ def jeu_relations():
     )
 
 
-def verifier_formulations_des_ecarts():
+def test_formulations_des_ecarts():
     """Formulation des écarts en points et des modalités ambiguës : singulier sous deux points, « les deux équipements »."""
     assert analyse_descriptive._points(1.8) == "1,8 point" and analyse_descriptive._points(0.0) == "0,0 point", (
         "Sous deux points, « point » reste au singulier."
@@ -2033,7 +2047,8 @@ def verifier_formulations_des_ecarts():
     print("OK : formulation des écarts (singulier sous deux points, accord sur la valeur arrondie, « les deux équipements » nommé en entier).")
 
 
-def verifier_relation_variables_candidates():
+@pytest.mark.slow
+def test_relation_variables_candidates():
     """Relation de chaque variable candidate avec la satisfaction globale : structure, mesures calculées à la main, effectifs, groupes."""
     variables = [variable for _, liste in GROUPES_VARIABLES_CANDIDATES for variable in liste]
     groupes = [groupe for groupe, liste in GROUPES_VARIABLES_CANDIDATES for _ in liste]
@@ -2219,7 +2234,9 @@ def verifier_relation_variables_candidates():
 # 8. CONSTATS
 # ----------------------------------------------------------------------------------------
 
-def verifier_constats():
+@pytest.mark.slow
+@pytest.mark.usefixtures("themes_d_essai")
+def test_constats():
     """Constats : chaque chiffre vient du calcul ; les phrases s'adaptent au résultat ; aucun texte « nan »."""
     notes = ["1", "2", "2", "3", "3", "3", "4", "4", "5", "5"]
     soumissions = soumissions_de_test(nombre=10, satisfaction_globale=notes, facilite_utilisation=notes)
@@ -2632,11 +2649,10 @@ TOTAUX_ATTENDUS = {
 }
 
 
-def verifier_csv_reel():
+def test_csv_reel():
     """Contrôles sur le CSV réel : identités entre les comptages, puis totaux attendus pour l'export connu."""
     if not FICHIER_SOUMISSIONS_BRUTES.exists():
-        print(f"IGNORÉ : {FICHIER_SOUMISSIONS_BRUTES} est absent (il n'est pas dans Git) : contrôles sur le CSV réel non lancés.")
-        return
+        pytest.skip(f"IGNORÉ : {FICHIER_SOUMISSIONS_BRUTES} est absent (il n'est pas dans Git) : contrôles sur le CSV réel non lancés.")
 
     # CSV -> DataFrame -> noms courts -> dates converties -> nettoyage. Le texte des commentaires n'est jamais affiché.
     soumissions, _ = convertir_dates(renommer_colonnes_dataframe(charger_soumissions_brutes(FICHIER_SOUMISSIONS_BRUTES)))
@@ -2794,52 +2810,3 @@ def verifier_csv_reel():
         f"OK : CSV réel ({nombre} soumissions nettoyées : notes, niveaux, service client, intention de réutilisation, situations de commentaires, "
         f"thèmes et satisfaction, matrice 9 x 9, profils, aucun texte de commentaire dans les résultats) ; {controle}."
     )
-
-
-# ----------------------------------------------------------------------------------------
-# LANCEMENT DE TOUS LES CONTRÔLES
-# ----------------------------------------------------------------------------------------
-
-def verifier_analyse_descriptive():
-    """Lance tous les contrôles de analyse_descriptive.py."""
-    verifier_tableau_notes()
-    verifier_tableau_qualitatives()
-    verifier_statistiques_numeriques()
-    verifier_tranches_age()
-    verifier_politique_valeurs_manquantes()
-    verifier_familles_profil_et_usage()
-    verifier_satisfaction_globale()
-    verifier_question_notee()
-    verifier_qualification_correlation()
-    verifier_correlation_spearman()
-    verifier_moyenne_criteres()
-    verifier_correlation_satisfaction_criteres()
-    verifier_moyenne_criteres_par_note()
-    verifier_matrice_spearman()
-    verifier_satisfaction_selon_profil()
-    verifier_satisfaction_selon_usage()
-    verifier_correlations_usage()
-    verifier_plus_grand_ecart_groupes()
-    verifier_service_client()
-    verifier_satisfaction_selon_a_note_assistance()
-    verifier_intention_reutilisation()
-    verifier_recence()
-    verifier_relation_variables_candidates()
-    verifier_formulations_des_ecarts()
-
-    # La logique des thèmes est vérifiée sur les thèmes d'essai ; le contenu de config.py l'est à part.
-    with mock.patch.object(analyse_descriptive, "THEMES_COMMENTAIRES", THEMES_ESSAI):
-        verifier_normalisation_et_themes()
-        verifier_situations_commentaires()
-        verifier_themes_commentaires()
-        verifier_comparaison_themes_forts_faibles()
-        verifier_satisfaction_selon_theme()
-        verifier_aucun_texte_de_commentaire()
-        verifier_constats()
-
-    verifier_themes_de_config()
-    verifier_csv_reel()
-
-
-if __name__ == "__main__":
-    verifier_analyse_descriptive()

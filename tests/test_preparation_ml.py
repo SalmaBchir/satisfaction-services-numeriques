@@ -1,5 +1,5 @@
 """
-verifier_preparation_ml.py : vérifie le fonctionnement de src/preparation_ml.py.
+test_preparation_ml.py : vérifie le fonctionnement de src/preparation_ml.py.
 
 Les contrôles sur des cas construits fonctionnent partout : les résultats attendus sont calculés à la main.
 Ceux sur le CSV réel ne sont lancés que si data/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
@@ -16,6 +16,7 @@ import pandas as pd
 from sklearn.dummy import DummyClassifier
 from sklearn.model_selection import KFold, cross_validate
 from sklearn.pipeline import make_pipeline
+import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
@@ -53,13 +54,13 @@ from src.preparation_ml import (  # noqa: E402
     seuil_indicateur_theme,
     variables_des_scenarios,
 )
-from verifier_analyse_descriptive import (  # noqa: E402
+from test_analyse_descriptive import (  # noqa: E402
     dates_il_y_a,
     exiger_proche,
     exiger_sans_texte,
     soumissions_de_test,
 )
-from verifier_collecte import exiger_dataframe_inchange, exiger_erreur, libelle  # noqa: E402
+from test_collecte import exiger_dataframe_inchange, exiger_erreur, libelle  # noqa: E402
 
 # Variables qui ne doivent jamais entrer dans un modèle : les cibles, l'intention, l'horodateur et le texte des commentaires.
 VARIABLES_INTERDITES = [COLONNE_CIBLE, COLONNE_SATISFACTION_ELEVEE, "intention_reutilisation", "horodateur"] + VARIABLES_TEXTUELLES
@@ -95,7 +96,7 @@ def valeurs_arrondies(tableau, colonne):
 # 1. VARIABLES ET CIBLES
 # ----------------------------------------------------------------------------------------
 
-def verifier_variables():
+def test_variables():
     """Conversion en nombres et en codes, récence, a_note_assistance et indicateurs de thèmes."""
     soumissions = soumissions_de_test(
         3,
@@ -132,7 +133,7 @@ def verifier_variables():
     print("OK : variables explicatives (nombres, codes, récence, a_note_assistance, 24 indicateurs de thèmes).")
 
 
-def verifier_cibles():
+def test_cibles():
     """La note de satisfaction globale est entière, satisfaction_elevee vaut 1 à partir de 4, et la cible est obligatoire."""
     donnees = construire_donnees(soumissions_de_test(5, satisfaction_globale=["1", "2", "3", "4", "5"]))
 
@@ -150,7 +151,7 @@ def verifier_cibles():
 # 2. DÉCOUPAGE EN JEUX D'APPRENTISSAGE ET DE TEST
 # ----------------------------------------------------------------------------------------
 
-def verifier_decoupage():
+def test_decoupage():
     """70 % et 30 %, même répartition des notes, découpage reproductible et sans soumission commune."""
     donnees = construire_donnees(cent_soumissions())
     apprentissage, test = separer_apprentissage_test(donnees)
@@ -172,7 +173,7 @@ def verifier_decoupage():
 # 3. INDICATEURS DE THÈMES ET SCÉNARIOS
 # ----------------------------------------------------------------------------------------
 
-def verifier_indicateurs_et_scenarios():
+def test_indicateurs_et_scenarios():
     """Seuil de 10 sur 350, même proportion sur un autre effectif ; les scénarios sont emboîtés."""
     seuils = [seuil_indicateur_theme(effectif) for effectif in (350, 315, 281, 280, 70)]
     assert seuils == [10, 9, 9, 8, 2], f"Seuil proportionnel, arrondi au-dessus : {seuils}."
@@ -195,7 +196,7 @@ def verifier_indicateurs_et_scenarios():
     print("OK : seuil des indicateurs de thèmes (10 sur 350, proportionnel ailleurs), scénarios A, B et C emboîtés.")
 
 
-def verifier_selection_par_pli():
+def test_selection_par_pli():
     """Les indicateurs sont choisis sur les soumissions d'ajustement seules, à chaque pli de la validation croisée."""
     # 100 soumissions, 5 plis de 20 : 80 pour apprendre (seuil 3) et 20 pour valider.
     indicateurs = ["point_fort_prix", "point_fort_livraison", "point_faible_prix"]
@@ -230,7 +231,7 @@ def verifier_selection_par_pli():
 # 4. PRÉPARATION
 # ----------------------------------------------------------------------------------------
 
-def verifier_refus():
+def test_refus():
     """Un encodage inconnu ou une variable interdite arrête la construction de la préparation."""
     exiger_erreur(lambda: construire_preparation(["age"], "autre"), ValueError, "Encodage inconnu", "Encodage inconnu")
 
@@ -242,7 +243,7 @@ def verifier_refus():
     print("OK : encodage inconnu et variables interdites (cibles, intention, horodateur, commentaires) refusés.")
 
 
-def verifier_encodages():
+def test_encodages():
     """One-hot des variables nominales, rangs ou one-hot des variables ordinales."""
     variables = construire_variables(
         soumissions_de_test(
@@ -280,7 +281,7 @@ def verifier_encodages():
     print("OK : encodages (one-hot des variables nominales, rangs ou one-hot des variables ordinales).")
 
 
-def verifier_valeurs_apprises():
+def test_valeurs_apprises():
     """Médiane, log(1 + x), 0 pour la note du service client, Min-Max : tout est appris sur l'apprentissage seul."""
     apprentissage = pd.DataFrame(
         {
@@ -327,7 +328,7 @@ def verifier_valeurs_apprises():
     print("OK : médiane, log(1 + x), 0 sans note du service client et Min-Max appris sur l'apprentissage ; préparation enregistrable.")
 
 
-def verifier_couverture_des_valeurs_manquantes():
+def test_couverture_des_valeurs_manquantes():
     """Chaque valeur que le nettoyage ou le questionnaire peut laisser manquante a un remplacement."""
     noms_derives = {"date_derniere_commande": COLONNE_RECENCE_DERNIERE_COMMANDE}
     neutralisees = {noms_derives.get(colonne, colonne) for colonnes in COLONNES_NEUTRALISEES.values() for colonne in colonnes}
@@ -342,7 +343,7 @@ def verifier_couverture_des_valeurs_manquantes():
     print("OK : chaque valeur pouvant manquer (neutralisée au nettoyage ou facultative) a un remplacement.")
 
 
-def verifier_bilans():
+def test_bilans():
     """Bilans des valeurs manquantes, de l'asymétrie et des trois scénarios."""
     apprentissage, test = separer_apprentissage_test(construire_donnees(cent_soumissions()))
 
@@ -398,11 +399,10 @@ TOTAUX_ATTENDUS = {
 }
 
 
-def verifier_csv_reel():
+def test_csv_reel():
     """Contrôles sur le CSV réel : découpage, valeurs apprises sur l'apprentissage, scénarios préparés."""
     if not FICHIER_SOUMISSIONS_BRUTES.exists():
-        print(f"IGNORÉ : {FICHIER_SOUMISSIONS_BRUTES} est absent (il n'est pas dans Git) : contrôles sur le CSV réel non lancés.")
-        return
+        pytest.skip(f"IGNORÉ : {FICHIER_SOUMISSIONS_BRUTES} est absent (il n'est pas dans Git) : contrôles sur le CSV réel non lancés.")
 
     # CSV -> DataFrame -> noms courts -> dates converties -> nettoyage. Le texte des commentaires n'est jamais affiché.
     soumissions, _ = convertir_dates(renommer_colonnes_dataframe(charger_soumissions_brutes(FICHIER_SOUMISSIONS_BRUTES)))
@@ -464,26 +464,3 @@ def verifier_csv_reel():
         f"OK : CSV réel ({len(apprentissage)} soumissions d'apprentissage, {len(test)} de test, valeurs apprises sur "
         f"l'apprentissage, aucune valeur manquante, aucun texte de commentaire dans les résultats) ; {bilan}."
     )
-
-
-# ----------------------------------------------------------------------------------------
-# LANCEMENT DE TOUS LES CONTRÔLES
-# ----------------------------------------------------------------------------------------
-
-def verifier_preparation_ml():
-    """Lance tous les contrôles."""
-    verifier_variables()
-    verifier_cibles()
-    verifier_decoupage()
-    verifier_indicateurs_et_scenarios()
-    verifier_selection_par_pli()
-    verifier_refus()
-    verifier_encodages()
-    verifier_valeurs_apprises()
-    verifier_couverture_des_valeurs_manquantes()
-    verifier_bilans()
-    verifier_csv_reel()
-
-
-if __name__ == "__main__":
-    verifier_preparation_ml()

@@ -1,5 +1,5 @@
 """
-verifier_nettoyage.py : vérifie le fonctionnement de src/nettoyage.py.
+test_nettoyage.py : vérifie le fonctionnement de src/nettoyage.py.
 
 Les contrôles sur des cas construits fonctionnent partout.
 Ceux sur le CSV réel ne sont lancés que si data/raw/soumissions_brutes.csv est présent (il n'est pas dans Git).
@@ -9,11 +9,12 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
-from verifier_collecte import dataframe_renomme, exiger_dataframe_inchange, exiger_erreur  # noqa: E402
+from test_collecte import dataframe_renomme, exiger_dataframe_inchange, exiger_erreur  # noqa: E402
 
 from src.collecte import (  # noqa: E402
     charger_soumissions_brutes,
@@ -117,7 +118,7 @@ def lignes_du_journal(journal):
 # 1. RÈGLES DE NETTOYAGE, UNE À LA FOIS
 # ----------------------------------------------------------------------------------------
 
-def verifier_donnees_valides():
+def test_donnees_valides():
     """Des soumissions sans anomalie ne sont pas modifiées et le journal est vide."""
     soumissions = dataframe_a_nettoyer(4)
     nettoyees, journal = exiger_dataframe_inchange(nettoyer_soumissions, soumissions, "nettoyer_soumissions")
@@ -135,7 +136,7 @@ def verifier_donnees_valides():
     print("OK : soumissions sans anomalie (rien n'est modifié, journal vide, copie indépendante).")
 
 
-def verifier_derniere_commande_apres_la_soumission():
+def test_derniere_commande_apres_la_soumission():
     """Dernière commande après le jour de la soumission : date neutralisée ; le jour même est accepté."""
     soumissions = dataframe_a_nettoyer(
         4, date_derniere_commande=["11/11/2026", "10/11/2026", "09/11/2026", "01/11/2026"],
@@ -155,7 +156,7 @@ def verifier_derniere_commande_apres_la_soumission():
     print("OK : dernière commande postérieure à la soumission (date neutralisée, le jour même accepté).")
 
 
-def verifier_problemes_plus_nombreux_que_commandes():
+def test_problemes_plus_nombreux_que_commandes():
     """Plus de problèmes que de commandes : nombre de problèmes neutralisé ; l'égalité est acceptée."""
     soumissions = dataframe_a_nettoyer(
         4,
@@ -177,7 +178,7 @@ def verifier_problemes_plus_nombreux_que_commandes():
     print("OK : problèmes plus nombreux que les commandes (nombre de problèmes neutralisé, égalité acceptée).")
 
 
-def verifier_aucune_commande_mais_derniere_commande_recente():
+def test_aucune_commande_mais_derniere_commande_recente():
     """Aucune commande mais dernière commande dans les 12 mois : les deux valeurs sont neutralisées."""
     soumissions = dataframe_a_nettoyer(
         4,
@@ -205,7 +206,7 @@ def verifier_aucune_commande_mais_derniere_commande_recente():
     print("OK : aucune commande mais dernière commande récente (les deux valeurs neutralisées, limite des 12 mois).")
 
 
-def verifier_commandes_mais_derniere_commande_ancienne():
+def test_commandes_mais_derniere_commande_ancienne():
     """Au moins une commande mais dernière commande de plus de 12 mois : les deux valeurs sont neutralisées."""
     soumissions = dataframe_a_nettoyer(
         3,
@@ -226,7 +227,7 @@ def verifier_commandes_mais_derniere_commande_ancienne():
     print("OK : commandes mais dernière commande ancienne (les deux valeurs neutralisées, limite des 12 mois).")
 
 
-def verifier_regles_independantes():
+def test_regles_independantes():
     """Une soumission concernée par deux règles voit chaque règle appliquée, sans que l'une dépende de l'autre."""
     soumissions = dataframe_a_nettoyer(
         3,
@@ -247,7 +248,7 @@ def verifier_regles_independantes():
     print("OK : deux règles sur une même soumission (chacune appliquée, trois valeurs neutralisées).")
 
 
-def verifier_points_conserves():
+def test_points_conserves():
     """Valeurs à examiner, écarts de satisfaction et notes uniformes sont repérés mais jamais modifiés."""
     soumissions = dataframe_a_nettoyer(
         5,
@@ -276,7 +277,7 @@ def verifier_points_conserves():
 # 2. DOUBLONS PROBABLES ET DONNÉES PERSONNELLES
 # ----------------------------------------------------------------------------------------
 
-def verifier_doublons():
+def test_doublons():
     """Doublon probable : une seule soumission de chaque ensemble est conservée (la première), index d'origine gardés."""
     soumissions = dataframe_a_nettoyer(
         5, points_forts=["Commentaire A.", "Commentaire A.", "Commentaire B.", "Commentaire A.", "Commentaire C."],
@@ -310,7 +311,7 @@ def verifier_doublons():
     print("OK : doublons probables (première soumission conservée, index d'origine gardés, sans commentaire non retiré).")
 
 
-def verifier_doublon_et_incoherence():
+def test_doublon_et_incoherence():
     """Une soumission retirée n'est pas modifiée : seule la soumission conservée l'est."""
     soumissions = dataframe_a_nettoyer(
         3,
@@ -329,7 +330,7 @@ def verifier_doublon_et_incoherence():
     print("OK : doublon avec incohérence et donnée personnelle (la soumission retirée n'est pas modifiée, la conservée l'est).")
 
 
-def verifier_donnees_personnelles():
+def test_donnees_personnelles():
     """Données personnelles : seuls les éléments sont remplacés, le journal et les résultats n'en contiennent aucune."""
     courriel, telephone, lien = "prenom.nom@exemple.org", "06 12 34 56 78", "https://exemple.fr/profil"
     soumissions = dataframe_a_nettoyer(
@@ -382,7 +383,7 @@ def verifier_donnees_personnelles():
 # 3. VALEURS SANS RÈGLE, DÉCISIONS, JOURNAL ET BILAN
 # ----------------------------------------------------------------------------------------
 
-def verifier_valeurs_sans_regle():
+def test_valeurs_sans_regle():
     """Valeur manquante obligatoire, non convertible ou hors plage : le nettoyage s'arrête avec un message clair."""
     cas = [
         (dict(aisance_numerique=["4", pd.NA, "4"]), "Valeur manquante dans une variable obligatoire", "variable obligatoire manquante"),
@@ -432,7 +433,7 @@ def verifier_valeurs_sans_regle():
     print("OK : valeurs sans règle (manquante obligatoire, non convertible, hors plage : arrêt avec message, comptage ; facultatives acceptées).")
 
 
-def verifier_dataframe_nettoye_coherent():
+def test_dataframe_nettoye_coherent():
     """Après nettoyage, plus aucune incohérence, doublon probable ni donnée personnelle ne peut être détecté."""
     soumissions = bilan_de_reference()
     nettoyees, _ = nettoyer_soumissions(soumissions)
@@ -450,7 +451,7 @@ def verifier_dataframe_nettoye_coherent():
     print("OK : DataFrame nettoyé (plus d'incohérence, de doublon probable ni de donnée personnelle détectables).")
 
 
-def verifier_decisions():
+def test_decisions():
     """Chaque point repéré a une décision et une justification, et elles concordent avec l'exploration."""
     soumissions = bilan_de_reference()
     points = reperer_points(soumissions)
@@ -520,7 +521,7 @@ def verifier_decisions():
     print("OK : décisions (un point traité = une décision et une justification, mêmes libellés que l'exploration).")
 
 
-def verifier_journal_et_bilan():
+def test_journal_et_bilan():
     """Journal et bilan sur 10 soumissions dont les résultats sont connus d'avance."""
     # Soumission 1 : doublon de 0 (retirée) ; 2 : règle 1 ; 3 : règle 2 ; 4 : règle 3 ; 5 : règle 4 ;
     # 6 : deux données personnelles ; 7 : règles 2 et 4 ; 8 et 9 : rien.
@@ -578,7 +579,7 @@ def verifier_journal_et_bilan():
     print("OK : journal et bilan (soumissions retirées ou modifiées, valeurs neutralisées, éléments masqués, notes, valeurs manquantes restantes).")
 
 
-def verifier_bilan_sans_modification():
+def test_bilan_sans_modification():
     """Bilan quand rien n'est modifié : tout vaut zéro, sans erreur."""
     soumissions = dataframe_a_nettoyer(4)
     nettoyees, journal = nettoyer_soumissions(soumissions)
@@ -598,7 +599,7 @@ def verifier_bilan_sans_modification():
     print("OK : bilan sans modification (tout vaut zéro, aucune division par zéro).")
 
 
-def verifier_part_du_total():
+def test_part_du_total():
     """Chaque nombre est écrit avec sa part du total entre parenthèses ; sans soumission, la part vaut zéro."""
     nombres = pd.Series([9, 0, 2, 498], index=["a", "b", "c", "d"], name="Nombre de soumissions concernées")
     avant = nombres.copy()
@@ -620,7 +621,7 @@ def verifier_part_du_total():
     print("OK : nombre et part du total (nombre suivi de sa part entre parenthèses, sans division par zéro).")
 
 
-def verifier_variation_apres_nettoyage():
+def test_variation_apres_nettoyage():
     """Variation en pourcentage du nombre de soumissions de chaque ligne, entre avant et après nettoyage."""
     # Une ligne passe de 2 à 1 soumission (-50 %), l'autre ne change pas, la dernière passe de 4 à 5 (+25 %).
     avant = pd.Series([2, 4, 4], index=["a", "b", "c"])
@@ -680,11 +681,10 @@ TOTAUX_ATTENDUS = {
 }
 
 
-def verifier_csv_reel():
+def test_csv_reel():
     """Contrôles sur le CSV réel : identités entre les comptages, puis totaux attendus pour les exports connus."""
     if not FICHIER_SOUMISSIONS_BRUTES.exists():
-        print(f"IGNORÉ : {FICHIER_SOUMISSIONS_BRUTES} est absent (il n'est pas dans Git) : contrôles sur le CSV réel non lancés.")
-        return
+        pytest.skip(f"IGNORÉ : {FICHIER_SOUMISSIONS_BRUTES} est absent (il n'est pas dans Git) : contrôles sur le CSV réel non lancés.")
 
     # CSV -> DataFrame -> noms courts -> dates converties. Le texte des commentaires n'est jamais affiché.
     soumissions, _ = convertir_dates(renommer_colonnes_dataframe(charger_soumissions_brutes(FICHIER_SOUMISSIONS_BRUTES)))
@@ -713,10 +713,15 @@ def verifier_csv_reel():
     # Totaux attendus pour l'export connu de 501 soumissions.
     if len(soumissions) in TOTAUX_ATTENDUS:
         apres, valeurs, avec_valeur, modifiees, notes, niveaux = TOTAUX_ATTENDUS[len(soumissions)]
+        # La copie anonymisée a déjà son élément personnel masqué : aucun élément à masquer, et une soumission modifiée de moins.
+        anonymisee = FICHIER_SOUMISSIONS_BRUTES.with_name("soumissions_anonymisees.csv")
+        est_copie_anonymisee = anonymisee.exists() and FICHIER_SOUMISSIONS_BRUTES.read_bytes() == anonymisee.read_bytes()
+        elements_attendus = 0 if est_copie_anonymisee else 1
+        modifiees = modifiees - 1 if est_copie_anonymisee else modifiees
         assert len(nettoyees) == apres, f"Soumissions après nettoyage : {len(nettoyees)} (attendu {apres})."
         assert bilan["valeurs_neutralisees"].sum() == valeurs, f"Valeurs neutralisées : {bilan['valeurs_neutralisees'].sum()} (attendu {valeurs})."
         assert bilan["soumissions_avec_valeur_neutralisee"] == avec_valeur, f"Soumissions avec valeur neutralisée : {bilan['soumissions_avec_valeur_neutralisee']} (attendu {avec_valeur})."
-        assert bilan["elements_masques"] == 1, f"Un élément masqué attendu : {bilan['elements_masques']}."
+        assert bilan["elements_masques"] == elements_attendus, f"Éléments masqués : {bilan['elements_masques']} (attendu {elements_attendus})."
         assert bilan["soumissions_modifiees"] == modifiees, f"Soumissions modifiées : {bilan['soumissions_modifiees']} (attendu {modifiees})."
         assert bilan["notes_apres"].tolist() == notes, f"Notes après nettoyage : {bilan['notes_apres'].tolist()} (attendu {notes})."
         assert bilan["niveaux_apres"].tolist() == niveaux, f"Niveaux après nettoyage : {bilan['niveaux_apres'].tolist()} (attendu {niveaux})."
@@ -729,33 +734,3 @@ def verifier_csv_reel():
         f"{bilan['valeurs_neutralisees'].sum()} valeurs neutralisées, "
         f"{bilan['soumissions_modifiees']} soumissions modifiées ; {totaux})."
     )
-
-
-# ----------------------------------------------------------------------------------------
-# PROGRAMME PRINCIPAL
-# ----------------------------------------------------------------------------------------
-
-def verifier_nettoyage():
-    """Lance tous les contrôles de nettoyage.py."""
-    verifier_donnees_valides()
-    verifier_derniere_commande_apres_la_soumission()
-    verifier_problemes_plus_nombreux_que_commandes()
-    verifier_aucune_commande_mais_derniere_commande_recente()
-    verifier_commandes_mais_derniere_commande_ancienne()
-    verifier_regles_independantes()
-    verifier_points_conserves()
-    verifier_doublons()
-    verifier_doublon_et_incoherence()
-    verifier_donnees_personnelles()
-    verifier_valeurs_sans_regle()
-    verifier_dataframe_nettoye_coherent()
-    verifier_decisions()
-    verifier_journal_et_bilan()
-    verifier_bilan_sans_modification()
-    verifier_part_du_total()
-    verifier_variation_apres_nettoyage()
-    verifier_csv_reel()
-
-
-if __name__ == "__main__":
-    verifier_nettoyage()

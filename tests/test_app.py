@@ -1,7 +1,7 @@
 """
-verifier_app.py : vérifie l'application de prédiction (app/app.py) et son module de saisie (src/saisie.py).
+test_app.py : vérifie l'application de prédiction (app/app.py) et son module de saisie (src/saisie.py).
 
-Les contrôles utilisent le modèle et la référence construits à partir des 100 soumissions de verifier_preparation_ml, enregistrés dans un
+Les contrôles utilisent le modèle et la référence construits à partir des 100 soumissions de test_preparation_ml, enregistrés dans un
 dossier temporaire : ils fonctionnent partout et ne lisent ni le CSV réel ni le texte des commentaires. Un dernier contrôle lance
 l'application sur les fichiers réels du dossier models/ ; il est ignoré s'ils sont absents.
 L'interface est testée avec le test intégré de Streamlit (AppTest), qui exécute app/app.py sans navigateur.
@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 from streamlit.testing.v1 import AppTest
+import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
@@ -60,8 +61,8 @@ from src.saisie import (  # noqa: E402
     verifier_saisie,
     verifier_versions,
 )
-from verifier_collecte import exiger_erreur  # noqa: E402
-from verifier_explicabilite import modele_et_donnees  # noqa: E402
+from test_collecte import exiger_erreur  # noqa: E402
+from test_explicabilite import modele_et_donnees  # noqa: E402
 
 AUJOURDHUI = date(2026, 12, 7)
 MAE_DU_MODELE_DE_TEST = 0.4321  # valeur sans rapport avec la MAE réelle : elle prouve que l'application la lit dans le fichier du modèle
@@ -108,7 +109,7 @@ def contient(messages, fragment):
 # 1. CONTRÔLES DU DICTIONNAIRE
 # ----------------------------------------------------------------------------------------
 
-def verifier_controles_du_dictionnaire():
+def test_controles_du_dictionnaire():
     """La saisie reproduit les contrôles du dictionnaire : plages, échelles, choix, problèmes, dates et service client."""
     assert verifier_saisie(saisie_valide(), AUJOURDHUI) == [], verifier_saisie(saisie_valide(), AUJOURDHUI)
 
@@ -176,7 +177,7 @@ def verifier_controles_du_dictionnaire():
 # 2. OBSERVATION TRANSMISE AU MODÈLE
 # ----------------------------------------------------------------------------------------
 
-def verifier_observation():
+def test_observation():
     """L'observation a les variables du modèle dans son ordre, les deux variables déduites sont justes et les valeurs de référence se retrouvent."""
     _, variables, reference = ressources_de_test()
 
@@ -223,7 +224,7 @@ def verifier_observation():
 # 3. VALEURS INITIALES DU FORMULAIRE
 # ----------------------------------------------------------------------------------------
 
-def verifier_valeurs_initiales():
+def test_valeurs_initiales():
     """Le formulaire part d'une observation réelle proche du profil médian, complète et correcte ; le choix est stable."""
     _, variables, reference = ressources_de_test()
     obs = choisir_observation_initiale(variables, reference, AUJOURDHUI)
@@ -275,7 +276,7 @@ def enregistrement_de_test(modifier=None):
     return modele_enregistre, reference_enregistree
 
 
-def verifier_ressources_au_demarrage():
+def test_ressources_au_demarrage():
     """Le modèle et la référence vont ensemble (mêmes variables, même ordre) ; les versions des bibliothèques sont comparées."""
     verifier_ressources(*enregistrement_de_test())
 
@@ -315,7 +316,7 @@ def verifier_ressources_au_demarrage():
 # 5. AFFICHAGE D'UNE VALEUR
 # ----------------------------------------------------------------------------------------
 
-def verifier_texte_valeur():
+def test_texte_valeur():
     """Les valeurs affichées sont lisibles : unités, oui/non, valeur manquante, modalités sans tiret bas."""
     assert texte_valeur("age", 46.0) == "46" and texte_valeur("qualite_service", 4.0) == "4"
     assert texte_valeur(COLONNE_RECENCE_DERNIERE_COMMANDE, 21.0) == "21 jours"
@@ -523,7 +524,8 @@ def verifier_graphiques(figures, attendu, nb_facteurs=6):
     assert legende == ["Fait monter la note prédite", "Fait baisser la note prédite"], legende
 
 
-def verifier_application_de_test():
+@pytest.mark.slow
+def test_application_de_test():
     """L'application démarre, contrôle la saisie, prédit et explique ; elle lit la MAE du fichier du modèle."""
     with fichiers_de_test() as (modele_enregistre, reference_enregistree):
         reference = reference_enregistree["reference"]
@@ -667,7 +669,7 @@ def verifier_application_de_test():
     print("OK : application (démarrage, ordre des questions, bornes, prédiction et explication, service client conditionnel, réponses conservées, MAE du fichier, quatre refus).")
 
 
-def verifier_application_au_demarrage():
+def test_application_au_demarrage():
     """Au démarrage, une référence incompatible, un modèle absent ou des versions différentes sont signalés clairement."""
     with fichiers_de_test(
         lambda modele_enregistre, reference_enregistree: reference_enregistree.update(variables=list(reversed(reference_enregistree["variables"])))
@@ -689,11 +691,10 @@ def verifier_application_au_demarrage():
     print("OK : démarrage (référence incompatible, modèle absent, versions différentes).")
 
 
-def verifier_application_reelle():
+def test_application_reelle():
     """L'application fonctionne avec le modèle et la référence réels de models/ (ignoré s'ils sont absents)."""
     if not (FICHIER_MODELE_NOTE.exists() and FICHIER_REFERENCE_EXPLICATION.exists()):
-        print("IGNORÉ : application avec les fichiers réels (models/modele_note_satisfaction.joblib et reference_explication.joblib absents).")
-        return
+        pytest.skip("IGNORÉ : application avec les fichiers réels (models/modele_note_satisfaction.joblib et reference_explication.joblib absents).")
     st.cache_resource.clear()
     modele_enregistre = charger_modele(FICHIER_MODELE_NOTE)
     reference = joblib.load(FICHIER_REFERENCE_EXPLICATION)["reference"]
@@ -710,7 +711,7 @@ def verifier_application_reelle():
 # 7. LANCEUR
 # ----------------------------------------------------------------------------------------
 
-def verifier_lanceur():
+def test_lanceur():
     """Le lanceur Windows (.bat) et le lanceur Python préparent l'environnement sans manipulation ; les fins de ligne sont les bonnes."""
     # Lanceur Windows : fins de ligne Windows, ASCII, appelle le lanceur Python ; Git doit les conserver après un clone.
     contenu = FICHIER_LANCEUR.read_bytes()
@@ -758,6 +759,14 @@ def verifier_lanceur():
     readme = (RACINE / "README.md").read_text(encoding="utf-8")
     for attendu in ["app\\lancer_app.bat", "python app/lancer_app.py", "n'est **pas nécessaire**", "models/modele_note_satisfaction.joblib"]:
         assert attendu in readme, f"Le README doit contenir : {attendu}"
+    # Captures d'écran du README : trois images PNG dans app/screenshots/, affichées par le README (chemins relatifs, lisibles sur GitHub).
+    for nom, legende in [("formulaire", "Formulaire de saisie"), ("prediction", "Résultat de la prédiction"), ("explicabilite", "Explications SHAP")]:
+        image = RACINE / "app" / "screenshots" / f"{nom}.png"
+        assert image.exists(), f"Capture manquante : {image.name}"
+        contenu = image.read_bytes()
+        assert contenu[:8] == b"\x89PNG\r\n\x1a\n", f"{image.name} n'est pas un fichier PNG."
+        assert 20_000 < len(contenu) < 2_000_000, f"{image.name} : taille inattendue ({len(contenu)} octets)."
+        assert f"![{legende}](app/screenshots/{nom}.png)" in readme, f"Le README doit afficher app/screenshots/{nom}.png."
 
     # L'application ne lit que models/ : le fichier brut n'est jamais ouvert (il n'est pas dans Git).
     application = FICHIER_APPLICATION.read_text(encoding="utf-8")
@@ -784,24 +793,3 @@ def verifier_lanceur():
     )
     assert application.count("afficher_graphique(tracer_contributions(") == 1, "Le graphique des contributions n'est affiché qu'une fois."
     print("OK : lanceurs (.bat en CRLF conservé par Git, lanceur Python, versions du modèle, README), config.toml, set_page_config en premier, sans fichier brut.")
-
-
-# ----------------------------------------------------------------------------------------
-# LANCEMENT DE TOUS LES CONTRÔLES
-# ----------------------------------------------------------------------------------------
-
-def verifier_app():
-    """Lance tous les contrôles."""
-    verifier_controles_du_dictionnaire()
-    verifier_observation()
-    verifier_valeurs_initiales()
-    verifier_ressources_au_demarrage()
-    verifier_texte_valeur()
-    verifier_application_de_test()
-    verifier_application_au_demarrage()
-    verifier_application_reelle()
-    verifier_lanceur()
-
-
-if __name__ == "__main__":
-    verifier_app()

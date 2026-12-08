@@ -1,5 +1,5 @@
 """
-verifier_config.py : vérifie la cohérence de src/config.py.
+test_config.py : vérifie la cohérence de src/config.py.
 """
 
 import csv
@@ -8,6 +8,7 @@ import sys
 import unicodedata
 from datetime import datetime
 from pathlib import Path
+import pytest
 
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -105,8 +106,10 @@ from src.config import (  # noqa: E402
 # 1. CONCORDANCE AVEC LE DICTIONNAIRE DES VARIABLES (CSV)
 # ----------------------------------------------------------------------------------------
 
-def verifier_dictionnaire():
+def test_dictionnaire():
     """Compare config.py et questionnaire/dictionnaire_variables.csv (noms, ordre, nature, rôle, codes, etc.)."""
+    if not FICHIER_DICTIONNAIRE.exists():
+        pytest.skip(f"Dictionnaire introuvable : {FICHIER_DICTIONNAIRE}")
     with open(FICHIER_DICTIONNAIRE, encoding=ENCODAGE_CSV, newline="") as fichier:
         lignes = list(csv.DictReader(fichier))
 
@@ -333,7 +336,7 @@ def verifier_dictionnaire():
 # 2. PARAMÈTRES DE L'ANALYSE DESCRIPTIVE (THÈMES DES COMMENTAIRES, SEUILS)
 # ----------------------------------------------------------------------------------------
 
-def verifier_parametres_analyse_descriptive():
+def test_parametres_analyse_descriptive():
     """Vérifie les thèmes des commentaires et les seuils de l'analyse descriptive."""
     assert THEMES_COMMENTAIRES and all(isinstance(theme, str) and theme for theme in THEMES_COMMENTAIRES), (
         "THEMES_COMMENTAIRES doit contenir au moins un thème, nommé par un texte non vide."
@@ -397,7 +400,7 @@ def verifier_parametres_analyse_descriptive():
 # 3. PARAMÈTRES DE LA PRÉPARATION DES DONNÉES ET SCÉNARIOS
 # ----------------------------------------------------------------------------------------
 
-def verifier_parametres_preparation():
+def test_parametres_preparation():
     """Vérifie les paramètres de la préparation des données et les scénarios de modélisation."""
     assert COLONNE_SATISFACTION_ELEVEE not in NOMS_COLONNES_DATAFRAME, (
         "La cible binaire est une colonne créée : son nom ne doit pas exister parmi les colonnes du questionnaire."
@@ -457,7 +460,7 @@ def verifier_parametres_preparation():
 # 4. PARAMÈTRES DE LA MODÉLISATION
 # ----------------------------------------------------------------------------------------
 
-def verifier_parametres_modelisation():
+def test_parametres_modelisation():
     """Vérifie les paramètres de la validation croisée, les hyperparamètres des modèles et les alternatives essayées."""
     for nom, valeur in (
         ("NB_PLIS_VALIDATION", NB_PLIS_VALIDATION),
@@ -519,7 +522,7 @@ def verifier_parametres_modelisation():
 # ----------------------------------------------------------------------------------------
 
 
-def verifier_configuration():
+def test_configuration():
     """Vérifie la cohérence des paramètres définis dans src/config.py."""
 
     # Vérification du nombre et de l'unicité des colonnes du DataFrame
@@ -848,16 +851,6 @@ def verifier_configuration():
             f"La condition {cle} doit être comprise entre 0 et 1."
         )
 
-    verifier_parametres_analyse_descriptive()
-    verifier_parametres_preparation()
-    verifier_parametres_modelisation()
-
-    # Comparaison avec le dictionnaire des variables, s'il existe
-    if FICHIER_DICTIONNAIRE.exists():
-        verifier_dictionnaire()
-    else:
-        print(f"Dictionnaire introuvable : {FICHIER_DICTIONNAIRE}")
-
     # Vérification des expressions régulières de détection des données personnelles
     for nom, motif in MOTIFS_DONNEES_PERSONNELLES.items():
         try:
@@ -908,7 +901,3 @@ def verifier_configuration():
     )
 
     print(f"Racine du projet : {RACINE_CONFIG}")
-
-
-if __name__ == "__main__":
-    verifier_configuration()
