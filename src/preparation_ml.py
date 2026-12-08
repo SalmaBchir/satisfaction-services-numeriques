@@ -7,6 +7,7 @@ Aucun modèle n'est entraîné ici, et le texte des commentaires n'est jamais re
 """
 
 import math
+from typing import Any, Self
 
 import numpy as np
 import pandas as pd
@@ -14,7 +15,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, OneHotEncoder, OrdinalEncoder
 
 from src.analyse_descriptive import recence_derniere_commande, trouver_themes, valeurs_numeriques_valides
@@ -61,7 +62,7 @@ ENCODAGES_ORDINAUX = ("ordinal", "one_hot")
 # 1. VARIABLES ET CIBLES
 # ----------------------------------------------------------------------------------------
 
-def construire_variables(soumissions):
+def construire_variables(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Construit les variables explicatives : celles du scénario B et les indicateurs de thèmes.
 
     Rien n'est appris ici : les valeurs manquantes le restent, la préparation les complète ensuite.
@@ -84,7 +85,7 @@ def construire_variables(soumissions):
     return variables[VARIABLES_SCENARIO_B + list(INDICATEURS_THEMES)]
 
 
-def construire_donnees(soumissions):
+def construire_donnees(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Ajoute aux variables les deux cibles : satisfaction_globale (1 à 5) et satisfaction_elevee (0 ou 1)."""
     notes = valeurs_numeriques_valides(soumissions, [COLONNE_CIBLE])[COLONNE_CIBLE]
 
@@ -101,7 +102,7 @@ def construire_donnees(soumissions):
 # 2. DÉCOUPAGE EN JEUX D'APPRENTISSAGE ET DE TEST
 # ----------------------------------------------------------------------------------------
 
-def separer_apprentissage_test(donnees):
+def separer_apprentissage_test(donnees: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Sépare les observations en apprentissage et test, avec la même répartition des notes de satisfaction globale."""
     apprentissage, test = train_test_split(
         donnees, test_size=PART_TEST, random_state=GRAINE_DECOUPAGE, stratify=donnees[COLONNE_CIBLE]
@@ -109,7 +110,7 @@ def separer_apprentissage_test(donnees):
     return apprentissage, test
 
 
-def repartition_notes_par_jeu(apprentissage, test):
+def repartition_notes_par_jeu(apprentissage: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     """Compte les observations de chaque note de satisfaction globale dans chaque jeu."""
     notes = list(range(ECHELLE_MIN, ECHELLE_MAX + 1))
     return pd.DataFrame(
@@ -125,7 +126,7 @@ def repartition_notes_par_jeu(apprentissage, test):
 # 3. INDICATEURS DE THÈMES ET SCÉNARIOS
 # ----------------------------------------------------------------------------------------
 
-def seuil_indicateur_theme(effectif):
+def seuil_indicateur_theme(effectif: int) -> int:
     """Donne le nombre minimal de 1 pour garder un indicateur parmi « effectif » observations (10 sur 350)."""
     return math.ceil(EFFECTIF_MINIMAL_INDICATEUR_THEME * effectif / EFFECTIF_REFERENCE_INDICATEUR_THEME)
 
@@ -133,19 +134,19 @@ def seuil_indicateur_theme(effectif):
 class SelectionIndicateursThemes(TransformerMixin, BaseEstimator):
     """Garde les indicateurs de thèmes assez fréquents dans les données d'ajustement, sans recompter ensuite."""
 
-    def fit(self, X, y=None):
+    def fit(self, X: pd.DataFrame, y: Any = None) -> Self:
         effectifs = X.sum()
         self.gardes_ = effectifs.index[effectifs >= seuil_indicateur_theme(len(X))].tolist()
         return self
 
-    def transform(self, X):
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         return X[self.gardes_]
 
-    def get_feature_names_out(self, input_features=None):
+    def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
         return np.asarray(self.gardes_, dtype=object)
 
 
-def compter_indicateurs_themes(apprentissage):
+def compter_indicateurs_themes(apprentissage: pd.DataFrame) -> pd.DataFrame:
     """Compte les observations d'apprentissage où chaque indicateur de thème vaut 1, et dit s'il est gardé."""
     gardes = SelectionIndicateursThemes().fit(apprentissage[list(INDICATEURS_THEMES)]).gardes_
     lignes = []
@@ -164,7 +165,7 @@ def compter_indicateurs_themes(apprentissage):
     return pd.DataFrame(lignes)
 
 
-def variables_des_scenarios():
+def variables_des_scenarios() -> dict[str, list[str]]:
     """Donne les variables d'entrée des scénarios A, B et C ; C reçoit les 24 indicateurs, que la préparation filtre."""
     return {
         "A": list(VARIABLES_SCENARIO_A),
@@ -177,12 +178,12 @@ def variables_des_scenarios():
 # 4. PRÉPARATION (À AJUSTER SUR L'APPRENTISSAGE SEUL)
 # ----------------------------------------------------------------------------------------
 
-def _encodeur_one_hot(modalites):
+def _encodeur_one_hot(modalites: list[str]) -> OneHotEncoder:
     """Fabrique l'encodeur one-hot d'une variable ; deux modalités donnent une seule colonne."""
     return OneHotEncoder(categories=[modalites], drop="if_binary", sparse_output=False)
 
 
-def _preparer_variable(variable, encodage):
+def _preparer_variable(variable: str, encodage: str) -> Pipeline | OneHotEncoder | str:
     """Donne les transformations d'une variable."""
     if variable in VARIABLES_QUALITATIVES_NOMINALES:
         modalites = list(CODES_REPONSES[variable].values())
@@ -209,7 +210,7 @@ def _preparer_variable(variable, encodage):
     return make_pipeline(*etapes)
 
 
-def construire_preparation(variables, encodage):
+def construire_preparation(variables: list[str], encodage: str) -> ColumnTransformer:
     """Construit la préparation, non ajustée, des variables d'un scénario.
 
     encodage : « ordinal » ou « one_hot », pour les deux variables ordinales. Placée devant un modèle dans un Pipeline,
@@ -240,7 +241,7 @@ def construire_preparation(variables, encodage):
 # 5. BILANS DE LA PRÉPARATION
 # ----------------------------------------------------------------------------------------
 
-def bilan_valeurs_manquantes(apprentissage, test):
+def bilan_valeurs_manquantes(apprentissage: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     """Compte les valeurs manquantes de chaque jeu et donne la valeur qui les remplace."""
     variables = VARIABLES_COMPLETEES_PAR_LA_MEDIANE + ["note_assistance"]
     preparation = construire_preparation(variables, "ordinal").fit(apprentissage[variables])
@@ -258,7 +259,7 @@ def bilan_valeurs_manquantes(apprentissage, test):
     )
 
 
-def asymetries_avant_apres_log(apprentissage):
+def asymetries_avant_apres_log(apprentissage: pd.DataFrame) -> pd.DataFrame:
     """Mesure l'asymétrie des variables transformées, avant et après log(1 + x), sur l'apprentissage."""
     return pd.DataFrame(
         [
@@ -272,7 +273,7 @@ def asymetries_avant_apres_log(apprentissage):
     )
 
 
-def controler_preparation(apprentissage, test):
+def controler_preparation(apprentissage: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     """Prépare chaque scénario avec les deux encodages et compte les variables retenues, les colonnes, les lignes
     et les valeurs manquantes."""
     lignes = []

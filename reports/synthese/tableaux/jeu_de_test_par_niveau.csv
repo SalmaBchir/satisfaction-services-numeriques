@@ -1,0 +1,4 @@
+﻿Niveau de satisfaction réel;Effectif;Précision;Rappel;F1
+Faible à modérée;41;0,750;0,439;0,554
+Élevée;109;0,817;0,945;0,877
+Moyenne macro;—;0,784;0,692;0,715

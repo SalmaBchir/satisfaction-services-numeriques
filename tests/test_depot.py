@@ -16,7 +16,7 @@ import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 FICHIER_README = RACINE / "README.md"
-DOSSIERS_DE_CODE = ["src", "app", "reports", "tests", "questionnaire"]
+DOSSIERS_DE_CODE = ["src", "app", "reports", "scripts", "tests", "questionnaire"]
 # Nom d'un module importé -> nom du paquet à installer, quand les deux diffèrent.
 PAQUET_DU_MODULE = {"sklearn": "scikit-learn", "PIL": "pillow", "IPython": "ipykernel"}  # IPython est installé avec ipykernel
 FICHIERS_ATTENDUS = [
@@ -24,6 +24,7 @@ FICHIERS_ATTENDUS = [
     "requirements.txt",
     "requirements-dev.txt",
     "pytest.ini",
+    "mypy.ini",
     ".gitignore",
     ".gitattributes",
     "app/app.py",
@@ -33,6 +34,9 @@ FICHIERS_ATTENDUS = [
     "tests/conftest.py",
     "reports/exporter_notebooks.py",
     "reports/generer_figures.py",
+    "scripts/bilan_collecte.py",
+    "scripts/generer_rapports.py",
+    "scripts/verifier_projet.py",
     "data/raw/soumissions_anonymisees.csv",
     "models/modele_note_satisfaction.joblib",
     "models/reference_explication.joblib",
@@ -183,14 +187,20 @@ def test_fichiers_du_dossier_tests():
 
 
 def test_plus_de_scripts_verifier():
-    """Les anciens scripts verifier_*.py ont été remplacés par les tests pytest : aucun ne subsiste, aucun texte ne les cite."""
-    restants = [str(f.relative_to(RACINE)) for f in sorted(RACINE.rglob("verifier_*.py")) if ".venv" not in f.parts]
+    """Les anciens scripts verifier_*.py (un par module) ont été remplacés par les tests pytest ; seule exception : scripts/verifier_projet.py,
+    la commande globale qui lance pytest, mypy et les autres contrôles. Aucun autre script de ce nom ne subsiste, aucun texte n'en cite un."""
+    commande_globale = "scripts/verifier_projet.py"
+    restants = [
+        chemin
+        for chemin in (f.relative_to(RACINE).as_posix() for f in sorted(RACINE.rglob("verifier_*.py")) if ".venv" not in f.parts)
+        if chemin != commande_globale
+    ]
     assert not restants, f"Anciens scripts à supprimer : {restants}."
     citent = []
     for fichier in [FICHIER_README, *sorted((RACINE / "src").glob("*.py")), *sorted((RACINE / "tests").glob("*.py")), *sorted((RACINE / "notebooks").glob("*.ipynb"))]:
-        if re.search(r"verifier_[a-z_]+\.py", fichier.read_text(encoding="utf-8")):
+        if any(nom != "verifier_projet.py" for nom in re.findall(r"verifier_[a-z_]+\.py", fichier.read_text(encoding="utf-8"))):
             citent.append(fichier.name)
-    assert not citent, f"Textes qui citent encore un script verifier_*.py : {citent}."
+    assert not citent, f"Textes qui citent encore un script verifier_*.py (autre que verifier_projet.py) : {citent}."
 
 
 def test_readme_explique_les_tests():

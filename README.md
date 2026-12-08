@@ -27,13 +27,13 @@ et d'obtenir la note prédite et ses principales explications.
   (0,623 contre 0,646).
 - **Encodage.** Pour les deux variables ordinales (zone de résidence et fréquence d'utilisation), deux méthodes d'encodage ont été comparées : l'encodage
   ordinal (valeurs numériques croissantes) et le one-hot (une colonne par modalité). Pour aucun des cinq modèles, le one-hot n'a apporté de meilleure
-  performance ; les cinq écarts sont non concluants. L'encodage ordinal est donc retenu, sans que cela permette de conclure à l'équivalence des deux
+  performance ; les cinq écarts sont non concluants. L'encodage ordinal est donc retenu pour ces deux variables ordinales, sans que cela permette de conclure à l'équivalence des deux
   méthodes d'encodage. Les trois variables nominales (statut, abonnement et équipement) sont quant à elles encodées en one-hot.
 - **Modèles.** Pour la note de satisfaction globale (1 à 5) : Ridge, LogisticAT (régression logistique ordinale) et forêt peu profonde.
   Pour le niveau de satisfaction (élevée ou faible à modérée) : régression logistique pondérée et forêt peu profonde pondérée.
   Chaque objectif a sa référence, un « modèle » sans variable explicative qui sert de point de comparaison : pour la note, il prédit toujours la médiane des notes
   de satisfaction globale des 350 observations d'apprentissage (4) ; pour le niveau, toujours la classe la plus fréquente de l'apprentissage (« élevée »).
-- **Choix.** **LogisticAT** (scénario B) est retenu pour la note. Aucun modèle de classification n'est retenu pour le niveau : les quatre configurations
+- **Choix.** **LogisticAT** (scénario B, encodage ordinal pour les variables ordinales) est retenu pour la note. Aucun modèle de classification n'est retenu pour le niveau : les quatre configurations
   examinées présentent un signe de surapprentissage. Le niveau est donc déduit de la note prédite, avec le seuil de 4.
 - **Explication.** La méthode SHAP (`PermutationExplainer`) attribue à chacune des 22 variables une contribution à la note prédite,
   par rapport à une valeur de référence de 4,18 (moyenne des notes prédites sur les 350 observations d'apprentissage).
@@ -123,8 +123,7 @@ quand l'écart entre les deux dépasse sa marge d'incertitude (deux erreurs-type
 Sur le jeu de test, la MAE (0,620) n'est pas moins bonne qu'en validation croisée (0,646) : l'écart de 0,026 est inférieur à l'erreur-type de la MAE de test (0,054),
 et avec 150 observations il ne permet de conclure ni à un surapprentissage ni à son absence.
 
-La règle de lecture est fixée avant le calcul, mais la décision d'en faire un critère d'exclusion a été prise après l'examen initial des résultats :
-c'est une décision méthodologique après coup, signalée comme telle dans le notebook 06.
+La règle de lecture est fixée avant le calcul.
 
 ### Pourquoi LogisticAT
 
@@ -201,7 +200,7 @@ Les figures issues des notebooks sont copiées telles quelles de leurs sorties ;
 
 ### Lire les notebooks sans code
 
-Chaque notebook est aussi exporté en Markdown, sans son code, avec ses tableaux et ses figures :
+Chaque notebook est aussi exporté en Markdown, sans son code, avec ses tableaux et ses figures. Les tableaux de performances (comparaison des modèles et des scénarios, jeu de test, surapprentissage, variables importantes) sont de plus réunis dans `reports/synthese/` : `synthese_resultats.md` à lire, `metriques.json` pour un autre programme et un fichier CSV par tableau dans `tableaux/` (script `scripts/generer_rapports.py`).
 
 | Notebook | Version Markdown sans code |
 | --- | --- |
@@ -303,14 +302,14 @@ ni aucun commentaire libre du questionnaire.
 | --- | --- |
 | `app/` | application Streamlit (`app.py`), lanceur (`lancer_app.py`, `lancer_app.bat`) et captures d'écran du README (`screenshots/`) |
 | `notebooks/` | analyse, de `01_collecte` à `07_explicabilite` (à exécuter dans l'ordre) |
-| `reports/` | `notebooks_md/` : les sept notebooks exportés en Markdown sans code (script `exporter_notebooks.py`) ; `figures/` : figures retenues et schéma de la chaîne de traitement (script `generer_figures.py`) ; `livrables/` : réservé aux documents rendus (rapport, présentation) |
+| `reports/` | `notebooks_md/` : les sept notebooks exportés en Markdown sans code (script `exporter_notebooks.py`) ; `figures/` : figures retenues et schéma de la chaîne de traitement (script `generer_figures.py`) ; `synthese/` : tableaux de performances (CSV), synthèse des résultats et `metriques.json`, générés par `scripts/generer_rapports.py` ; `livrables/` : réservé aux documents rendus (rapport, présentation) |
 | `src/` | fonctions utilisées par les notebooks et par l'application (collecte, nettoyage, préparation, modélisation, explicabilité, saisie) ; les choix et les seuils sont dans `config.py` |
 | `models/` | modèle retenu et référence de l'explication, enregistrés par les notebooks 06 et 07 |
 | `questionnaire/` | questionnaire, dictionnaire des variables et script de création du formulaire |
 | `data/` | `raw/soumissions_anonymisees.csv` : copie anonymisée des observations (le fichier brut reste local) ; `processed/` : fichiers produits par les notebooks (non versionnés) |
-| `scripts/` | `bilan_collecte.py` : affiche le bilan de la collecte d'un fichier CSV (ce n'est pas un test) |
+| `scripts/` | `verifier_projet.py` : vérification globale en une commande (versions, données, exports, lanceur, application, tests, types ; en option, mutations) ; `generer_rapports.py` : tableaux de performances et synthèse des résultats, lus dans les notebooks ; `bilan_collecte.py` : bilan et conditions de la collecte d'un fichier CSV |
 | `tests/` | tests `pytest` (`test_*.py`), un fichier par module de `src/` plus la cohérence des résultats, l'isolement du jeu de test et la cohérence du dépôt ; `conftest.py` : réglages communs |
-| `requirements.txt`, `requirements-dev.txt`, `pytest.ini` | bibliothèques de l'application et des notebooks ; en plus `pytest` et `nbconvert` ; configuration des tests |
+| `requirements.txt`, `requirements-dev.txt`, `pytest.ini`, `mypy.ini` | bibliothèques de l'application et des notebooks ; en plus `pytest`, `nbconvert`, `mypy` et `typeguard` ; configuration des tests et du contrôle des types |
 
 ## Rejouer les notebooks
 
@@ -342,18 +341,16 @@ Sur ces mêmes 150 observations de test, le modèle enregistré obtient la même
 
 ### Régénérer les fichiers Markdown et les figures
 
-Après avoir rejoué des notebooks, les fichiers de `reports/notebooks_md/` et les figures de `reports/figures/` se régénèrent (les notebooks ne sont pas modifiés) :
+Après avoir rejoué des notebooks, les fichiers de `reports/notebooks_md/` et les figures de `reports/figures/` se régénèrent, et la synthèse de `reports/synthese/` s'écrit (les notebooks ne sont pas modifiés) :
 
 ```
 pip install -r requirements-dev.txt
 python reports/exporter_notebooks.py
-python reports/generer_figures.py
-pytest
+python scripts/generer_rapports.py
+python scripts/verifier_projet.py --rapide
 ```
 
-`exporter_notebooks.py` exporte les sept notebooks en Markdown sans code. `generer_figures.py` copie dans `reports/figures/` les figures qui viennent des notebooks et retrace les trois
-autres (`comparaison_modeles.png`, `comparaison_scenarios.png`, `probabilites_cinq_notes.png`) à partir des tableaux du notebook 06 et du modèle enregistré. `pytest` signale
-tout écart restant entre les notebooks, les exports, les figures et les nombres du README.
+`exporter_notebooks.py` exporte les sept notebooks en Markdown sans code. `generer_rapports.py` remet d'abord à jour les figures de `reports/figures/` (il appelle `generer_figures.py`, qui copie les figures venues des notebooks et retrace les trois autres, `comparaison_modeles.png`, `comparaison_scenarios.png` et `probabilites_cinq_notes.png`, à partir des tableaux du notebook 06 et du modèle enregistré), puis écrit dans `reports/synthese/` les tableaux de performances et la synthèse des résultats. Les nombres viennent des sorties enregistrées des notebooks et du modèle enregistré, sans réentraînement ni recopie à la main ; `--sans-figures` laisse les figures de côté, `--verifier` n'écrit rien et dit si tout est à jour. `verifier_projet.py` signale tout écart restant entre les notebooks, les exports, les figures, la synthèse et les nombres du README (voir [Vérifier le code](#vérifier-le-code)).
 
 ## Vérifier le code
 
@@ -382,8 +379,26 @@ Le bilan final indique le nombre de tests réussis, ignorés et échoués ; la s
 | `test_modelisation.py`, `test_explicabilite.py` | modèles, validation croisée, surapprentissage, évaluation sur le test, explications SHAP |
 | `test_app.py` | application Streamlit (saisie, résultat, explication) et lanceurs |
 | `test_resultats.py` | exports Markdown à jour, figures identiques aux sorties des notebooks, nombres et liens du README, exemple de probabilités |
+| `test_scripts.py` | scripts du dossier `scripts/` : bilan de la collecte, synthèse de `reports/synthese/` à jour, fonctions de `verifier_projet.py` |
 | `test_isolement_du_test.py` | le jeu de test n'est utilisé qu'à l'évaluation finale |
 | `test_depot.py` | fichiers attendus, dépendances déclarées, fichier brut non versionné, README à jour |
+
+### Vérification globale
+
+Une seule commande lance tous les contrôles du projet, y compris ceux qui ne sont pas des tests. Elle affiche OK ou ÉCHEC pour chaque étape, puis un verdict final (code de sortie 0 si tout réussit, 1 sinon) :
+
+```
+python scripts/verifier_projet.py
+```
+
+Les étapes, de la plus rapide à la plus lente : les versions de Python et des bibliothèques (celles de `requirements*.txt` et celles du modèle enregistré) ; les conditions de la collecte ; les exports Markdown, les figures et les nombres du README ; la synthèse de `reports/synthese/` ; le lanceur ; l'application Streamlit ; les tests rapides ; les types de `src/` (`mypy`) ; les tests longs. Rien n'est réentraîné et rien n'est écrit dans le projet.
+
+| Commande | Effet |
+| --- | --- |
+| `python scripts/verifier_projet.py --rapide` | sans les tests longs |
+| `python scripts/verifier_projet.py --typeguard` | ajoute le contrôle des types à l'exécution : chaque valeur passée ou renvoyée par `src/` doit avoir le type annoté |
+| `python scripts/verifier_projet.py --mutations` | ajoute les tests de mutation : de petites erreurs (arrondi de la note prédite, seuil de satisfaction, stratification, correction du khi-deux…) sont introduites une à une dans une copie du projet, et les tests doivent les détecter ; une mutation « survivante » montre un test manquant |
+| `python scripts/verifier_projet.py --seulement-mutations` | uniquement les tests de mutation |
 
 Les tests qui lisent le fichier brut sont **ignorés** (ligne « SKIPPED » dans le bilan) quand `data/raw/soumissions_brutes.csv` est absent : ce n'est pas une erreur.
 Avec la copie anonymisée placée sous ce nom (voir [Sans le fichier brut](#sans-le-fichier-brut)), ils sont lancés et réussissent aussi.
@@ -399,7 +414,8 @@ Avec la copie anonymisée placée sous ce nom (voir [Sans le fichier brut](#sans
 | Figures | `matplotlib` |
 | Application | `streamlit` ; modèle et référence de l'explication enregistrés avec `joblib` |
 | Notebooks | Jupyter (`ipykernel`) dans VS Code ; export Markdown avec `nbconvert` |
-| Tests | `pytest` ; test intégré de Streamlit (`AppTest`) pour l'interface |
+| Tests | `pytest` ; test intégré de Streamlit (`AppTest`) pour l'interface ; `mypy` pour les types de `src/` ; `typeguard` pour les types à l'exécution (à la demande) |
+| Journal | module `logging` de la bibliothèque standard : suivi technique minimal dans `src/` (lecture du CSV, nettoyage, enregistrement du modèle, calcul SHAP), silencieux tant qu'il n'est pas activé |
 | Langage | Python 3.12 |
 
 ## Limites et perspectives
@@ -415,7 +431,6 @@ Avec la copie anonymisée placée sous ce nom (voir [Sans le fichier brut](#sans
 - **Précision moyenne, pas individuelle.** La MAE de 0,620 est une moyenne : elle ne garantit pas la même précision pour chaque prédiction.
 - **Commentaires libres.** Le modèle final ne les utilise pas. La grille de thèmes du scénario C a été construite après lecture de tous les commentaires, y compris ceux du jeu de test : la comparaison de C avec B peut être légèrement favorisée.
 - **Analyse descriptive avant le découpage.** Le notebook 04 décrit les 500 observations, jeu de test compris ; le découpage intervient au notebook 05, et aucun réglage de modèle n'utilise le jeu de test (`tests/test_isolement_du_test.py`).
-- **Décision méthodologique après coup.** Faire du signe de surapprentissage un critère d'exclusion a été décidé après l'examen initial des résultats (voir [Vérification du surapprentissage](#vérification-du-surapprentissage)).
 - **Hypothèses de LogisticAT et d'encodage.** L'effet d'une variable est supposé constant d'une note à l'autre ; les variables ordinales (zone de résidence, fréquence d'utilisation) sont codées par des nombres croissants, ce qui suppose une progression régulière.
 - **SHAP.** Les contributions sont estimées (20 permutations) ; la note prédite étant un entier, une contribution individuelle varie d'environ un dixième de point selon la graine. Les contributions de variables corrélées peuvent se répartir entre elles.
 

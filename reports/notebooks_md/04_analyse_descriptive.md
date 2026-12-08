@@ -1,4 +1,4 @@
-<!-- Export de 04_analyse_descriptive.ipynb sans le code. Empreinte du notebook : 467d7a694c369c6b. -->
+<!-- Export de 04_analyse_descriptive.ipynb sans le code. Empreinte du notebook : ee29480a6141bf11. -->
 # 04 – Analyse descriptive
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -41,7 +41,7 @@ Trois colonnes ne sont pas des variables explicatives : `satisfaction_globale` (
 | 12 | Étudier les relations entre les variables candidates et la satisfaction globale |
 | 13 | Synthétiser les principaux constats |
 
-    501 soumissions collectées, 500 après nettoyage : l'analyse porte sur ces 500 soumissions.
+    501 observations collectées, 500 après nettoyage : l'analyse porte sur ces 500 observations.
     - Colonnes exclues des variables explicatives : satisfaction_globale, horodateur, intention_reutilisation.
     - 23 variables candidates à la prédiction de la satisfaction, examinées dans ce notebook.
 
@@ -981,7 +981,7 @@ Un groupe de moins de 30 observations (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES` = 
       <th>Médiane de la note de satisfaction globale du groupe</th>
       <th>Part du groupe en satisfaction élevée (de 4 à 5)</th>
       <th>Part du groupe en satisfaction faible à modérée (de 1 à 3)</th>
-      <th>Groupe comparable ? (au moins 30 soumissions)</th>
+      <th>Groupe comparable ? (au moins 30 observations)</th>
     </tr>
   </thead>
   <tbody>
@@ -1160,7 +1160,7 @@ Un groupe de moins de 30 observations (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES` = 
 </table>
 
 
-    Au moins un groupe compte moins de 30 soumissions : il est trop petit pour être comparé.
+    Au moins un groupe compte moins de 30 observations : il est trop petit pour être comparé.
 
 
 
@@ -1194,7 +1194,7 @@ La satisfaction globale est-elle différente selon l'équipement utilisé, la fr
       <th>Médiane de la note de satisfaction globale du groupe</th>
       <th>Part du groupe en satisfaction élevée (de 4 à 5)</th>
       <th>Part du groupe en satisfaction faible à modérée (de 1 à 3)</th>
-      <th>Groupe comparable ? (au moins 30 soumissions)</th>
+      <th>Groupe comparable ? (au moins 30 observations)</th>
     </tr>
   </thead>
   <tbody>
@@ -1374,7 +1374,7 @@ Une note du service client est **élevée** si elle est au moins égale à 4 (`S
 <table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
-      <th>Situation de la soumission</th>
+      <th>Situation de l'observation</th>
       <th>Effectif</th>
       <th>Part</th>
     </tr>
@@ -1408,7 +1408,7 @@ La satisfaction globale diffère-t-elle entre ces deux groupes de répondants ? 
       <th>Médiane de la note de satisfaction globale du groupe</th>
       <th>Part du groupe en satisfaction élevée (de 4 à 5)</th>
       <th>Part du groupe en satisfaction faible à modérée (de 1 à 3)</th>
-      <th>Groupe comparable ? (au moins 30 soumissions)</th>
+      <th>Groupe comparable ? (au moins 30 observations)</th>
     </tr>
   </thead>
   <tbody>
@@ -1646,7 +1646,7 @@ Les répondants qui disent vouloir continuer à commander ont-ils une satisfacti
       <th>Médiane de la note de satisfaction globale du groupe</th>
       <th>Part du groupe en satisfaction élevée (de 4 à 5)</th>
       <th>Part du groupe en satisfaction faible à modérée (de 1 à 3)</th>
-      <th>Groupe comparable ? (au moins 30 soumissions)</th>
+      <th>Groupe comparable ? (au moins 30 observations)</th>
     </tr>
   </thead>
   <tbody>
@@ -1699,7 +1699,7 @@ Les répondants qui disent vouloir continuer à commander ont-ils une satisfacti
 </table>
 
 
-    Au moins un groupe compte moins de 30 soumissions : il est trop petit pour être comparé.
+    Au moins un groupe compte moins de 30 observations : il est trop petit pour être comparé.
 
 
 
@@ -1828,7 +1828,7 @@ Les douze thèmes (`THEMES_COMMENTAIRES` : 12 thèmes, `config.py`) servent à r
 <table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
-      <th>Commentaires renseignés dans la soumission</th>
+      <th>Commentaires renseignés dans l'observation</th>
       <th>Effectif</th>
       <th>Part</th>
     </tr>
@@ -2146,7 +2146,7 @@ Un thème cité dans peu de commentaires donne un groupe trop petit pour être c
       <th>Médiane de la note de satisfaction globale du groupe</th>
       <th>Part du groupe en satisfaction élevée (de 4 à 5)</th>
       <th>Part du groupe en satisfaction faible à modérée (de 1 à 3)</th>
-      <th>Groupe comparable ? (au moins 30 soumissions)</th>
+      <th>Groupe comparable ? (au moins 30 observations)</th>
     </tr>
   </thead>
   <tbody>
@@ -2586,7 +2586,7 @@ Un thème cité dans peu de commentaires donne un groupe trop petit pour être c
 </table>
 
 
-    Au moins un groupe compte moins de 30 soumissions : il est trop petit pour être comparé.
+    Au moins un groupe compte moins de 30 observations : il est trop petit pour être comparé.
 
 
     7 comparaisons sur 24 ont deux groupes d'au moins 30 commentaires : seules celles-ci sont tracées.
@@ -2750,7 +2750,7 @@ Trois règles de lecture :
       <th>Médiane de la note de satisfaction globale du groupe</th>
       <th>Part du groupe en satisfaction élevée (de 4 à 5)</th>
       <th>Part du groupe en satisfaction faible à modérée (de 1 à 3)</th>
-      <th>Groupe comparable ? (au moins 30 soumissions)</th>
+      <th>Groupe comparable ? (au moins 30 observations)</th>
     </tr>
   </thead>
   <tbody>
@@ -3208,7 +3208,7 @@ Trois règles de lecture :
 </table>
 
 
-    Au moins un groupe compte moins de 30 soumissions : il est trop petit pour être comparé.
+    Au moins un groupe compte moins de 30 observations : il est trop petit pour être comparé.
 
 
 
@@ -3468,6 +3468,249 @@ Quatre précautions de lecture :
 - les répondants sont des volontaires : les tests portent sur cet échantillon et ne permettent pas de généraliser à tous les utilisateurs d'Amazon ;
 - aucune variable n'est retenue ou écartée d'après ces p-values.
 
+
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Famille de variables</th>
+      <th>Variable candidate</th>
+      <th>Test utilisé</th>
+      <th>Effectif concerné</th>
+      <th>Association observée</th>
+      <th>p-value</th>
+      <th>p-value corrigée (Benjamini-Hochberg)</th>
+      <th>Lecture au seuil de 0,05</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>profil</td>
+      <td>age</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>aucune tendance (rho = 0,00)</td>
+      <td>0,949</td>
+      <td>0,949</td>
+      <td>Association non distinguée du hasard</td>
+    </tr>
+    <tr>
+      <td>profil</td>
+      <td>statut_professionnel</td>
+      <td>test du khi-deux</td>
+      <td>500</td>
+      <td>écart de 2,1 points entre etudiant (74,5 %) et emploi (72,4 %)</td>
+      <td>0,903</td>
+      <td>0,949</td>
+      <td>Association non distinguée du hasard</td>
+    </tr>
+    <tr>
+      <td>profil</td>
+      <td>zone_residence</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation négative faible (rho = -0,01)</td>
+      <td>0,877</td>
+      <td>0,949</td>
+      <td>Association non distinguée du hasard</td>
+    </tr>
+    <tr>
+      <td>profil</td>
+      <td>aisance_numerique</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation négative faible (rho = -0,02)</td>
+      <td>0,638</td>
+      <td>0,779</td>
+      <td>Association non distinguée du hasard</td>
+    </tr>
+    <tr>
+      <td>profil</td>
+      <td>abonnement</td>
+      <td>test du khi-deux</td>
+      <td>500</td>
+      <td>écart de 2,8 points entre sans abonnement (74,6 %) et avec abonnement (71,8 %)</td>
+      <td>0,484</td>
+      <td>0,626</td>
+      <td>Association non distinguée du hasard</td>
+    </tr>
+    <tr>
+      <td>usage</td>
+      <td>equipement_numerique</td>
+      <td>test du khi-deux</td>
+      <td>500</td>
+      <td>écart de 1,8 point entre les deux équipements (74,3 %) et ordinateur (72,5 %)</td>
+      <td>0,927</td>
+      <td>0,949</td>
+      <td>Association non distinguée du hasard</td>
+    </tr>
+    <tr>
+      <td>usage</td>
+      <td>frequence_utilisation</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation négative faible (rho = -0,10)</td>
+      <td>0,019</td>
+      <td>0,033</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>usage</td>
+      <td>nombre_commandes_12_mois</td>
+      <td>test de Spearman</td>
+      <td>491</td>
+      <td>corrélation négative faible (rho = -0,15)</td>
+      <td>&lt; 0,001</td>
+      <td>0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>usage</td>
+      <td>duree_session_minutes</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive faible (rho = 0,06)</td>
+      <td>0,217</td>
+      <td>0,298</td>
+      <td>Association non distinguée du hasard</td>
+    </tr>
+    <tr>
+      <td>usage</td>
+      <td>nombre_problemes_12_mois</td>
+      <td>test de Spearman</td>
+      <td>495</td>
+      <td>corrélation négative modérée (rho = -0,32)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>usage</td>
+      <td>recence_derniere_commande_jours</td>
+      <td>test de Spearman</td>
+      <td>489</td>
+      <td>corrélation positive faible (rho = 0,10)</td>
+      <td>0,023</td>
+      <td>0,036</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>facilite_utilisation</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive faible (rho = 0,28)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>facilite_navigation</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive faible (rho = 0,28)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>temps_reponse</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive faible (rho = 0,23)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>disponibilite</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive modérée (rho = 0,37)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>design_interface</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive faible (rho = 0,20)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>securite_percue</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive modérée (rho = 0,40)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>accessibilite</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive faible (rho = 0,26)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>fiabilite</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive modérée (rho = 0,38)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>évaluations de la grille</td>
+      <td>qualite_service</td>
+      <td>test de Spearman</td>
+      <td>500</td>
+      <td>corrélation positive modérée (rho = 0,49)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>assistance</td>
+      <td>note_assistance</td>
+      <td>test de Spearman</td>
+      <td>199</td>
+      <td>corrélation positive modérée (rho = 0,43)</td>
+      <td>&lt; 0,001</td>
+      <td>&lt; 0,001</td>
+      <td>Association distincte du hasard</td>
+    </tr>
+    <tr>
+      <td>assistance</td>
+      <td>a_note_assistance</td>
+      <td>test du khi-deux</td>
+      <td>500</td>
+      <td>écart de 5,2 points entre note du service client non renseignée (75,1 %) et note du service client renseignée (69,8 %)</td>
+      <td>0,197</td>
+      <td>0,289</td>
+      <td>Association non distinguée du hasard</td>
+    </tr>
+  </tbody>
+</table>
+
+
+
+**14 variables sur 22 testées** ont une association distincte du hasard (p-value corrigée inférieure à 0,05).
+
+
 **Résultat.** 14 des 22 variables candidates ont une association distincte du hasard : les neuf critères de la grille d'évaluation, la note du service client (`note_assistance`), le nombre de problèmes des 12 derniers mois, le nombre de commandes des 12 derniers mois, la fréquence d'utilisation et la récence de la dernière commande. Les huit autres ne se distinguent pas du hasard : les cinq variables de profil (âge, statut professionnel, zone de résidence, aisance numérique, abonnement), l'équipement numérique, la durée de session et la présence d'une note du service client (`a_note_assistance`).
 
 Toutes les associations distinctes du hasard sont faibles à modérées (corrélation de Spearman de 0,10 à 0,49 en valeur absolue). Celles de la fréquence d'utilisation et de la récence de la dernière commande passent le seuil de justesse (p-values corrigées de 0,033 et 0,036) : elles sont à lire avec prudence. Ce test confirme que les neuf critères de la grille et la note du service client sont liés à la satisfaction globale, ce que la modélisation exploite ; il ne remplace ni la validation croisée ni le jeu de test pour juger de l'apport des variables à la prédiction.
@@ -3478,22 +3721,22 @@ Ces phrases sont **écrites à partir des résultats calculés ci-dessus** : si 
 
 
 - **Variables numériques.** La variable la plus asymétrique est la durée d'une session (asymétrie 12,2) : médiane 10,0, moyenne 16,3, maximum 480. Quelques valeurs élevées tirent la moyenne au-dessus de la médiane.
-- **Satisfaction globale.** Sur 500 soumissions, 73,0 % donnent une satisfaction élevée (note de 4 à 5) et 27,0 % une satisfaction faible à modérée (note de 1 à 3). Les deux notes les moins fréquentes sont la note 1 (23 soumissions) et la note 2 (31 soumissions) : ensemble, 10,8 % des soumissions.
-- **Satisfaction globale et critères.** La corrélation de Spearman entre la satisfaction globale et la moyenne des neuf critères est de 0,50 (assez forte, positive), sur 500 soumissions : plus la moyenne des critères est élevée, plus la satisfaction globale tend à l'être. C'est une association observée, pas une cause, et la qualification repose sur des seuils indicatifs.
+- **Satisfaction globale.** Sur 500 observations, 73,0 % donnent une satisfaction élevée (note de 4 à 5) et 27,0 % une satisfaction faible à modérée (note de 1 à 3). Les deux notes les moins fréquentes sont la note 1 (23 observations) et la note 2 (31 observations) : ensemble, 10,8 % des observations.
+- **Satisfaction globale et critères.** La corrélation de Spearman entre la satisfaction globale et la moyenne des neuf critères est de 0,50 (assez forte, positive), sur 500 observations : plus la moyenne des critères est élevée, plus la satisfaction globale tend à l'être. C'est une association observée, pas une cause, et la qualification repose sur des seuils indicatifs.
 - **Critères entre eux.** Entre les critères, les corrélations de Spearman calculables (36 paires) vont de 0,22 (entre l'accessibilité et la qualité du service rendu) à 0,41 (entre la disponibilité et la fiabilité) ; elles sont toutes positives. La plus forte est qualifiée de « modérée ». Aucune n'atteint 0,7 : aucun couple de critères n'est quasi redondant.
-- **Satisfaction selon le profil.** Parmi les groupes d'au moins 30 soumissions, l'écart de satisfaction élevée le plus marqué s'observe selon l'aisance numérique : 86,0 % pour la note 3 (43 soumissions) contre 71,3 % pour la note 4 (202 soumissions), soit 14,8 points d'écart. C'est une association observée dans cet échantillon, pas une cause.
-- **Satisfaction selon l'usage.** Parmi les groupes d'au moins 30 soumissions, l'écart de satisfaction élevée le plus marqué s'observe selon la fréquence d'utilisation : 80,0 % pour mensuelle (130 soumissions) contre 63,5 % pour quotidienne (63 soumissions), soit 16,5 points d'écart. C'est une association observée dans cet échantillon, pas une cause. Le nombre de commandes, le nombre de problèmes et la durée d'une session n'ont pas de tranches : leur lien avec la satisfaction globale est mesuré à part, par la corrélation de Spearman.
-- **Récence de la dernière commande.** Sur 489 soumissions avec une récence calculable, la dernière commande date de 21 jours en médiane avant la soumission du questionnaire (moitié centrale de 5 jours à 63 jours, maximum 682 jours) ; 67 récences dépassent 150 jours (valeurs extrêmes au sens de Q3 + 1,5 fois l'écart interquartile), signalées et conservées ; 11 soumissions sans récence calculable (une des deux dates manque). La corrélation de Spearman entre la satisfaction globale et la récence de la dernière commande est de 0,10 (faible, positive), sur 489 soumissions : plus la dernière commande est ancienne, plus la satisfaction globale tend à être élevée. C'est une association observée, pas une cause, et la qualification repose sur des seuils indicatifs.
-- **Service client.** 39,8 % des soumissions contiennent une note du service client (199 sur 500). Parmi les soumissions qui contiennent cette note, 54,8 % donnent une satisfaction élevée (note de 4 à 5) et 45,2 % une satisfaction faible à modérée (note de 1 à 3) ; la médiane est de 4 et le mode de 4. La question est facultative : une note non renseignée n'est pas comptée comme une mauvaise note.
-- **Satisfaction selon la note du service client renseignée ou non.** La satisfaction globale élevée concerne 69,8 % des soumissions avec une note du service client renseignée (199 soumissions) contre 75,1 % des soumissions sans cette note (301 soumissions), soit 5,2 points d'écart ; la médiane de la satisfaction globale est de 4 avec la note et de 4 sans la note. C'est une association observée dans cet échantillon, pas une cause : les répondants qui ont noté le service client ont pu rencontrer un problème particulier.
-- **Intention de réutilisation.** Sur 500 soumissions avec une note d'intention de réutilisation valide, 78,8 % donnent une intention de réutilisation élevée (note de 4 à 5) et 21,2 % une intention de réutilisation faible à modérée (note de 1 à 3) ; la médiane est de 4 et le mode de 5.
-- **Satisfaction selon l'intention de réutilisation.** Parmi les groupes d'au moins 30 soumissions, l'écart de satisfaction élevée le plus marqué s'observe selon la note de l'intention de réutilisation : 94,1 % pour une intention de 5 (219 soumissions) contre 38,3 % pour une intention de 3 (60 soumissions), soit 55,7 points d'écart. C'est une association observée dans cet échantillon, pas une cause. L'intention est mesurée en même temps que la satisfaction globale : elle n'en est pas une cause prouvée.
-- **Satisfaction globale et intention de réutilisation.** La corrélation de Spearman entre la satisfaction globale et l'intention de réutilisation est de 0,63 (assez forte, positive), sur 500 soumissions : plus l'intention de réutilisation est élevée, plus la satisfaction globale tend à l'être. C'est une association observée, pas une cause, et la qualification repose sur des seuils indicatifs.
-- **Commentaires libres.** 64,2 % des soumissions contiennent au moins un commentaire (321 sur 500). Pour les points forts (215 commentaires), le thème le plus repéré est « Livraison et réception des commandes » (60 commentaires, 27,9 %) ; 7,4 % de ces commentaires n'ont aucun thème repéré. Pour les points faibles (167 commentaires), le thème le plus repéré est « Livraison et réception des commandes » (38 commentaires, 22,8 %) ; 23,4 % de ces commentaires n'ont aucun thème repéré. Selon l'écart entre leurs parts dans les points forts et dans les points faibles (au moins 10 points), les 12 thèmes se répartissent ainsi : 1 davantage cité comme point fort, 3 davantage cités comme points faibles et 8 cités dans les deux à parts comparables. Un thème repéré par un mot-clé n'est pas forcément le sujet principal du commentaire.
-- **Satisfaction selon les thèmes des commentaires.** Parmi les groupes d'au moins 30 soumissions, l'écart de satisfaction élevée le plus marqué s'observe selon le thème Qualité des produits et fiabilité des vendeurs (points faibles) : 59,6 % pour les commentaires où il ne l'est pas (136 soumissions) contre 29,0 % pour les commentaires où le thème est repéré (31 soumissions), soit 30,5 points d'écart. C'est une association observée dans cet échantillon, pas une cause. La comparaison ne porte que sur les répondants qui ont écrit un commentaire dans la colonne concernée, et un thème non repéré ne veut pas dire que le répondant ne l'a pas vécu.
+- **Satisfaction selon le profil.** Parmi les groupes d'au moins 30 observations, l'écart de satisfaction élevée le plus marqué s'observe selon l'aisance numérique : 86,0 % pour la note 3 (43 observations) contre 71,3 % pour la note 4 (202 observations), soit 14,8 points d'écart. C'est une association observée dans cet échantillon, pas une cause.
+- **Satisfaction selon l'usage.** Parmi les groupes d'au moins 30 observations, l'écart de satisfaction élevée le plus marqué s'observe selon la fréquence d'utilisation : 80,0 % pour mensuelle (130 observations) contre 63,5 % pour quotidienne (63 observations), soit 16,5 points d'écart. C'est une association observée dans cet échantillon, pas une cause. Le nombre de commandes, le nombre de problèmes et la durée d'une session n'ont pas de tranches : leur lien avec la satisfaction globale est mesuré à part, par la corrélation de Spearman.
+- **Récence de la dernière commande.** Sur 489 observations avec une récence calculable, la dernière commande date de 21 jours en médiane avant la soumission du questionnaire (moitié centrale de 5 jours à 63 jours, maximum 682 jours) ; 67 récences dépassent 150 jours (valeurs extrêmes au sens de Q3 + 1,5 fois l'écart interquartile), signalées et conservées ; 11 observations sans récence calculable (une des deux dates manque). La corrélation de Spearman entre la satisfaction globale et la récence de la dernière commande est de 0,10 (faible, positive), sur 489 observations : plus la dernière commande est ancienne, plus la satisfaction globale tend à être élevée. C'est une association observée, pas une cause, et la qualification repose sur des seuils indicatifs.
+- **Service client.** 39,8 % des observations contiennent une note du service client (199 sur 500). Parmi les observations qui contiennent cette note, 54,8 % donnent une satisfaction élevée (note de 4 à 5) et 45,2 % une satisfaction faible à modérée (note de 1 à 3) ; la médiane est de 4 et le mode de 4. La question est facultative : une note non renseignée n'est pas comptée comme une mauvaise note.
+- **Satisfaction selon la note du service client renseignée ou non.** La satisfaction globale élevée concerne 69,8 % des observations avec une note du service client renseignée (199 observations) contre 75,1 % des observations sans cette note (301 observations), soit 5,2 points d'écart ; la médiane de la satisfaction globale est de 4 avec la note et de 4 sans la note. C'est une association observée dans cet échantillon, pas une cause : les répondants qui ont noté le service client ont pu rencontrer un problème particulier.
+- **Intention de réutilisation.** Sur 500 observations avec une note d'intention de réutilisation valide, 78,8 % donnent une intention de réutilisation élevée (note de 4 à 5) et 21,2 % une intention de réutilisation faible à modérée (note de 1 à 3) ; la médiane est de 4 et le mode de 5.
+- **Satisfaction selon l'intention de réutilisation.** Parmi les groupes d'au moins 30 observations, l'écart de satisfaction élevée le plus marqué s'observe selon la note de l'intention de réutilisation : 94,1 % pour une intention de 5 (219 observations) contre 38,3 % pour une intention de 3 (60 observations), soit 55,7 points d'écart. C'est une association observée dans cet échantillon, pas une cause. L'intention est mesurée en même temps que la satisfaction globale : elle n'en est pas une cause prouvée.
+- **Satisfaction globale et intention de réutilisation.** La corrélation de Spearman entre la satisfaction globale et l'intention de réutilisation est de 0,63 (assez forte, positive), sur 500 observations : plus l'intention de réutilisation est élevée, plus la satisfaction globale tend à l'être. C'est une association observée, pas une cause, et la qualification repose sur des seuils indicatifs.
+- **Commentaires libres.** 64,2 % des observations contiennent au moins un commentaire (321 sur 500). Pour les points forts (215 commentaires), le thème le plus repéré est « Livraison et réception des commandes » (60 commentaires, 27,9 %) ; 7,4 % de ces commentaires n'ont aucun thème repéré. Pour les points faibles (167 commentaires), le thème le plus repéré est « Livraison et réception des commandes » (38 commentaires, 22,8 %) ; 23,4 % de ces commentaires n'ont aucun thème repéré. Selon l'écart entre leurs parts dans les points forts et dans les points faibles (au moins 10 points), les 12 thèmes se répartissent ainsi : 1 davantage cité comme point fort, 3 davantage cités comme points faibles et 8 cités dans les deux à parts comparables. Un thème repéré par un mot-clé n'est pas forcément le sujet principal du commentaire.
+- **Satisfaction selon les thèmes des commentaires.** Parmi les groupes d'au moins 30 observations, l'écart de satisfaction élevée le plus marqué s'observe selon le thème Qualité des produits et fiabilité des vendeurs (points faibles) : 59,6 % pour les commentaires où il ne l'est pas (136 observations) contre 29,0 % pour les commentaires où le thème est repéré (31 observations), soit 30,5 points d'écart. C'est une association observée dans cet échantillon, pas une cause. La comparaison ne porte que sur les répondants qui ont écrit un commentaire dans la colonne concernée, et un thème non repéré ne veut pas dire que le répondant ne l'a pas vécu.
 - **Relation des variables candidates avec la satisfaction globale.** Sur les 18 variables mesurées par une corrélation de Spearman (18 calculables), la plus forte en valeur absolue concerne la qualité du service rendu (0,49, modérée, positive) ; répartition par force : faible 12, modérée 6, assez forte 0, forte 0. Parmi les 4 variables mesurées par un écart entre groupes, le plus marqué s'observe selon la présence d'une note du service client : 75,1 % de satisfaction élevée pour le groupe « note du service client non renseignée » contre 69,8 % pour le groupe « note du service client renseignée », soit 5,2 points d'écart. Ces associations décrivent l'échantillon : ce ne sont pas des causes, les seuils de force sont indicatifs, et aucune variable n'est retenue ni écartée d'après un coefficient seul.
 
 
-    Prochaine étape : le notebook 05 'préparation ML' répartit les soumissions en jeux d’apprentissage et de test,
+    Prochaine étape : le notebook 05 'préparation ML' répartit les observations en jeux d’apprentissage et de test,
     puis prépare les données pour l’entraînement et l’évaluation des modèles.
 

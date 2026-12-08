@@ -71,7 +71,7 @@ def libelle(variable, code):
 
 
 def soumission_aleatoire(hasard):
-    """Fabrique une soumission plausible, sous forme de dictionnaire {variable: valeur}."""
+    """Fabrique une observation plausible, sous forme de dictionnaire {variable: valeur}."""
     horodateur = DATE_FIN_COLLECTE - timedelta(
         seconds=hasard.randint(0, DUREE_COLLECTE_JOURS * 24 * 3600)
     )
@@ -217,7 +217,7 @@ def main():
             writer.writerow([soumission[nom] for nom in NOMS_COLONNES_DATAFRAME])
 
     print(f"Fichier écrit : {FICHIER_SORTIE}")
-    print(f"{len(soumissions)} soumissions inventées, {len(intitules)} colonnes.")
+    print(f"{len(soumissions)} observations inventées, {len(intitules)} colonnes.")
     print("Anomalies volontaires (index du DataFrame ; ligne du CSV = index + 2) :")
     for position, description in anomalies:
         print(f"  - index {position} : {description}")

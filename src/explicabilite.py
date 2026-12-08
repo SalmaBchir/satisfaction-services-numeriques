@@ -7,7 +7,10 @@ La note expliquée est celle que le modèle prédit (predict) : la même que cel
 Le module sert au notebook 07 et à l'application ; il n'entraîne aucun modèle et ne lit aucun texte de commentaire.
 """
 
+import logging
 import warnings
+from pathlib import Path
+from typing import Any
 
 import joblib
 import numpy as np
@@ -27,8 +30,10 @@ from src.config import (
     VARIABLES_QUALITATIVES,
 )
 
+logger = logging.getLogger(__name__)
 
-def nom_variable(variable):
+
+def nom_variable(variable: str) -> str:
     """Donne le nom d'une variable pour un graphique ou un tableau (« Fréquence d'utilisation »), sans l'article des phrases."""
     nom = NOMS_VARIABLES_PHRASES[variable]
     for article in ("le ", "la ", "l'"):
@@ -38,7 +43,7 @@ def nom_variable(variable):
     return nom[0].upper() + nom[1:]
 
 
-def note_predite(modele, observations):
+def note_predite(modele: Any, observations: pd.DataFrame) -> np.ndarray:
     """Donne la note de satisfaction globale prédite par le modèle (un entier de 1 à 5 par observation), en nombres décimaux pour le calcul.
 
     C'est la note renvoyée par modele.predict : la médiane de la distribution des probabilités prédites, c'est-à-dire la première note dont
@@ -53,12 +58,12 @@ def note_predite(modele, observations):
 # La méthode SHAP remplace des valeurs entre elles : elle travaille sur des nombres. Une variable qualitative est donc remplacée par
 # le rang de sa modalité, puis retrouvée avant chaque prédiction : le modèle reçoit toujours les variables d'entrée d'origine.
 
-def _modalites(variable):
+def _modalites(variable: str) -> list[str]:
     """Donne les modalités d'une variable qualitative : l'ordre naturel d'une variable ordinale, sinon l'ordre des codes de config.py."""
     return ORDRE_ORDINAL.get(variable, list(CODES_REPONSES[variable].values()))
 
 
-def coder(variables, observations):
+def coder(variables: list[str], observations: pd.DataFrame) -> pd.DataFrame:
     """Rend numériques les variables d'entrée : une variable qualitative est remplacée par le rang de sa modalité (à partir de 0).
 
     Le rang suit l'ordre naturel pour une variable ordinale ; pour une variable nominale, il n'a pas de sens d'ordre.
@@ -74,7 +79,7 @@ def coder(variables, observations):
     return codes.astype(float)
 
 
-def _decoder(variables, codes):
+def _decoder(variables: list[str], codes: np.ndarray) -> pd.DataFrame:
     """Retrouve les variables d'entrée d'origine à partir de leurs codes (opération inverse de coder)."""
     observations = pd.DataFrame(codes, columns=list(variables))
     for variable in variables:
@@ -87,7 +92,14 @@ def _decoder(variables, codes):
 # 2. CONTRIBUTIONS DES VARIABLES
 # ----------------------------------------------------------------------------------------
 
-def calculer_contributions(modele, variables, reference, observations, graine=GRAINE_EXPLICATION, nb_permutations=NB_PERMUTATIONS):
+def calculer_contributions(
+    modele: Any,
+    variables: list[str],
+    reference: pd.DataFrame,
+    observations: pd.DataFrame,
+    graine: int = GRAINE_EXPLICATION,
+    nb_permutations: int = NB_PERMUTATIONS,
+) -> tuple[pd.DataFrame, float]:
     """Calcule la contribution de chaque variable d'entrée à la note de satisfaction globale prédite pour chaque observation.
 
     modele : modèle complet (préparation puis modèle), qui prédit à partir des variables d'entrée d'origine ; variables : leurs noms,
@@ -96,9 +108,13 @@ def calculer_contributions(modele, variables, reference, observations, graine=GR
     Renvoie un tableau de contributions (une ligne par observation, une colonne par variable) et la valeur de référence du modèle, qui est la moyenne
     des notes prédites par le modèle pour les observations de reference : valeur de référence + somme des contributions = note prédite.
     """
-    def predire(codes):
+    def predire(codes: np.ndarray) -> np.ndarray:
         return note_predite(modele, _decoder(variables, codes))
 
+    logger.info(
+        "Calcul SHAP : %d observation(s) à expliquer, %d variable(s), %d permutation(s), graine %d",
+        len(observations), len(variables), nb_permutations, graine,
+    )
     masqueur = shap.maskers.Independent(coder(variables, reference).to_numpy(), max_samples=len(reference))
     explicateur = shap.PermutationExplainer(predire, masqueur, seed=graine)
     # SHAP règle le calcul par un nombre maximal d'évaluations du modèle (max_evals) : une permutation en demande 2 × (nombre de variables) + 1.
@@ -114,13 +130,14 @@ def calculer_contributions(modele, variables, reference, observations, graine=GR
 # 3. RÉFÉRENCE DE L'EXPLICATION
 # ----------------------------------------------------------------------------------------
 
-def enregistrer_reference(fichier, variables, reference):
+def enregistrer_reference(fichier: Path, variables: list[str], reference: pd.DataFrame) -> None:
     """Enregistre (joblib) les variables d'entrée des observations de référence, dans l'ordre du modèle ; le dossier du fichier est créé s'il manque."""
     fichier.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({"variables": list(variables), "reference": reference[list(variables)].reset_index(drop=True)}, fichier)
+    logger.info("Référence de l'explication enregistrée dans %s", fichier)
 
 
-def charger_reference(fichier):
+def charger_reference(fichier: Path) -> dict[str, Any]:
     """Recharge ce qu'enregistre enregistrer_reference : un dictionnaire (clés « variables » et « reference »)."""
     if not fichier.exists():
         raise FileNotFoundError(f"Référence introuvable : {fichier}. Elle est enregistrée par le notebook 07 (explicabilité).")

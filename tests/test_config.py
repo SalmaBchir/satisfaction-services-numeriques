@@ -324,7 +324,7 @@ def test_dictionnaire():
     )
     for source, prefixe in PREFIXES_INDICATEURS_THEMES.items():
         encodage = par_variable[source]["encodage"]
-        seuil = f"au moins {EFFECTIF_MINIMAL_INDICATEUR_THEME} soumissions sur {EFFECTIF_REFERENCE_INDICATEUR_THEME}"
+        seuil = f"au moins {EFFECTIF_MINIMAL_INDICATEUR_THEME} observations sur {EFFECTIF_REFERENCE_INDICATEUR_THEME}"
         assert prefixe in encodage and seuil in encodage, (
             f"L'encodage de {source} doit citer le préfixe {prefixe} et le seuil de config.py (« {seuil} ») : {encodage}."
         )
@@ -411,7 +411,7 @@ def test_parametres_preparation():
     assert COLONNE_SATISFACTION_ELEVEE not in NOMS_COLONNES_DATAFRAME, (
         "La cible binaire est une colonne créée : son nom ne doit pas exister parmi les colonnes du questionnaire."
     )
-    assert 0 < PART_TEST < 0.5, "La part de test doit laisser la majorité des soumissions à l'apprentissage."
+    assert 0 < PART_TEST < 0.5, "La part de test doit laisser la majorité des observations à l'apprentissage."
     assert isinstance(GRAINE_DECOUPAGE, int), "La graine du découpage doit être un nombre entier."
 
     # Scénarios : 11 puis 22 variables, emboîtés, sans cible, variable exclue, texte brut ni date brute.

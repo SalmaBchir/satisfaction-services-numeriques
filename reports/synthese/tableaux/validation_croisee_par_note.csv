@@ -1,0 +1,7 @@
+﻿Note de satisfaction globale réelle;Effectif;Précision moyenne;Rappel moyen;F1 moyen
+1;16;0,483;0,088;0,147
+2;21;0,493;0,143;0,221
+3;57;0,287;0,253;0,269
+4;113;0,385;0,560;0,456
+5;143;0,676;0,598;0,635
+Moyenne macro;—;0,465;0,328;0,345

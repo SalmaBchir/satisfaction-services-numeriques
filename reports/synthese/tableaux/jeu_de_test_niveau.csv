@@ -1,0 +1,3 @@
+﻿Note prédite par;Exactitude équilibrée moyenne en validation croisée (350 observations);Exactitude équilibrée sur le jeu de test (150 observations);Erreur-type de l'exactitude équilibrée de test
+LogisticAT;0,653;0,692;0,040
+Référence (médiane);0,500;0,500;0,000

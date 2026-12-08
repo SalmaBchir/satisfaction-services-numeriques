@@ -76,7 +76,7 @@ def libelles(variable, *codes):
 
 
 def cent_soumissions():
-    """100 soumissions : 10, 10, 20, 30 et 30 pour les notes de satisfaction globale 1 à 5, avec des valeurs manquantes."""
+    """100 observations : 10, 10, 20, 30 et 30 pour les notes de satisfaction globale 1 à 5, avec des valeurs manquantes."""
     notes = ["1"] * 10 + ["2"] * 10 + ["3"] * 20 + ["4"] * 30 + ["5"] * 30
     return soumissions_de_test(
         100,
@@ -110,7 +110,7 @@ def test_variables():
     variables = exiger_dataframe_inchange(construire_variables, soumissions, "construire_variables")
 
     assert list(variables.columns) == VARIABLES_SCENARIO_B + list(INDICATEURS_THEMES), "Colonnes : scénario B puis indicateurs."
-    assert variables.index.equals(soumissions.index), "Une ligne par soumission, avec le même index."
+    assert variables.index.equals(soumissions.index), "Une ligne par observation, avec le même index."
     assert not set(VARIABLES_INTERDITES) & set(variables.columns), "Aucune variable interdite dans les variables explicatives."
 
     np.testing.assert_array_equal(variables["nombre_commandes_12_mois"], [10, np.nan, 0])
@@ -152,21 +152,21 @@ def test_cibles():
 # ----------------------------------------------------------------------------------------
 
 def test_decoupage():
-    """70 % et 30 %, même répartition des notes, découpage reproductible et sans soumission commune."""
+    """70 % et 30 %, même répartition des notes, découpage reproductible et sans observation commune."""
     donnees = construire_donnees(cent_soumissions())
     apprentissage, test = separer_apprentissage_test(donnees)
     repartition = repartition_notes_par_jeu(apprentissage, test)
 
-    assert (len(apprentissage), len(test)) == (70, 30), "70 soumissions pour apprendre, 30 pour tester."
+    assert (len(apprentissage), len(test)) == (70, 30), "70 observations pour apprendre, 30 pour tester."
     assert repartition["effectif_apprentissage"].tolist() == [7, 7, 14, 21, 21], "Répartition des notes en apprentissage."
     assert repartition["effectif_test"].tolist() == [3, 3, 6, 9, 9], "Répartition des notes en test."
-    assert not set(apprentissage.index) & set(test.index), "Aucune soumission dans les deux jeux."
-    assert sorted([*apprentissage.index, *test.index]) == sorted(donnees.index), "Aucune soumission perdue."
+    assert not set(apprentissage.index) & set(test.index), "Aucune observation dans les deux jeux."
+    assert sorted([*apprentissage.index, *test.index]) == sorted(donnees.index), "Aucune observation perdue."
 
     encore_apprentissage, encore_test = separer_apprentissage_test(donnees)
     assert encore_apprentissage.index.equals(apprentissage.index) and encore_test.index.equals(test.index), "Découpage reproductible."
 
-    print("OK : découpage 70/30 stratifié sur la satisfaction globale, reproductible et sans soumission commune.")
+    print("OK : découpage 70/30 stratifié sur la satisfaction globale, reproductible et sans observation commune.")
 
 
 # ----------------------------------------------------------------------------------------
@@ -197,7 +197,7 @@ def test_indicateurs_et_scenarios():
 
 
 def test_selection_par_pli():
-    """Les indicateurs sont choisis sur les soumissions d'ajustement seules, à chaque pli de la validation croisée."""
+    """Les indicateurs sont choisis sur les observations d'ajustement seules, à chaque pli de la validation croisée."""
     # 100 soumissions, 5 plis de 20 : 80 pour apprendre (seuil 3) et 20 pour valider.
     indicateurs = ["point_fort_prix", "point_fort_livraison", "point_faible_prix"]
     donnees = pd.DataFrame(0, index=range(100), columns=indicateurs)
@@ -350,7 +350,7 @@ def test_bilans():
     manquantes = bilan_valeurs_manquantes(apprentissage, test).set_index("variable")
     assert list(manquantes.index) == VARIABLES_COMPLETEES_PAR_LA_MEDIANE + ["note_assistance"], "Variables à compléter."
     commandes = manquantes.loc["nombre_commandes_12_mois"]
-    assert commandes["manquantes_apprentissage"] + commandes["manquantes_test"] == 10, "10 soumissions sans nombre de commandes."
+    assert commandes["manquantes_apprentissage"] + commandes["manquantes_test"] == 10, "10 observations sans nombre de commandes."
     exiger_proche(commandes["valeur_de_remplacement"], apprentissage["nombre_commandes_12_mois"].median(), "Médiane d'apprentissage")
     assert manquantes.loc["note_assistance", "valeur_de_remplacement"] == 0, "Note du service client absente = 0."
 
@@ -371,7 +371,7 @@ def test_bilans():
         (scenario, encodage) for scenario in ("A", "B", "C") for encodage in ("ordinal", "one_hot")
     ], "Trois scénarios et deux encodages."
     assert (controle["valeurs_manquantes"] == 0).all(), "Aucune valeur manquante après préparation."
-    assert (controle["lignes_apprentissage"] == 70).all() and (controle["lignes_test"] == 30).all(), "Mêmes soumissions partout."
+    assert (controle["lignes_apprentissage"] == 70).all() and (controle["lignes_test"] == 30).all(), "Mêmes observations partout."
     gardes = int(compter_indicateurs_themes(apprentissage)["garde"].sum())
     assert controle["variables"].tolist()[::2] == [11, 22, 22 + gardes], "Les indicateurs écartés ne sont pas comptés."
 
@@ -417,7 +417,7 @@ def test_csv_reel():
     controle = controler_preparation(apprentissage, test)
 
     # Identités vraies pour tout export.
-    assert len(donnees) == len(nettoyees) == len(apprentissage) + len(test), "Aucune soumission perdue."
+    assert len(donnees) == len(nettoyees) == len(apprentissage) + len(test), "Aucune observation perdue."
     assert (repartition["effectif_apprentissage"] + repartition["effectif_test"]).sum() == len(nettoyees), "Notes toutes comptées."
     for variable, valeur in zip(manquantes["variable"], manquantes["valeur_de_remplacement"]):
         attendu = 0 if variable == "note_assistance" else apprentissage[variable].median()
@@ -456,11 +456,11 @@ def test_csv_reel():
             retenues = dict(zip(lignes["scenario"], lignes["variables"]))
             assert retenues == totaux["variables"], f"Variables retenues ({encodage}) : {retenues}."
             assert lignes["colonnes"].tolist() == colonnes, f"Colonnes préparées ({encodage}) : {lignes['colonnes'].tolist()}."
-        bilan = f"totaux attendus de l'export de {len(soumissions)} soumissions retrouvés"
+        bilan = f"totaux attendus de l'export de {len(soumissions)} observations retrouvés"
     else:
-        bilan = f"totaux attendus non contrôlés ({len(soumissions)} soumissions, export inconnu)"
+        bilan = f"totaux attendus non contrôlés ({len(soumissions)} observations, export inconnu)"
 
     print(
-        f"OK : CSV réel ({len(apprentissage)} soumissions d'apprentissage, {len(test)} de test, valeurs apprises sur "
+        f"OK : CSV réel ({len(apprentissage)} observations d'apprentissage, {len(test)} de test, valeurs apprises sur "
         f"l'apprentissage, aucune valeur manquante, aucun texte de commentaire dans les résultats) ; {bilan}."
     )

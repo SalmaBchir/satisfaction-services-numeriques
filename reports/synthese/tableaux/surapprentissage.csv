@@ -1,0 +1,6 @@
+﻿Objectif de prédiction;Modèle;Scénario;Critère;Critère moyen sur l'entraînement;Critère moyen sur la validation;Écart (positif si l'entraînement est meilleur);Marge d'incertitude de l'écart;Lecture;Décision
+Note de satisfaction globale;LogisticAT;B;MAE;0,587;0,646;0,05851;0,08023;Pas de signe net de surapprentissage;Retenue
+Satisfaction élevée ou non;Régression logistique pondérée;C;Exactitude équilibrée;0,806;0,737;0,06913;0,05382;Signe de surapprentissage;Écartée
+Satisfaction élevée ou non;Régression logistique pondérée;B;Exactitude équilibrée;0,753;0,691;0,06187;0,05633;Signe de surapprentissage;Écartée
+Satisfaction élevée ou non;Forêt peu profonde pondérée;C;Exactitude équilibrée;0,851;0,700;0,15104;0,05606;Signe de surapprentissage;Écartée
+Satisfaction élevée ou non;Forêt peu profonde pondérée;B;Exactitude équilibrée;0,856;0,677;0,17920;0,05707;Signe de surapprentissage;Écartée

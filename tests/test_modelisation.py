@@ -112,7 +112,7 @@ NOMS_MODELES = {
 # ----------------------------------------------------------------------------------------
 
 class Enregistreur(ClassifierMixin, BaseEstimator):
-    """Modèle de test : prédit toujours 1 et note les soumissions qu'il voit à l'entraînement et à la prédiction."""
+    """Modèle de test : prédit toujours 1 et note les observations qu'il voit à l'entraînement et à la prédiction."""
 
     journal = []
 
@@ -145,12 +145,12 @@ class Controleur(ClassifierMixin, BaseEstimator):
 
 
 def cent_donnees():
-    """100 soumissions préparées (10, 10, 20, 30 et 30 pour les notes 1 à 5) et les variables du scénario A."""
+    """100 observations préparées (10, 10, 20, 30 et 30 pour les notes 1 à 5) et les variables du scénario A."""
     return construire_donnees(cent_soumissions()), variables_des_scenarios()["A"]
 
 
 def plis_enregistres(journal, nombre_repetitions, nb_plis=NB_PLIS_VALIDATION):
-    """Regroupe le journal d'un Enregistreur : pour chaque répétition, la liste des soumissions prédites à chaque pli."""
+    """Regroupe le journal d'un Enregistreur : pour chaque répétition, la liste des observations prédites à chaque pli."""
     predictions = [soumissions for action, soumissions in journal if action == "prediction"]
     return [predictions[i * nb_plis:(i + 1) * nb_plis] for i in range(nombre_repetitions)]
 
@@ -288,7 +288,7 @@ def test_modeles():
 # ----------------------------------------------------------------------------------------
 
 def test_plis():
-    """Plis stratifiés sur la note, une prédiction par soumission et par répétition, mêmes plis pour les deux tâches."""
+    """Plis stratifiés sur la note, une prédiction par observation et par répétition, mêmes plis pour les deux tâches."""
     donnees, variables = cent_donnees()
     plis_par_tache = {}
     # 100 soumissions de 10, 10, 20, 30 et 30 pour les notes 1 à 5 : chaque pli stratifié en reprend la même part.
@@ -306,7 +306,7 @@ def test_plis():
         plis_par_tache[tache] = plis
         for repetition in plis:
             vus = [soumission for pli in repetition for soumission in pli]
-            assert sorted(vus) == sorted(donnees.index), "Chaque soumission est prédite une fois par répétition."
+            assert sorted(vus) == sorted(donnees.index), "Chaque observation est prédite une fois par répétition."
             for pli in repetition:
                 notes = donnees.loc[list(pli), COLONNE_CIBLE]
                 assert notes.value_counts().sort_index().tolist() == repartition_par_pli, "Plis stratifiés sur la note de 1 à 5."
@@ -325,7 +325,7 @@ def test_plis():
         lambda: predire_par_validation_croisee("autre", Enregistreur(), donnees, variables), ValueError, "Tâche inconnue", "Tâche"
     )
 
-    print("OK : validation croisée (plis stratifiés sur la note, une prédiction par soumission, mêmes plis pour tous, reproductibles).")
+    print("OK : validation croisée (plis stratifiés sur la note, une prédiction par observation, mêmes plis pour tous, reproductibles).")
 
 
 def test_alternatives():
@@ -393,7 +393,7 @@ def test_comparaison_alternatives():
     assert list(durees.index) == list(alternatives) and (durees > 0).all(), "Une durée par alternative."
     assert list(incertitudes.index) == list(alternatives) and (incertitudes > 0).all(), "Une incertitude par alternative."
     assert list(predictions_alternatives) == list(alternatives), "Les prédictions de chaque alternative, dans l'ordre donné."
-    assert all(p.shape == (2, 100) for p in predictions_alternatives.values()), "Une prédiction par répétition et par soumission."
+    assert all(p.shape == (2, 100) for p in predictions_alternatives.values()), "Une prédiction par répétition et par observation."
 
     attendu = {
         "retenue": ({}, {"nb_repetitions": 2}),
@@ -442,7 +442,7 @@ def test_comparaison_alternatives():
     assert np.isclose(resume.loc["B", "marge"], 2 * gains.std(ddof=1) / np.sqrt(20)), "B : marge d'après les différences d'erreur."
     gains = np.abs(cible - 3) - np.abs(cible - presque_trois)
     assert np.isclose(resume.loc["C", "gain"], 0.05) and np.isclose(resume.loc["C", "marge"], 2 * gains.std(ddof=1) / np.sqrt(20)), "C : gain 0,05."
-    assert np.isclose(resume.loc["C", "marge"], 0.1), "C : marge 0,1 (une soumission sur 20 change)."
+    assert np.isclose(resume.loc["C", "marge"], 0.1), "C : marge 0,1 (une observation sur 20 change)."
     assert np.allclose(resume.loc["A", ["moyenne", "duree"]].astype(float), [1.2, 10.0]) and np.isnan(resume.loc["A", "ecart_type"]), "Retenue : MAE 1,2."
     assert np.isnan(resume.loc["A", "marge"]) and resume.loc["A", "gain"] == 0, "La retenue n'a ni marge ni gain."
     assert resume["verdict"].tolist() == [VERDICT_RETENUE, VERDICT_MEILLEURE, VERDICT_NON_CONCLUANT], f"Verdicts : {resume['verdict'].tolist()}."
@@ -473,14 +473,14 @@ def test_comparaison_alternatives():
     # Résultat de chaque soumission : erreur absolue moyenne pour la note, part de bonnes prédictions pour la satisfaction élevée.
     petit_cible = pd.DataFrame({COLONNE_CIBLE: [1, 2, 3], COLONNE_SATISFACTION_ELEVEE: [0, 1, 1]})
     deux = pd.DataFrame([[1, 2, 3], [2, 2, 1]])
-    assert np.allclose(resultats_par_soumission(TACHE_NOTE, petit_cible, deux), [0.5, 0.0, 1.0]), "Erreur absolue moyenne par soumission."
+    assert np.allclose(resultats_par_soumission(TACHE_NOTE, petit_cible, deux), [0.5, 0.0, 1.0]), "Erreur absolue moyenne par observation."
     assert np.allclose(resultats_par_soumission(TACHE_BINAIRE, petit_cible, pd.DataFrame([[0, 1, 0], [1, 1, 0]])), [0.5, 1.0, 0.0]), "Part de bonnes prédictions."
 
     print("OK : comparaison d'alternatives (mesures identiques à un appel direct, réglage inconnu refusé, résumé calculé à la main).")
 
 
 def petit_jeu():
-    """20 soumissions (4 par note, de 1 à 5) et la satisfaction élevée correspondante : cas calculés à la main."""
+    """20 observations (4 par note, de 1 à 5) et la satisfaction élevée correspondante : cas calculés à la main."""
     cible = np.array([1, 2, 3, 4, 5] * 4)
     return pd.DataFrame({COLONNE_CIBLE: cible, COLONNE_SATISFACTION_ELEVEE: (cible >= 4).astype(int)})
 
@@ -505,7 +505,7 @@ def test_comparaison_de_configurations():
     assert list(metriques.index.get_level_values("alternative").unique()) == list(configurations), "Configurations dans l'ordre donné."
     assert metriques.shape == (3 * NB_REPETITIONS_VALIDATION, 2), "Une ligne par configuration et par répétition."
     assert list(durees.index) == list(configurations) and list(incertitudes.index) == list(configurations), "Durées et incertitudes."
-    assert all(p.shape == (NB_REPETITIONS_VALIDATION, 100) for p in predictions.values()), "Une prédiction par répétition et par soumission."
+    assert all(p.shape == (NB_REPETITIONS_VALIDATION, 100) for p in predictions.values()), "Une prédiction par répétition et par observation."
 
     for libelle, (nom_modele, variables_modele, encodage) in configurations.items():
         modele = construire_modeles(TACHE_NOTE, variables_modele, encodage)[nom_modele]
@@ -650,7 +650,7 @@ def test_surapprentissage():
     for (entrainement, validation), (ajuste, predit_entrainement, predit_validation) in zip(plis, zip(*[iter(Enregistreur.journal)] * 3)):
         assert ajuste[1] == predit_entrainement[1] == tuple(donnees.index[entrainement]), "Ajusté, puis prédit sur l'entraînement."
         assert predit_validation[1] == tuple(donnees.index[validation]), "Pli de validation prédit à part."
-        assert not set(donnees.index[validation]) & set(ajuste[1]), "Aucune soumission de validation à l'entraînement."
+        assert not set(donnees.index[validation]) & set(ajuste[1]), "Aucune observation de validation à l'entraînement."
 
     # Mesure à la main avec la référence de la note (médiane arrondie des notes d'entraînement du pli).
     modele = construire_modeles(TACHE_NOTE, variables, "ordinal")["Référence"]
@@ -665,7 +665,7 @@ def test_surapprentissage():
             erreurs_validation += list(np.abs(cible[validation] - mediane))
         assert np.isclose(mesures.loc[repetition, "apprentissage"], np.mean(erreurs_entrainement)), "MAE sur l'entraînement."
         assert np.isclose(mesures.loc[repetition, "validation"], np.mean(erreurs_validation)), "MAE de validation."
-        assert len(erreurs_entrainement) == 4 * 100 and len(erreurs_validation) == 100, "Cumul des plis : 4 x 80 et 100 soumissions."
+        assert len(erreurs_entrainement) == 4 * 100 and len(erreurs_validation) == 100, "Cumul des plis : 4 x 80 et 100 observations."
 
     # La validation est le critère de la validation croisée habituelle, pour les deux objectifs.
     for tache, nom_modele, nom_critere in (
@@ -719,7 +719,7 @@ def test_surapprentissage():
 
 
 def test_resume_sur_le_test():
-    """Le résumé sur le jeu de test compare le modèle retenu et sa référence soumission par soumission, calculé à la main."""
+    """Le résumé sur le jeu de test compare le modèle retenu et sa référence observation par observation, calculé à la main."""
     petit = petit_jeu()
     cible = petit[COLONNE_CIBLE].to_numpy()
     classe = petit[COLONNE_SATISFACTION_ELEVEE].to_numpy()
@@ -742,7 +742,7 @@ def test_resume_sur_le_test():
     resume = resumer_test(
         TACHE_NOTE, petit, {"Référence": pd.Series(proche, index=petit.index), "Modèle": pd.Series(cible, index=petit.index)}, "Modèle"
     )
-    assert resume.loc["Référence", "verdict"] == VERDICT_NON_CONCLUANT, "Une soumission sur 20 : écart non concluant."
+    assert resume.loc["Référence", "verdict"] == VERDICT_NON_CONCLUANT, "Une observation sur 20 : écart non concluant."
 
     # Satisfaction élevée : le modèle prédit juste, la référence prédit toujours 1 (exactitude équilibrée 1 contre 0,5).
     predictions = {"Référence": pd.Series(np.ones(20, dtype=int), index=petit.index), "Modèle": pd.Series(classe, index=petit.index)}
@@ -751,7 +751,7 @@ def test_resume_sur_le_test():
     assert resume["verdict"].tolist() == [VERDICT_RETENUE, VERDICT_MOINS_BONNE], "Amélioration établie."
     exiger_erreur(lambda: resumer_test("autre", petit, predictions, "Modèle"), ValueError, "Tâche inconnue", "Tâche")
 
-    print("OK : résumé sur le test (modèle et référence sur les mêmes soumissions, gain, marge et erreur-type calculés à la main).")
+    print("OK : résumé sur le test (modèle et référence sur les mêmes observations, gain, marge et erreur-type calculés à la main).")
 
 
 def test_enregistrement_du_modele():
@@ -792,14 +792,14 @@ def test_enregistrement_du_modele():
 
 
 def test_justification_des_reglages():
-    """Plis communs, incertitude due aux soumissions, scores par valeur et mesure sans imbrication, contrôlés sur des cas simples."""
+    """Plis communs, incertitude due aux observations, scores par valeur et mesure sans imbrication, contrôlés sur des cas simples."""
     donnees, variables = cent_donnees()
 
     # Plis : ceux de StratifiedKFold (ou KFold) avec la graine de la répétition, en positions.
     plis = decouper_en_plis(donnees, 5, 3)
     attendus = StratifiedKFold(5, shuffle=True, random_state=GRAINE_MODELISATION + 3).split(donnees, donnees[COLONNE_CIBLE])
     assert all(np.array_equal(v, a[1]) and np.array_equal(e, a[0]) for (e, v), a in zip(plis, attendus)), "Plis stratifiés."
-    assert len(plis) == 5 and sorted(np.concatenate([v for _, v in plis])) == list(range(100)), "Chaque soumission valide une fois."
+    assert len(plis) == 5 and sorted(np.concatenate([v for _, v in plis])) == list(range(100)), "Chaque observation valide une fois."
     plis_simples = decouper_en_plis(donnees, 5, 3, stratifie=False)
     assert all(np.array_equal(v, a[1]) for (_, v), a in zip(plis_simples, KFold(5, shuffle=True, random_state=GRAINE_MODELISATION + 3).split(donnees))), "KFold."
 
@@ -834,7 +834,7 @@ def test_justification_des_reglages():
 
 @pytest.mark.slow
 def test_preparation_par_pli():
-    """La préparation est ajustée de nouveau, sur les seules soumissions d'entraînement, à chaque pli (et à chaque réglage)."""
+    """La préparation est ajustée de nouveau, sur les seules observations d'entraînement, à chaque pli (et à chaque réglage)."""
     donnees, variables = cent_donnees()
     # Un âge de 99 ans, seul au-dessus de 59 : il fixe le maximum du Min-Max quand cette soumission est apprise.
     donnees.loc[donnees.index[0], "age"] = 99.0
@@ -854,15 +854,15 @@ def test_preparation_par_pli():
         assert len(entrainements) == NB_PLIS_VALIDATION * ajustements_par_pli, f"{len(entrainements)} ajustements par répétition."
         for minimum, maximum in entrainements:
             assert abs(minimum) < 1e-12 and abs(maximum - 1) < 1e-12, (
-                f"L'âge préparé doit aller de 0 à 1 sur les soumissions d'entraînement (appris sur elles seules) : {minimum}, {maximum}."
+                f"L'âge préparé doit aller de 0 à 1 sur les observations d'entraînement (appris sur elles seules) : {minimum}, {maximum}."
             )
-        assert max(predictions) > 1 + 1e-9, "Le Min-Max appris à l'entraînement ne borne pas les soumissions de validation (99 ans)."
+        assert max(predictions) > 1 + 1e-9, "Le Min-Max appris à l'entraînement ne borne pas les observations de validation (99 ans)."
 
-    print("OK : préparation ajustée de nouveau à chaque pli (et à chaque réglage), sur les seules soumissions d'entraînement.")
+    print("OK : préparation ajustée de nouveau à chaque pli (et à chaque réglage), sur les seules observations d'entraînement.")
 
 
 def test_reglage_sur_entrainement_seul():
-    """GridSearchCV ne reçoit, à chaque pli externe, que les soumissions d'entraînement de ce pli ; la préparation en fait autant."""
+    """GridSearchCV ne reçoit, à chaque pli externe, que les observations d'entraînement de ce pli ; la préparation en fait autant."""
     donnees, variables = cent_donnees()
     nb_plis = 5
     reglage_vu, preparation_vue = [], []
@@ -886,14 +886,14 @@ def test_reglage_sur_entrainement_seul():
     assert len(reglage_vu) == nb_plis and len(preparation_vue) == nb_plis * ajustements, "Un réglage par pli externe, 7 préparations chacun."
     for numero, (entrainement, validation) in enumerate(decouper_en_plis(donnees, nb_plis, 0)):
         entrainees, validees = set(donnees.index[entrainement]), set(donnees.index[validation])
-        assert reglage_vu[numero] == entrainees, f"Pli {numero} : le réglage ne voit que les soumissions d'entraînement."
+        assert reglage_vu[numero] == entrainees, f"Pli {numero} : le réglage ne voit que les observations d'entraînement."
         preparations = preparation_vue[numero * ajustements:(numero + 1) * ajustements]
-        assert all(vues <= entrainees and not vues & validees for vues in preparations), f"Pli {numero} : préparation sans soumission de validation."
+        assert all(vues <= entrainees and not vues & validees for vues in preparations), f"Pli {numero} : préparation sans observation de validation."
         assert preparations[-1] == entrainees and all(len(vues) < len(entrainees) for vues in preparations[:-1]), (
             f"Pli {numero} : plis internes plus petits que l'entraînement, puis réajustement sur tout l'entraînement."
         )
 
-    print("OK : réglage par GridSearchCV et préparation ajustés sur les seules soumissions d'entraînement de chaque pli externe.")
+    print("OK : réglage par GridSearchCV et préparation ajustés sur les seules observations d'entraînement de chaque pli externe.")
 
 
 def test_parallelisme_sans_imbrication():
@@ -1099,9 +1099,9 @@ def test_csv_reel():
         assert comptes == TOTAUX_ATTENDUS[len(soumissions)]["notes_apprentissage"], f"Notes en apprentissage : {comptes}."
         erreur_attendue = sum(abs(note - 4) * effectif for note, effectif in zip(range(1, 6), comptes)) / sum(comptes)
         assert abs((notes - 4).abs().mean() - erreur_attendue) < 1e-12, "MAE de la référence calculée à la main."
-        bilan = f"totaux attendus de l'export de {len(soumissions)} soumissions retrouvés"
+        bilan = f"totaux attendus de l'export de {len(soumissions)} observations retrouvés"
     else:
-        bilan = f"totaux attendus non contrôlés ({len(soumissions)} soumissions, export inconnu)"
+        bilan = f"totaux attendus non contrôlés ({len(soumissions)} observations, export inconnu)"
 
     # Tous les modèles s'ajustent sur les vraies données (scénario le plus petit et le plus grand, encodage de chacun).
     for scenario, encodage in (("A", "ordinal"), ("C", "one_hot")):
@@ -1124,6 +1124,6 @@ def test_csv_reel():
         assert np.abs(court.coef_ - long.coef_).max() < 1e-6, f"LogisticAT (alpha = {alpha}) : coefficients stables."
 
     print(
-        f"OK : CSV réel ({len(apprentissage)} soumissions d'apprentissage, {len(test)} de test) : références retrouvées à la main, "
+        f"OK : CSV réel ({len(apprentissage)} observations d'apprentissage, {len(test)} de test) : références retrouvées à la main, "
         f"tous les modèles ajustés (scénarios A et C), LogisticAT converge ; {bilan}."
     )

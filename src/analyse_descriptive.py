@@ -34,10 +34,12 @@ sont définis une seule fois, dans config.py.
 
 import re
 import unicodedata
+from collections.abc import Callable, Iterable
 from functools import cache
 from itertools import combinations
 from math import sqrt
 from numbers import Integral
+from typing import Any
 
 import pandas as pd
 from scipy.stats import chi2_contingency, spearmanr
@@ -238,7 +240,7 @@ COLONNES_RELATION_CANDIDATES = [
 # OUTILS INTERNES
 # ----------------------------------------------------------------------------------------
 
-def _serie_tranches_age(soumissions):
+def _serie_tranches_age(soumissions: pd.DataFrame) -> pd.Series:
     """Classe l'âge de chaque observation dans les tranches de config.py ; les âges invalides n'ont pas de tranche."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     ages = numeriques["age"]
@@ -253,7 +255,7 @@ def _serie_tranches_age(soumissions):
     )
 
 
-def valeurs_numeriques_valides(soumissions, variables=VARIABLES_QUANTITATIVES):
+def valeurs_numeriques_valides(soumissions: pd.DataFrame, variables: list[str] = VARIABLES_QUANTITATIVES) -> pd.DataFrame:
     """Garde les valeurs valides des variables quantitatives : renseignées, dans les limites et entières si un entier est attendu.
 
     Une valeur manquante, non convertible, hors plage ou décimale (quand un entier est attendu) devient manquante : c'est la même
@@ -263,7 +265,7 @@ def valeurs_numeriques_valides(soumissions, variables=VARIABLES_QUANTITATIVES):
     return pd.DataFrame({variable: _extraire_valeurs_valides(numeriques, variable) for variable in variables}, index=soumissions.index)
 
 
-def _repartition_en_tranches(tranches, etiquettes):
+def _repartition_en_tranches(tranches: pd.Series, etiquettes: list[str]) -> pd.DataFrame:
     """Compte les observations de chaque tranche, avec la part parmi celles qui ont une tranche et une ligne « sans_tranche » à part.
 
     tranches : la tranche de chaque observation (manquante si la valeur est manquante ou invalide). La part se calcule sur les observations
@@ -281,28 +283,28 @@ def _repartition_en_tranches(tranches, etiquettes):
     )
 
 
-def _notes_valides(soumissions, colonne):
+def _notes_valides(soumissions: pd.DataFrame, colonne: str) -> pd.Series:
     """Garde les notes valides d'une colonne, indexées comme les observations reçues (une note invalide ou absente est manquante)."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     return _extraire_valeurs_valides(numeriques, colonne).reindex(soumissions.index)
 
 
-def _notes_satisfaction(soumissions):
+def _notes_satisfaction(soumissions: pd.DataFrame) -> pd.Series:
     """Garde les notes valides de satisfaction globale, indexées comme les observations reçues."""
     return _notes_valides(soumissions, COLONNE_CIBLE)
 
 
-def _notes_service_client(soumissions):
+def _notes_service_client(soumissions: pd.DataFrame) -> pd.Series:
     """Garde les notes valides du service client, indexées comme les observations reçues."""
     return _notes_valides(soumissions, COLONNE_SERVICE_CLIENT)
 
 
-def _notes_intention(soumissions):
+def _notes_intention(soumissions: pd.DataFrame) -> pd.Series:
     """Garde les notes valides de l'intention de réutilisation, indexées comme les observations reçues."""
     return _notes_valides(soumissions, COLONNE_INTENTION)
 
 
-def _repartition_notes(notes):
+def _repartition_notes(notes: pd.Series) -> pd.DataFrame:
     """Compte les notes valides de 1 à 5, avec leur niveau et leur part parmi ces seules notes valides (une note manquante n'est comptée nulle part)."""
     echelle = list(range(ECHELLE_MIN, ECHELLE_MAX + 1))
     effectifs = [int((notes == note).sum()) for note in echelle]
@@ -318,25 +320,25 @@ def _repartition_notes(notes):
     )
 
 
-def _accord(nombre, mot):
+def _accord(nombre: int, mot: str) -> str:
     """Écrit un nombre suivi d'un nom, au pluriel à partir de deux (« 1 observation », « 2 observations »)."""
     return f"{nombre} {mot}{'s' if nombre > 1 else ''}"
 
 
-def _enumerer(elements):
+def _enumerer(elements: list[str]) -> str:
     """Écrit une énumération : « a », « a et b » ou « a, b et c »."""
     if len(elements) == 1:
         return elements[0]
     return f"{', '.join(elements[:-1])} et {elements[-1]}"
 
 
-def _points(valeur):
+def _points(valeur: float) -> str:
     """Écrit un écart en points de pourcentage (« 1,8 point », « 2,0 points ») : singulier tant que la valeur arrondie est inférieure à deux."""
     arrondie = round(valeur, 1)
     return f"{formater_decimal(arrondie, 1)} point{'s' if abs(arrondie) >= 2 else ''}"
 
 
-def _libelle(nom):
+def _libelle(nom: Any) -> str:
     """Rend lisible un nom de variable ou de modalité (les tirets bas deviennent des espaces)."""
     return str(nom).replace("_", " ")
 
@@ -345,29 +347,33 @@ def _libelle(nom):
 LIBELLES_MODALITES_AMBIGUES = {"les_deux": "les deux équipements"}
 
 
-def _nommer_modalite(modalite):
+def _nommer_modalite(modalite: Any) -> str:
     """Rend lisible une modalité dans une phrase : son nom sans tirets bas, ou le nom complet prévu pour une modalité ambiguë."""
     return LIBELLES_MODALITES_AMBIGUES.get(modalite, _libelle(modalite))
 
 
-def _nommer_variable(variable):
+def _nommer_variable(variable: str) -> str:
     """Donne le nom d'une variable tel qu'il s'écrit dans une phrase (« la fréquence d'utilisation »)."""
     return NOMS_VARIABLES_PHRASES[variable]
 
 
-def _nommer_groupe_comparaison(groupe):
+def _nommer_groupe_comparaison(groupe: Any) -> str:
     """Rend lisible, dans une phrase, un groupe de comparaison : une note de 1 à 5 devient « la note 4 », les autres modalités sont nommées par _nommer_modalite."""
     if isinstance(groupe, Integral):
         return f"la note {groupe}"
     return _nommer_modalite(groupe)
 
 
-def _modalites_attendues(variable):
+def _modalites_attendues(variable: str) -> list[str]:
     """Donne les modalités attendues d'une variable qualitative, dans l'ordre : l'ordre naturel d'une variable ordinale, sinon l'ordre des codes de config.py."""
     return ORDRE_ORDINAL.get(variable, list(CODES_REPONSES[variable].values()))
 
 
-def _lignes_satisfaction_par_groupe(notes, variable, groupes):
+def _lignes_satisfaction_par_groupe(
+    notes: pd.Series,
+    variable: str,
+    groupes: list[tuple[Any, pd.Series]],
+) -> list[dict[str, Any]]:
     """Résume la satisfaction globale de chaque groupe d'une variable, sous la forme de COLONNES_COMPARAISON.
 
     notes : notes valides de satisfaction globale, indexées comme les observations ; groupes : liste de couples
@@ -397,13 +403,13 @@ def _lignes_satisfaction_par_groupe(notes, variable, groupes):
     return lignes
 
 
-def _themes_par_commentaire(soumissions, colonne):
+def _themes_par_commentaire(soumissions: pd.DataFrame, colonne: str) -> pd.Series:
     """Repère les thèmes de chaque commentaire renseigné d'une colonne : une liste de thèmes par commentaire, indexée comme les observations."""
     textes = _commentaires_renseignes(soumissions, colonne)
     return pd.Series([trouver_themes(texte) for texte in textes], index=textes.index, dtype=object)
 
 
-def _phrase_niveaux(sujet, part_elevee, part_faible):
+def _phrase_niveaux(sujet: str, part_elevee: float, part_faible: float) -> str:
     """Écrit les parts de notes élevées et de notes faibles à modérées d'une question notée (pour les constats)."""
     return (
         f"{formater_pourcentage(part_elevee)} donnent une {sujet} {NIVEAU_ELEVE} (note de {SEUIL_SATISFACTION} à {ECHELLE_MAX}) et "
@@ -411,7 +417,7 @@ def _phrase_niveaux(sujet, part_elevee, part_faible):
     )
 
 
-def _phrase_mediane_mode(indicateurs):
+def _phrase_mediane_mode(indicateurs: dict[str, Any]) -> str:
     """Écrit la médiane et le mode d'une question notée (pour les constats)."""
     return f"la médiane est de {formater_nombre(indicateurs['mediane'])} et le mode de {formater_nombre(indicateurs['mode'])}"
 
@@ -420,7 +426,7 @@ def _phrase_mediane_mode(indicateurs):
 # 1. DISTRIBUTIONS (NOTES, VARIABLES QUALITATIVES ET NUMÉRIQUES, TRANCHES D'ÂGE)
 # ----------------------------------------------------------------------------------------
 
-def tableau_notes(soumissions):
+def tableau_notes(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte la répartition des réponses de 1 à 5 de chaque question de type Likert, avec médiane et mode.
 
     Seules les valeurs valides sont comptées. Les valeurs manquantes sont comptées à part, avec l'indication
@@ -433,7 +439,7 @@ def tableau_notes(soumissions):
     for colonne in VARIABLES_ORDINALES_LIKERT:
         valides = _extraire_valeurs_valides(numeriques, colonne)
 
-        ligne = {note: int((valides == note).sum()) for note in range(ECHELLE_MIN, ECHELLE_MAX + 1)}
+        ligne: dict[int | str, Any] = {note: int((valides == note).sum()) for note in range(ECHELLE_MIN, ECHELLE_MAX + 1)}
         ligne["manquantes"] = int(soumissions[colonne].isna().sum())
         ligne["absence_autorisee"] = "oui" if colonne in VARIABLES_FACULTATIVES else "non"
         ligne["mediane"] = valides.median()
@@ -445,7 +451,7 @@ def tableau_notes(soumissions):
     return tableau
 
 
-def tableau_qualitatives(soumissions, variables=VARIABLES_QUALITATIVES):
+def tableau_qualitatives(soumissions: pd.DataFrame, variables: list[str] = VARIABLES_QUALITATIVES) -> pd.DataFrame:
     """Compte les effectifs et proportions des modalités de variables qualitatives (par défaut toutes, sinon la liste donnée).
 
     La part d'une modalité se calcule sur les réponses valides de la variable (celles qui ont une modalité attendue). La ligne
@@ -476,7 +482,7 @@ def tableau_qualitatives(soumissions, variables=VARIABLES_QUALITATIVES):
     return pd.DataFrame(lignes)
 
 
-def statistiques_numeriques(soumissions):
+def statistiques_numeriques(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Calcule les statistiques descriptives des variables quantitatives (comptages et mesures : VARIABLES_QUANTITATIVES).
 
     Seules les valeurs valides sont utilisées (voir valeurs_numeriques_valides) : une valeur manquante, non convertible ou hors plage est
@@ -505,7 +511,7 @@ def statistiques_numeriques(soumissions):
     return tableau
 
 
-def repartition_tranches_age(soumissions):
+def repartition_tranches_age(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Répartit les observations selon les tranches d'âge définies dans config.py.
 
     Regroupe dans « sans_tranche » les âges manquants, non convertibles, non entiers ou hors limites. Les parts se calculent sur les
@@ -514,7 +520,7 @@ def repartition_tranches_age(soumissions):
     return _repartition_en_tranches(_serie_tranches_age(soumissions), ETIQUETTES_TRANCHES_AGE)
 
 
-def repartition_question_notee(soumissions, colonne):
+def repartition_question_notee(soumissions: pd.DataFrame, colonne: str) -> pd.DataFrame:
     """Compte les observations de chaque note de 1 à 5 d'une question notée, avec son niveau et sa part.
 
     La part se calcule sur les seules observations dont la note est valide ; une note manquante n'est comptée nulle part.
@@ -523,7 +529,7 @@ def repartition_question_notee(soumissions, colonne):
     return _repartition_notes(_notes_valides(soumissions, colonne))
 
 
-def indicateurs_question_notee(soumissions, colonne):
+def indicateurs_question_notee(soumissions: pd.DataFrame, colonne: str) -> dict[str, Any]:
     """Résume une question notée de 1 à 5 : notes valides, réponses manquantes, médiane, mode, niveaux élevé et faible à modéré.
 
     Les effectifs et les parts de niveaux se calculent sur les notes valides ; une note est élevée à partir du seuil de config.py
@@ -553,17 +559,17 @@ def indicateurs_question_notee(soumissions, colonne):
 # 2. SATISFACTION GLOBALE
 # ----------------------------------------------------------------------------------------
 
-def niveau_satisfaction(note):
+def niveau_satisfaction(note: float) -> str:
     """Donne le niveau d'une note de satisfaction globale : élevée si elle atteint le seuil de config.py, faible à modérée sinon."""
     return NIVEAU_ELEVE if note >= SEUIL_SATISFACTION else NIVEAU_FAIBLE
 
 
-def repartition_satisfaction_globale(soumissions):
+def repartition_satisfaction_globale(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte les observations de chaque note de satisfaction globale, de 1 à 5, avec son niveau et sa part."""
     return repartition_question_notee(soumissions, COLONNE_CIBLE)
 
 
-def indicateurs_satisfaction_globale(soumissions):
+def indicateurs_satisfaction_globale(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Résume la satisfaction globale (voir indicateurs_question_notee) : médiane, mode et parts de niveaux élevé et faible à modéré."""
     return indicateurs_question_notee(soumissions, COLONNE_CIBLE)
 
@@ -572,7 +578,7 @@ def indicateurs_satisfaction_globale(soumissions):
 # 3. CORRÉLATIONS DE SPEARMAN
 # ----------------------------------------------------------------------------------------
 
-def qualifier_correlation(rho):
+def qualifier_correlation(rho: float) -> str:
     """Qualifie la force d'une corrélation d'après sa valeur absolue et les seuils indicatifs de config.py."""
     if pd.isna(rho):
         return TEXTE_NON_CALCULABLE
@@ -581,7 +587,7 @@ def qualifier_correlation(rho):
     return ETIQUETTES_QUALIFICATION_CORRELATION[classe]
 
 
-def correlation_spearman(premiere, seconde):
+def correlation_spearman(premiere: pd.Series, seconde: pd.Series) -> tuple[float, int]:
     """Calcule la corrélation de Spearman de deux séries sur les observations où les deux valeurs sont présentes.
 
     On garde les couples complets, on classe chaque série (rang moyen en cas d'ex æquo), puis on calcule la corrélation
@@ -606,7 +612,7 @@ def correlation_spearman(premiere, seconde):
     return float(rho), nombre
 
 
-def moyenne_criteres(soumissions):
+def moyenne_criteres(soumissions: pd.DataFrame) -> pd.Series:
     """Calcule la moyenne des neuf critères de la grille pour chaque observation.
 
     La moyenne est manquante dès qu'une des neuf notes est manquante ou invalide : elle n'est jamais calculée sur moins de neuf notes.
@@ -616,7 +622,7 @@ def moyenne_criteres(soumissions):
     return moyenne
 
 
-def _correlation_avec_satisfaction(soumissions, autre):
+def _correlation_avec_satisfaction(soumissions: pd.DataFrame, autre: pd.Series) -> dict[str, Any]:
     """Mesure le lien entre la satisfaction globale et une autre mesure (Spearman), avec sa qualification et son sens."""
     rho, nombre = correlation_spearman(_notes_satisfaction(soumissions), autre)
 
@@ -628,12 +634,12 @@ def _correlation_avec_satisfaction(soumissions, autre):
     return {"n": nombre, "rho": rho, "qualification": qualifier_correlation(rho), "sens": sens}
 
 
-def correlation_satisfaction_moyenne_criteres(soumissions):
+def correlation_satisfaction_moyenne_criteres(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Mesure le lien entre la satisfaction globale et la moyenne des neuf critères (Spearman), avec sa qualification."""
     return _correlation_avec_satisfaction(soumissions, moyenne_criteres(soumissions))
 
 
-def moyenne_criteres_par_note(soumissions):
+def moyenne_criteres_par_note(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Résume la moyenne des neuf critères pour chaque note de satisfaction globale (effectif, médiane, quartiles)."""
     couples = pd.concat([_notes_satisfaction(soumissions), moyenne_criteres(soumissions)], axis=1).dropna()
     couples.columns = ["note", COLONNE_MOYENNE_CRITERES]
@@ -654,7 +660,7 @@ def moyenne_criteres_par_note(soumissions):
     return pd.DataFrame(lignes)
 
 
-def matrice_spearman_criteres(soumissions):
+def matrice_spearman_criteres(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Calcule la matrice des corrélations de Spearman entre les neuf critères de la grille, deux à deux.
 
     Chaque corrélation utilise les observations où les deux notes sont présentes (voir correlation_spearman).
@@ -672,7 +678,7 @@ def matrice_spearman_criteres(soumissions):
     return matrice
 
 
-def resumer_matrice_spearman(matrice):
+def resumer_matrice_spearman(matrice: pd.DataFrame) -> dict[str, Any]:
     """Résume les corrélations entre critères distincts : plus faible, plus forte et présence de corrélations négatives."""
     paires = [
         (float(matrice.loc[premier, second]), premier, second)
@@ -700,13 +706,13 @@ def resumer_matrice_spearman(matrice):
 # 4. SATISFACTION SELON LE PROFIL ET SELON L'USAGE
 # ----------------------------------------------------------------------------------------
 
-def _groupes_profil(soumissions):
+def _groupes_profil(soumissions: pd.DataFrame) -> dict[str, tuple[pd.Series, list[Any]]]:
     """Associe à chaque variable de profil la modalité de chaque observation et la liste ordonnée des modalités.
 
     Dans l'ordre de VARIABLES_PROFIL (config.py) : l'âge entre par ses tranches (COLONNE_TRANCHE_AGE), l'aisance numérique par ses
     notes de 1 à 5, les variables qualitatives par leurs modalités.
     """
-    groupes = {}
+    groupes: dict[str, tuple[pd.Series, list[Any]]] = {}
 
     for variable in VARIABLES_PROFIL:
         if variable == "age":
@@ -719,7 +725,7 @@ def _groupes_profil(soumissions):
     return groupes
 
 
-def _groupes_usage(soumissions):
+def _groupes_usage(soumissions: pd.DataFrame) -> dict[str, tuple[pd.Series, list[Any]]]:
     """Associe à chaque variable d'usage qui forme des groupes la modalité de chaque observation et la liste ordonnée des modalités.
 
     Dans l'ordre de VARIABLES_USAGE (config.py) : les variables qualitatives par leurs modalités, la récence de la dernière commande par
@@ -727,7 +733,7 @@ def _groupes_usage(soumissions):
     dans config.py : ils ne forment pas de groupes, leur lien avec la satisfaction globale est mesuré par la corrélation de Spearman
     (relation_variables_candidates).
     """
-    groupes = {}
+    groupes: dict[str, tuple[pd.Series, list[Any]]] = {}
 
     for variable in VARIABLES_USAGE:
         if variable == COLONNE_RECENCE_DERNIERE_COMMANDE:
@@ -738,7 +744,7 @@ def _groupes_usage(soumissions):
     return groupes
 
 
-def _satisfaction_selon_groupes(soumissions, groupes):
+def _satisfaction_selon_groupes(soumissions: pd.DataFrame, groupes: dict[str, tuple[pd.Series, list[Any]]]) -> pd.DataFrame:
     """Compare la satisfaction globale entre les groupes de chaque variable (groupes : résultat de _groupes_profil ou _groupes_usage)."""
     notes = _notes_satisfaction(soumissions)
     lignes = []
@@ -749,7 +755,7 @@ def _satisfaction_selon_groupes(soumissions, groupes):
     return pd.DataFrame(lignes, columns=COLONNES_COMPARAISON)
 
 
-def satisfaction_selon_profil(soumissions):
+def satisfaction_selon_profil(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compare, pour chaque groupe de chaque variable de profil, la satisfaction globale (médiane, parts élevée et faible à modérée).
 
     Les variables sont celles de VARIABLES_PROFIL (config.py) : la tranche d'âge, le statut professionnel, la zone de résidence,
@@ -759,7 +765,7 @@ def satisfaction_selon_profil(soumissions):
     return _satisfaction_selon_groupes(soumissions, _groupes_profil(soumissions))
 
 
-def satisfaction_selon_usage(soumissions):
+def satisfaction_selon_usage(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compare, pour chaque groupe de chaque variable d'usage, la satisfaction globale (médiane, parts élevée et faible à modérée).
 
     Les variables sont celles de VARIABLES_USAGE (config.py) qui forment des groupes : l'équipement numérique, la fréquence
@@ -769,7 +775,7 @@ def satisfaction_selon_usage(soumissions):
     return _satisfaction_selon_groupes(soumissions, _groupes_usage(soumissions))
 
 
-def plus_grand_ecart_groupes(tableau):
+def plus_grand_ecart_groupes(tableau: pd.DataFrame) -> dict[str, Any] | None:
     """Trouve la variable dont les groupes comparables diffèrent le plus par leur part de satisfaction élevée.
 
     Le tableau suit COLONNES_COMPARAISON (profil, usage, note du service client, intention, thème). Seuls les groupes « comparables » sont retenus.
@@ -804,7 +810,7 @@ def plus_grand_ecart_groupes(tableau):
 # 5. SERVICE CLIENT (NOTE_ASSISTANCE)
 # ----------------------------------------------------------------------------------------
 
-def situations_note_service_client(soumissions):
+def situations_note_service_client(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte les observations qui ont une note du service client et celles qui n'en ont pas, avec leur part de toutes les observations.
 
     La question est facultative : elle demande de laisser la note vide si l'on n'a jamais contacté le service client. Une note
@@ -824,7 +830,7 @@ def situations_note_service_client(soumissions):
     )
 
 
-def repartition_service_client(soumissions):
+def repartition_service_client(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte les observations de chaque note du service client, de 1 à 5, avec son niveau et sa part.
 
     La part se calcule sur les seules observations qui ont une note valide du service client, et non sur toutes les observations.
@@ -832,7 +838,7 @@ def repartition_service_client(soumissions):
     return repartition_question_notee(soumissions, COLONNE_SERVICE_CLIENT)
 
 
-def indicateurs_service_client(soumissions):
+def indicateurs_service_client(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Résume la note du service client (voir indicateurs_question_notee), parmi les seules notes valides.
 
     Une note non renseignée n'est pas une mauvaise note : la question est facultative.
@@ -840,7 +846,7 @@ def indicateurs_service_client(soumissions):
     return indicateurs_question_notee(soumissions, COLONNE_SERVICE_CLIENT)
 
 
-def satisfaction_selon_a_note_assistance(soumissions):
+def satisfaction_selon_a_note_assistance(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compare la satisfaction globale selon que la note du service client est renseignée ou non.
 
     Le tableau suit COLONNES_COMPARAISON, avec la variable dérivée a_note_assistance comme variable : le groupe « non renseignée »,
@@ -863,7 +869,7 @@ def satisfaction_selon_a_note_assistance(soumissions):
 # 6. INTENTION DE RÉUTILISATION (INTENTION_REUTILISATION)
 # ----------------------------------------------------------------------------------------
 
-def repartition_intention_reutilisation(soumissions):
+def repartition_intention_reutilisation(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte les observations de chaque note d'intention de réutilisation, de 1 à 5, avec son niveau et sa part.
 
     La part se calcule sur les seules observations dont la note d'intention de réutilisation est valide.
@@ -871,12 +877,12 @@ def repartition_intention_reutilisation(soumissions):
     return repartition_question_notee(soumissions, COLONNE_INTENTION)
 
 
-def indicateurs_intention_reutilisation(soumissions):
+def indicateurs_intention_reutilisation(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Résume l'intention de réutilisation (voir indicateurs_question_notee) : réponses manquantes, médiane, mode et niveaux."""
     return indicateurs_question_notee(soumissions, COLONNE_INTENTION)
 
 
-def satisfaction_selon_intention(soumissions):
+def satisfaction_selon_intention(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compare la satisfaction globale selon la note d'intention de réutilisation, de 1 à 5.
 
     Le tableau suit COLONNES_COMPARAISON, avec COLONNE_INTENTION comme variable et la note comme modalité. Un écart entre
@@ -891,7 +897,7 @@ def satisfaction_selon_intention(soumissions):
     )
 
 
-def correlation_satisfaction_intention_reutilisation(soumissions):
+def correlation_satisfaction_intention_reutilisation(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Mesure le lien entre la satisfaction globale et la note d'intention de réutilisation (Spearman), avec sa qualification."""
     return _correlation_avec_satisfaction(soumissions, _notes_intention(soumissions))
 
@@ -900,7 +906,7 @@ def correlation_satisfaction_intention_reutilisation(soumissions):
 # 7. COMMENTAIRES LIBRES
 # ----------------------------------------------------------------------------------------
 
-def normaliser_commentaire(texte):
+def normaliser_commentaire(texte: str) -> str:
     """Met un commentaire sous la forme utilisée pour chercher les mots-clés : minuscules, sans accent, sans ponctuation."""
     sans_accent = "".join(
         caractere
@@ -911,13 +917,13 @@ def normaliser_commentaire(texte):
 
 
 @cache
-def _motif_des_mots_cles(mots_cles):
+def _motif_des_mots_cles(mots_cles: tuple[str, ...]) -> re.Pattern[str]:
     """Fabrique l'expression qui cherche des mots-clés entiers, avec un « s » ou un « x » final facultatif."""
     mots = "|".join(re.escape(mot) for mot in sorted(mots_cles, key=len, reverse=True))
     return re.compile(rf"(?<![a-z0-9])(?:{mots})[sx]?(?![a-z0-9])")
 
 
-def trouver_themes(texte):
+def trouver_themes(texte: str) -> list[str]:
     """Repère les thèmes de config.py abordés par un commentaire, dans l'ordre de config.py.
 
     Un thème repéré par un mot-clé n'est pas forcément le sujet principal du commentaire.
@@ -931,13 +937,13 @@ def trouver_themes(texte):
     ]
 
 
-def _commentaires_renseignes(soumissions, colonne):
+def _commentaires_renseignes(soumissions: pd.DataFrame, colonne: str) -> pd.Series:
     """Garde les commentaires renseignés d'une colonne : une cellule vide ou faite d'espaces n'est pas un commentaire."""
     textes = soumissions[colonne].dropna().astype(str)
     return textes[textes.str.strip() != ""]
 
 
-def situations_commentaires(soumissions):
+def situations_commentaires(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Classe chaque observation selon qu'elle a un commentaire sur les points forts, sur les points faibles, sur les deux ou aucun.
 
     Les quatre situations s'excluent : leurs effectifs s'additionnent au nombre d'observations.
@@ -962,7 +968,7 @@ def situations_commentaires(soumissions):
     )
 
 
-def commentaires_par_question(soumissions):
+def commentaires_par_question(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte les commentaires renseignés de chaque question ouverte, avec leur part de toutes les observations.
 
     Les effectifs des deux questions diffèrent : on ne les additionne pas, une observation pouvant répondre aux deux.
@@ -979,7 +985,7 @@ def commentaires_par_question(soumissions):
     )
 
 
-def themes_commentaires(soumissions):
+def themes_commentaires(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte, pour chaque thème, les commentaires qui l'abordent.
 
     Un commentaire peut aborder plusieurs thèmes : les parts ne totalisent pas 100 %. La part se calcule séparément pour
@@ -990,7 +996,7 @@ def themes_commentaires(soumissions):
     lignes = []
 
     for theme in THEMES_COMMENTAIRES:
-        ligne = {"theme": theme}
+        ligne: dict[str, Any] = {"theme": theme}
 
         for colonne in VARIABLES_TEXTUELLES:
             effectif = sum(theme in themes for themes in themes_trouves[colonne])
@@ -1002,7 +1008,7 @@ def themes_commentaires(soumissions):
     return pd.DataFrame(lignes)
 
 
-def comparer_themes_forts_faibles(soumissions):
+def comparer_themes_forts_faibles(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compare la part de chaque thème dans les points forts et dans les points faibles, avec une lecture.
 
     L'écart est la part parmi les points forts moins la part parmi les points faibles. Lecture :
@@ -1044,7 +1050,7 @@ def comparer_themes_forts_faibles(soumissions):
     return pd.DataFrame(lignes)
 
 
-def satisfaction_selon_theme(soumissions):
+def satisfaction_selon_theme(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compare la satisfaction globale selon qu'un thème est repéré ou non dans le commentaire, pour chaque thème et chaque question.
 
     Le tableau suit COLONNES_COMPARAISON ; la variable est « thème (points forts) » ou « thème (points faibles) » et la modalité
@@ -1072,13 +1078,13 @@ def satisfaction_selon_theme(soumissions):
     return pd.DataFrame(lignes, columns=COLONNES_COMPARAISON)
 
 
-def _est_sans_theme_connu(texte):
+def _est_sans_theme_connu(texte: str) -> bool:
     """Dit si un commentaire entier est connu pour n'aborder aucun thème : un commentaire de COMMENTAIRES_SANS_THEME, ou un texte sans lettre ni chiffre."""
     normalise = normaliser_commentaire(texte)
     return normalise == "" or normalise in COMMENTAIRES_SANS_THEME
 
 
-def commentaires_sans_theme(soumissions):
+def commentaires_sans_theme(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte, pour chaque colonne de commentaires, ceux dans lesquels aucun thème n'a été repéré, et sépare les commentaires sans thème identifiable.
 
     C'est un contrôle des limites de la détection par mots-clés, pas un constat d'absence d'information. Parmi les commentaires
@@ -1114,7 +1120,7 @@ def commentaires_sans_theme(soumissions):
 # 8. RÉCENCE DE LA DERNIÈRE COMMANDE
 # ----------------------------------------------------------------------------------------
 
-def recence_derniere_commande(soumissions):
+def recence_derniere_commande(soumissions: pd.DataFrame) -> pd.Series:
     """Calcule, pour chaque observation, le nombre de jours entre la dernière commande et l'observation du questionnaire.
 
     C'est la variable dérivée recence_derniere_commande_jours (config.py) : date de soumission du questionnaire (horodateur, sans l'heure) moins date
@@ -1129,13 +1135,13 @@ def recence_derniere_commande(soumissions):
     return jours
 
 
-def _recences_valides(soumissions):
+def _recences_valides(soumissions: pd.DataFrame) -> pd.Series:
     """Garde les récences valides (zéro jour ou plus), indexées comme les observations ; une récence négative ou manquante est manquante."""
     jours = recence_derniere_commande(soumissions)
     return jours.where(jours >= 0)
 
 
-def _serie_tranches_recence(soumissions):
+def _serie_tranches_recence(soumissions: pd.DataFrame) -> pd.Series:
     """Classe la récence de chaque observation dans les tranches de config.py ; une récence manquante ou négative n'a pas de tranche."""
     return pd.cut(
         _recences_valides(soumissions),
@@ -1145,7 +1151,7 @@ def _serie_tranches_recence(soumissions):
     )
 
 
-def indicateurs_recence(soumissions):
+def indicateurs_recence(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Résume la récence de la dernière commande : effectifs, valeurs centrales, dates postérieures à l'observation et valeurs extrêmes.
 
     n : récences valides (zéro jour ou plus) ; manquantes : observations sans récence (une des deux dates manque) ; posterieures :
@@ -1173,7 +1179,7 @@ def indicateurs_recence(soumissions):
     }
 
 
-def repartition_tranches_recence(soumissions):
+def repartition_tranches_recence(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Répartit les observations selon les tranches de récence de config.py, avec une ligne « sans_tranche » pour les récences invalides.
 
     Les parts se calculent sur les observations qui ont une récence valide ; « sans_tranche » n'a pas de part (voir _repartition_en_tranches).
@@ -1181,12 +1187,12 @@ def repartition_tranches_recence(soumissions):
     return _repartition_en_tranches(_serie_tranches_recence(soumissions), ETIQUETTES_TRANCHES_RECENCE)
 
 
-def correlation_satisfaction_recence(soumissions):
+def correlation_satisfaction_recence(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Mesure le lien entre la satisfaction globale et la récence de la dernière commande en jours (Spearman), avec sa qualification."""
     return _correlation_avec_satisfaction(soumissions, _recences_valides(soumissions))
 
 
-def correlations_satisfaction_usage(soumissions):
+def correlations_satisfaction_usage(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Mesure le lien entre la satisfaction globale et chaque variable d'usage qui se compte (Spearman), avec sa qualification.
 
     Une ligne par variable de VARIABLES_USAGE (config.py) qui est un nombre (nombre de commandes, durée d'une session, nombre de problèmes)
@@ -1210,7 +1216,7 @@ def correlations_satisfaction_usage(soumissions):
 # 9. RELATION ENTRE CHAQUE VARIABLE CANDIDATE ET LA SATISFACTION GLOBALE
 # ----------------------------------------------------------------------------------------
 
-def _nature_candidate(variable):
+def _nature_candidate(variable: str) -> str:
     """Donne la nature d'une variable candidate (libellés de config.py), qui décide de la mesure de son association avec la satisfaction globale."""
     if variable in NATURES_VARIABLES_DERIVEES:
         return NATURES_VARIABLES_DERIVEES[variable]
@@ -1218,7 +1224,7 @@ def _nature_candidate(variable):
     return NATURES_VARIABLES[variable]
 
 
-def _valeurs_ordonnees_candidate(soumissions, variable):
+def _valeurs_ordonnees_candidate(soumissions: pd.DataFrame, variable: str) -> pd.Series:
     """Donne les valeurs d'une variable candidate qui se classent : une note, un nombre, la récence ou le rang d'une modalité ordonnée.
 
     La série est indexée comme les observations ; une valeur invalide, manquante ou une modalité inconnue est manquante.
@@ -1233,7 +1239,13 @@ def _valeurs_ordonnees_candidate(soumissions, variable):
     return _notes_valides(soumissions, variable)
 
 
-def _ligne_relation_spearman(groupe, variable, nature, soumissions, valeurs):
+def _ligne_relation_spearman(
+    groupe: str,
+    variable: str,
+    nature: str,
+    soumissions: pd.DataFrame,
+    valeurs: pd.Series,
+) -> dict[str, Any]:
     """Résume la relation d'une variable qui se classe avec la satisfaction globale : corrélation de Spearman, force et sens."""
     resultat = _correlation_avec_satisfaction(soumissions, valeurs)
 
@@ -1266,7 +1278,7 @@ def _ligne_relation_spearman(groupe, variable, nature, soumissions, valeurs):
     }
 
 
-def _ligne_relation_groupes(groupe, variable, nature, manquantes, tableau):
+def _ligne_relation_groupes(groupe: str, variable: str, nature: str, manquantes: int, tableau: pd.DataFrame) -> dict[str, Any]:
     """Résume la relation d'une variable qualitative nominale ou binaire avec la satisfaction globale : plus grand écart entre groupes comparables.
 
     tableau : lignes de la variable dans COLONNES_COMPARAISON. Seuls les groupes d'au moins l'effectif minimal de config.py sont comparés.
@@ -1293,7 +1305,7 @@ def _ligne_relation_groupes(groupe, variable, nature, manquantes, tableau):
                 "part_haut": float("nan"),
                 "groupe_bas": TEXTE_NON_APPLICABLE,
                 "part_bas": float("nan"),
-                "association_observee": f"aucun couple de groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} soumissions",
+                "association_observee": f"aucun couple de groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} observations",
             }
         )
         return ligne
@@ -1314,7 +1326,7 @@ def _ligne_relation_groupes(groupe, variable, nature, manquantes, tableau):
     return ligne
 
 
-def relation_variables_candidates(soumissions):
+def relation_variables_candidates(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Mesure la relation de chaque variable candidate avec la satisfaction globale, une ligne par variable (GROUPES_VARIABLES_CANDIDATES).
 
     Les variables quantitatives (y compris la récence de la dernière commande), les notes de type Likert et les variables qualitatives
@@ -1360,23 +1372,23 @@ COLONNES_TEST_RELATIONS = [
 ]
 
 
-def corriger_benjamini_hochberg(p_values):
+def corriger_benjamini_hochberg(p_values: Iterable[float]) -> pd.Series:
     """Corrige des p-values de la multiplicité des tests par la méthode de Benjamini-Hochberg (taux de fausses découvertes).
 
     Les p-values manquantes restent manquantes et ne comptent pas parmi les tests. Pour m p-values valides rangées de la plus petite à
     la plus grande, celle de rang k devient la plus petite valeur de p x m / rang parmi les rangs k à m, sans jamais dépasser 1.
     Renvoie une série de même longueur et dans le même ordre que p_values.
     """
-    p_values = pd.Series(list(p_values), dtype="float64")
-    valides = p_values.dropna().sort_values()
+    serie = pd.Series(list(p_values), dtype="float64")
+    valides = serie.dropna().sort_values()
     rangs = pd.Series(range(1, len(valides) + 1), index=valides.index, dtype="float64")
     ajustees = (valides * len(valides) / rangs)[::-1].cummin()[::-1].clip(upper=1.0)
-    corrigees = p_values.copy()
+    corrigees = serie.copy()
     corrigees.loc[ajustees.index] = ajustees
     return corrigees
 
 
-def formater_p_value(p_value):
+def formater_p_value(p_value: float) -> str:
     """Écrit une p-value avec la virgule décimale et trois décimales (« 0,042 »), « < 0,001 » en dessous, et « — » si elle est manquante."""
     if pd.isna(p_value):
         return "—"
@@ -1387,7 +1399,7 @@ def formater_p_value(p_value):
     return formater_decimal(p_value, 3)
 
 
-def _p_value_spearman(notes, valeurs):
+def _p_value_spearman(notes: pd.Series, valeurs: pd.Series) -> float:
     """Calcule la p-value du test de Spearman (bilatéral) entre les notes de satisfaction et une variable, sur les couples complets.
 
     Manquante si la corrélation n'est pas calculable (variable constante, moins de deux couples).
@@ -1401,7 +1413,7 @@ def _p_value_spearman(notes, valeurs):
     return float(spearmanr(couples.iloc[:, 0], couples.iloc[:, 1]).pvalue)
 
 
-def _p_value_khi_deux(tableau):
+def _p_value_khi_deux(tableau: pd.DataFrame) -> float:
     """Calcule la p-value du test du khi-deux d'indépendance entre les groupes comparables d'une variable et la satisfaction élevée.
 
     tableau : lignes de la variable dans COLONNES_COMPARAISON. Seuls les groupes d'au moins l'effectif minimal de config.py sont
@@ -1422,7 +1434,7 @@ def _p_value_khi_deux(tableau):
     return float(chi2_contingency([eleves.tolist(), faibles.tolist()], correction=False).pvalue)
 
 
-def calculer_tests_relations_candidates(soumissions):
+def calculer_tests_relations_candidates(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Teste, pour chaque variable candidate, si son association avec la satisfaction globale se distingue du hasard.
 
     Mêmes variables et mêmes mesures que relation_variables_candidates : le test de Spearman (bilatéral) pour les variables qui se
@@ -1471,7 +1483,7 @@ def calculer_tests_relations_candidates(soumissions):
     return tableau[COLONNES_TEST_RELATIONS]
 
 
-def satisfaction_selon_notes_evaluations(soumissions):
+def satisfaction_selon_notes_evaluations(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compare la satisfaction globale selon chaque note de 1 à 5 de chaque variable d'évaluation (VARIABLES_NOTEES_EVALUATIONS).
 
     Le tableau suit COLONNES_COMPARAISON : une variable, puis une ligne par note comme modalité. Un groupe est formé des observations qui
@@ -1493,7 +1505,13 @@ def satisfaction_selon_notes_evaluations(soumissions):
 # 10. CONSTATS ÉCRITS À PARTIR DES RÉSULTATS
 # ----------------------------------------------------------------------------------------
 
-def _constat_plus_grand_ecart(tableau, sans_ecart, nommer_variable=_nommer_variable, nommer_groupe=_nommer_modalite, precision=""):
+def _constat_plus_grand_ecart(
+    tableau: pd.DataFrame,
+    sans_ecart: str,
+    nommer_variable: Callable[[Any], str] = _nommer_variable,
+    nommer_groupe: Callable[[Any], str] = _nommer_modalite,
+    precision: str = "",
+) -> str:
     """Écrit le constat de l'écart de satisfaction élevée le plus marqué d'un tableau de comparaison (COLONNES_COMPARAISON).
 
     sans_ecart est la phrase écrite quand aucune variable n'a deux groupes comparables ; nommer_variable et nommer_groupe
@@ -1505,16 +1523,22 @@ def _constat_plus_grand_ecart(tableau, sans_ecart, nommer_variable=_nommer_varia
         return sans_ecart
 
     return (
-        f"Parmi les groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} soumissions, l'écart de satisfaction "
+        f"Parmi les groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} observations, l'écart de satisfaction "
         f"{NIVEAU_ELEVE} le plus marqué s'observe selon {nommer_variable(ecart['variable'])} : "
-        f"{formater_pourcentage(ecart['part_haut'])} pour {nommer_groupe(ecart['groupe_haut'])} ({_accord(ecart['effectif_haut'], 'soumission')}) "
-        f"contre {formater_pourcentage(ecart['part_bas'])} pour {nommer_groupe(ecart['groupe_bas'])} ({_accord(ecart['effectif_bas'], 'soumission')}), "
+        f"{formater_pourcentage(ecart['part_haut'])} pour {nommer_groupe(ecart['groupe_haut'])} ({_accord(ecart['effectif_haut'], 'observation')}) "
+        f"contre {formater_pourcentage(ecart['part_bas'])} pour {nommer_groupe(ecart['groupe_bas'])} ({_accord(ecart['effectif_bas'], 'observation')}), "
         f"soit {_points(100 * ecart['ecart'])} d'écart. "
         f"C'est une association observée dans cet échantillon, pas une cause.{precision}"
     )
 
 
-def _constat_correlation(resultat, quantite, lecture_positive, lecture_negative, couples):
+def _constat_correlation(
+    resultat: dict[str, Any],
+    quantite: str,
+    lecture_positive: str,
+    lecture_negative: str,
+    couples: str,
+) -> str:
     """Écrit le constat d'une corrélation de Spearman avec la satisfaction globale (voir _correlation_avec_satisfaction).
 
     quantite : la mesure comparée, avec son article ; lecture_positive et lecture_negative : le sens de la relation, en une
@@ -1523,7 +1547,7 @@ def _constat_correlation(resultat, quantite, lecture_positive, lecture_negative,
     if pd.isna(resultat["rho"]):
         return (
             f"La corrélation entre la satisfaction globale et {quantite} n'est pas calculable "
-            f"({_accord(resultat['n'], 'soumission')} avec {couples})."
+            f"({_accord(resultat['n'], 'observation')} avec {couples})."
         )
 
     if resultat["rho"] > 0:
@@ -1536,12 +1560,12 @@ def _constat_correlation(resultat, quantite, lecture_positive, lecture_negative,
     return (
         f"La corrélation de Spearman entre la satisfaction globale et {quantite} est de "
         f"{formater_decimal(resultat['rho'], 2)} ({resultat['qualification']}, {resultat['sens']}), "
-        f"sur {_accord(resultat['n'], 'soumission')} : {sens}. "
+        f"sur {_accord(resultat['n'], 'observation')} : {sens}. "
         "C'est une association observée, pas une cause, et la qualification repose sur des seuils indicatifs."
     )
 
 
-def constat_variables_numeriques(soumissions):
+def constat_variables_numeriques(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur la variable numérique (hors notes) dont la distribution est la plus asymétrique."""
     tableau = statistiques_numeriques(soumissions).loc[VARIABLES_NUMERIQUES_HORS_NOTES].dropna(subset=["asymetrie"])
 
@@ -1562,7 +1586,7 @@ def constat_variables_numeriques(soumissions):
     return phrase
 
 
-def constat_satisfaction(soumissions):
+def constat_satisfaction(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur la répartition de la satisfaction globale : niveaux et notes les moins fréquentes."""
     repartition = repartition_satisfaction_globale(soumissions)
     indicateurs = indicateurs_satisfaction_globale(soumissions)
@@ -1577,14 +1601,14 @@ def constat_satisfaction(soumissions):
     niveaux = _phrase_niveaux("satisfaction", indicateurs["part_elevee"], indicateurs["part_faible_a_moderee"])
 
     return (
-        f"Sur {_accord(total, 'soumission')}, {niveaux}. "
-        f"Les deux notes les moins fréquentes sont la note {note_a} ({_accord(effectif_a, 'soumission')}) et la note "
-        f"{note_b} ({_accord(effectif_b, 'soumission')}) : ensemble, {formater_pourcentage((effectif_a + effectif_b) / total)} "
-        "des soumissions."
+        f"Sur {_accord(total, 'observation')}, {niveaux}. "
+        f"Les deux notes les moins fréquentes sont la note {note_a} ({_accord(effectif_a, 'observation')}) et la note "
+        f"{note_b} ({_accord(effectif_b, 'observation')}) : ensemble, {formater_pourcentage((effectif_a + effectif_b) / total)} "
+        "des observations."
     )
 
 
-def constat_correlation_criteres(soumissions):
+def constat_correlation_criteres(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur le lien entre la satisfaction globale et la moyenne des neuf critères."""
     return _constat_correlation(
         correlation_satisfaction_moyenne_criteres(soumissions),
@@ -1595,7 +1619,7 @@ def constat_correlation_criteres(soumissions):
     )
 
 
-def constat_matrice_criteres(soumissions):
+def constat_matrice_criteres(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur les corrélations de Spearman entre les neuf critères de la grille."""
     resume = resumer_matrice_spearman(matrice_spearman_criteres(soumissions))
 
@@ -1627,22 +1651,22 @@ def constat_matrice_criteres(soumissions):
     )
 
 
-def constat_profils(soumissions):
+def constat_profils(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur l'écart de satisfaction le plus marqué entre groupes de profil comparables."""
     return _constat_plus_grand_ecart(
         satisfaction_selon_profil(soumissions),
         f"Aucune variable de profil n'a deux groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} "
-        "soumissions : aucun écart n'est commenté.",
+        "observations : aucun écart n'est commenté.",
         nommer_groupe=_nommer_groupe_comparaison,
     )
 
 
-def constat_usage(soumissions):
+def constat_usage(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur l'écart de satisfaction le plus marqué entre groupes d'usage comparables."""
     return _constat_plus_grand_ecart(
         satisfaction_selon_usage(soumissions),
         f"Aucune variable d'usage n'a deux groupes d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} "
-        "soumissions : aucun écart n'est commenté.",
+        "observations : aucun écart n'est commenté.",
         nommer_groupe=_nommer_groupe_comparaison,
         precision=(
             " Le nombre de commandes, le nombre de problèmes et la durée d'une session n'ont pas de tranches : "
@@ -1651,7 +1675,7 @@ def constat_usage(soumissions):
     )
 
 
-def constat_service_client(soumissions):
+def constat_service_client(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur la présence d'une note du service client et sur cette note (parmi les seules notes renseignées)."""
     situations = situations_note_service_client(soumissions).set_index("situation")
     nombre = int(situations["effectif"].sum())
@@ -1664,13 +1688,13 @@ def constat_service_client(soumissions):
     niveaux = _phrase_niveaux("satisfaction", indicateurs["part_elevee"], indicateurs["part_faible_a_moderee"])
 
     return (
-        f"{formater_pourcentage(renseignees / nombre)} des soumissions contiennent une note du service client ({renseignees} sur {nombre}). "
-        f"Parmi les soumissions qui contiennent cette note, {niveaux} ; {_phrase_mediane_mode(indicateurs)}. "
+        f"{formater_pourcentage(renseignees / nombre)} des observations contiennent une note du service client ({renseignees} sur {nombre}). "
+        f"Parmi les observations qui contiennent cette note, {niveaux} ; {_phrase_mediane_mode(indicateurs)}. "
         "La question est facultative : une note non renseignée n'est pas comptée comme une mauvaise note."
     )
 
 
-def constat_a_note_assistance(soumissions):
+def constat_a_note_assistance(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur l'écart de satisfaction globale selon que la note du service client est renseignée ou non."""
     groupes = satisfaction_selon_a_note_assistance(soumissions).set_index("modalite")
     sans = groupes.loc[SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE]
@@ -1678,16 +1702,16 @@ def constat_a_note_assistance(soumissions):
 
     if sans["comparable"] == "non" or avec["comparable"] == "non":
         return (
-            f"Au moins un des deux groupes compte moins de {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} soumissions "
-            f"({SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE} : {_accord(int(sans['effectif']), 'soumission')} ; "
-            f"{SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE} : {_accord(int(avec['effectif']), 'soumission')}) : "
+            f"Au moins un des deux groupes compte moins de {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} observations "
+            f"({SITUATION_NOTE_SERVICE_CLIENT_NON_RENSEIGNEE} : {_accord(int(sans['effectif']), 'observation')} ; "
+            f"{SITUATION_NOTE_SERVICE_CLIENT_RENSEIGNEE} : {_accord(int(avec['effectif']), 'observation')}) : "
             "aucun écart de satisfaction globale n'est commenté."
         )
 
     return (
-        f"La satisfaction globale {NIVEAU_ELEVE} concerne {formater_pourcentage(avec['part_elevee'])} des soumissions avec une note "
-        f"du service client renseignée ({_accord(int(avec['effectif']), 'soumission')}) contre {formater_pourcentage(sans['part_elevee'])} "
-        f"des soumissions sans cette note ({_accord(int(sans['effectif']), 'soumission')}), soit "
+        f"La satisfaction globale {NIVEAU_ELEVE} concerne {formater_pourcentage(avec['part_elevee'])} des observations avec une note "
+        f"du service client renseignée ({_accord(int(avec['effectif']), 'observation')}) contre {formater_pourcentage(sans['part_elevee'])} "
+        f"des observations sans cette note ({_accord(int(sans['effectif']), 'observation')}), soit "
         f"{_points(100 * abs(avec['part_elevee'] - sans['part_elevee']))} d'écart ; la médiane de la satisfaction globale est de "
         f"{formater_nombre(avec['mediane'])} avec la note et de {formater_nombre(sans['mediane'])} sans la note. "
         "C'est une association observée dans cet échantillon, pas une cause : les répondants qui ont noté le service client "
@@ -1695,7 +1719,7 @@ def constat_a_note_assistance(soumissions):
     )
 
 
-def constat_intention_reutilisation(soumissions):
+def constat_intention_reutilisation(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur la distribution de l'intention de réutilisation : niveaux, médiane et mode."""
     indicateurs = indicateurs_intention_reutilisation(soumissions)
 
@@ -1705,24 +1729,24 @@ def constat_intention_reutilisation(soumissions):
     niveaux = _phrase_niveaux("intention de réutilisation", indicateurs["part_elevee"], indicateurs["part_faible_a_moderee"])
 
     return (
-        f"Sur {_accord(indicateurs['n'], 'soumission')} avec une note d'intention de réutilisation valide, {niveaux} ; "
+        f"Sur {_accord(indicateurs['n'], 'observation')} avec une note d'intention de réutilisation valide, {niveaux} ; "
         f"{_phrase_mediane_mode(indicateurs)}."
     )
 
 
-def constat_satisfaction_intention(soumissions):
+def constat_satisfaction_intention(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur l'écart de satisfaction globale le plus marqué entre notes d'intention de réutilisation comparables."""
     return _constat_plus_grand_ecart(
         satisfaction_selon_intention(soumissions),
         f"Moins de deux notes d'intention de réutilisation comptent au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} "
-        "soumissions : aucun écart de satisfaction globale n'est commenté.",
+        "observations : aucun écart de satisfaction globale n'est commenté.",
         nommer_variable=lambda variable: "la note de l'intention de réutilisation",
         nommer_groupe=lambda note: f"une intention de {note}",
         precision=" L'intention est mesurée en même temps que la satisfaction globale : elle n'en est pas une cause prouvée.",
     )
 
 
-def constat_correlation_intention(soumissions):
+def constat_correlation_intention(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur le lien entre la satisfaction globale et l'intention de réutilisation."""
     return _constat_correlation(
         correlation_satisfaction_intention_reutilisation(soumissions),
@@ -1733,20 +1757,20 @@ def constat_correlation_intention(soumissions):
     )
 
 
-def constat_commentaires(soumissions):
+def constat_commentaires(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur la participation aux commentaires libres, leurs thèmes les plus repérés et les limites de la détection."""
     situations = situations_commentaires(soumissions).set_index("situation")
     nombre = int(situations["effectif"].sum())
     avec_commentaire = nombre - int(situations.loc[SITUATION_AUCUN, "effectif"])
 
     if avec_commentaire == 0:
-        return "Aucune soumission ne contient de commentaire libre."
+        return "Aucune observation ne contient de commentaire libre."
 
     par_question = commentaires_par_question(soumissions).set_index("variable")
     themes = themes_commentaires(soumissions).set_index("theme")
     sans_theme = commentaires_sans_theme(soumissions).set_index("variable")
     phrases = [
-        f"{formater_pourcentage(avec_commentaire / nombre)} des soumissions contiennent au moins un commentaire "
+        f"{formater_pourcentage(avec_commentaire / nombre)} des observations contiennent au moins un commentaire "
         f"({avec_commentaire} sur {nombre})."
     ]
 
@@ -1793,12 +1817,12 @@ def constat_commentaires(soumissions):
     return " ".join(phrases)
 
 
-def constat_themes_satisfaction(soumissions):
+def constat_themes_satisfaction(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur l'écart de satisfaction globale le plus marqué entre commentaires où un thème est repéré ou non."""
     return _constat_plus_grand_ecart(
         satisfaction_selon_theme(soumissions),
         f"Aucun thème n'a deux groupes (repéré, non repéré) d'au moins {EFFECTIF_MINIMAL_COMPARAISON_GROUPES} "
-        "soumissions : aucun écart de satisfaction globale n'est commenté.",
+        "observations : aucun écart de satisfaction globale n'est commenté.",
         nommer_variable=lambda variable: f"le thème {variable}",
         nommer_groupe=lambda groupe: (
             "les commentaires où le thème est repéré" if groupe == GROUPE_THEME_REPERE else "les commentaires où il ne l'est pas"
@@ -1810,12 +1834,12 @@ def constat_themes_satisfaction(soumissions):
     )
 
 
-def _jours(valeur):
+def _jours(valeur: float) -> str:
     """Écrit un nombre de jours, au singulier sous 2 (« 1 jour », « 1,5 jour », « 21 jours »), pour les constats."""
     return f"{formater_nombre(valeur)} jour{'s' if abs(valeur) >= 2 else ''}"
 
 
-def constat_recence(soumissions):
+def constat_recence(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur la récence de la dernière commande : valeurs centrales, valeurs extrêmes, dates écartées et lien avec la satisfaction globale."""
     indicateurs = indicateurs_recence(soumissions)
 
@@ -1832,10 +1856,10 @@ def constat_recence(soumissions):
     else:
         extremes = f"aucune récence ne dépasse {_jours(indicateurs['seuil_valeurs_extremes'])} (valeurs extrêmes au sens de Q3 + 1,5 fois l'écart interquartile)"
 
-    ecartees = f"{_accord(indicateurs['manquantes'], 'soumission')} sans récence calculable (une des deux dates manque)"
+    ecartees = f"{_accord(indicateurs['manquantes'], 'observation')} sans récence calculable (une des deux dates manque)"
     if indicateurs["posterieures"] > 0:
         ecartees += (
-            f" et {_accord(indicateurs['posterieures'], 'soumission')} dont la dernière commande est postérieure à la soumission, "
+            f" et {_accord(indicateurs['posterieures'], 'observation')} dont la dernière commande est postérieure à la soumission, "
             f"écartée{'s' if indicateurs['posterieures'] > 1 else ''}"
         )
 
@@ -1848,13 +1872,13 @@ def constat_recence(soumissions):
     )
 
     return (
-        f"Sur {_accord(indicateurs['n'], 'soumission')} avec une récence calculable, la dernière commande date de "
+        f"Sur {_accord(indicateurs['n'], 'observation')} avec une récence calculable, la dernière commande date de "
         f"{_jours(indicateurs['mediane'])} en médiane avant la soumission du questionnaire (moitié centrale de {_jours(indicateurs['q1'])} à "
         f"{_jours(indicateurs['q3'])}, maximum {_jours(indicateurs['maximum'])}) ; {extremes} ; {ecartees}. {correlation}"
     )
 
 
-def constat_relation_variables_candidates(soumissions):
+def constat_relation_variables_candidates(soumissions: pd.DataFrame) -> str:
     """Écrit un constat sur la relation des variables candidates avec la satisfaction globale : plus forte corrélation et plus grand écart."""
     tableau = relation_variables_candidates(soumissions)
     spearman = tableau[tableau["mesure"] == MESURE_SPEARMAN]
@@ -1884,7 +1908,7 @@ def constat_relation_variables_candidates(soumissions):
     if avec_ecart.empty:
         phrases.append(
             f"Aucune des {len(ecarts)} variables mesurées par un écart entre groupes n'a deux groupes d'au moins "
-            f"{EFFECTIF_MINIMAL_COMPARAISON_GROUPES} soumissions : aucun écart n'est commenté."
+            f"{EFFECTIF_MINIMAL_COMPARAISON_GROUPES} observations : aucun écart n'est commenté."
         )
     else:
         plus_grand = avec_ecart.loc[avec_ecart["ecart_part_elevee"].idxmax()]
@@ -1904,7 +1928,7 @@ def constat_relation_variables_candidates(soumissions):
     return " ".join(phrases)
 
 
-def rediger_constats(soumissions):
+def rediger_constats(soumissions: pd.DataFrame) -> dict[str, str]:
     """Écrit les constats de l'analyse descriptive, une phrase par rubrique, uniquement à partir des résultats calculés."""
     return {
         "Variables numériques": constat_variables_numeriques(soumissions),

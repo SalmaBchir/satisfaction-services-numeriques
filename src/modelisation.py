@@ -10,9 +10,12 @@ Les modèles retenus s'enregistrent avec tout ce qu'il faut pour les recharger (
 """
 
 import importlib.metadata
+import logging
 import platform
 import time
 import warnings
+from pathlib import Path
+from typing import Any, Self
 
 import joblib
 import numpy as np
@@ -56,13 +59,15 @@ from src.config import (
 )
 from src.preparation_ml import construire_preparation
 
+logger = logging.getLogger(__name__)
+
 # mord (0.7) transmet à scipy l'option « disp », qui commande l'affichage de la progression de l'optimiseur (paramètre verbose de
 # mord, 0 par défaut). Scipy 1.18 ne la connaît plus et le signale à chaque ajustement : « Unknown solver options: disp ». Elle
 # n'a aucun effet sur le résultat (mêmes coefficients, seuils et prédictions avec ou sans elle) : seul ce message est masqué, les
 # autres avertissements restent visibles.
 
 
-def masquer_avertissement_mord():
+def masquer_avertissement_mord() -> None:
     """Masque « Unknown solver options: disp » (appelée à l'import ; pytest remet à zéro les filtres, les tests la rappellent)."""
     warnings.filterwarnings("ignore", message=r"Unknown solver options: disp$", category=OptimizeWarning)
 
@@ -93,33 +98,33 @@ REGLAGES_VALIDATION = ("nb_plis", "nb_repetitions", "stratifie")
 class NoteEntiere(RegressorMixin, BaseEstimator):
     """Rend entière, et bornée à l'échelle de 1 à 5, la prédiction d'un modèle de régression."""
 
-    def __init__(self, regresseur):
+    def __init__(self, regresseur: Any) -> None:
         self.regresseur = regresseur
 
-    def fit(self, X, y):
+    def fit(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray | list[Any]) -> Self:
         self.regresseur_ = clone(self.regresseur).fit(X, y)
         return self
 
-    def predict(self, X):
+    def predict(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         # Arrondi à l'entier le plus proche, 0,5 vers le haut.
         notes = np.floor(self.regresseur_.predict(X) + 0.5)
         return np.clip(notes, ECHELLE_MIN, ECHELLE_MAX).astype(int)
 
 
-def _verifier_tache(tache):
+def _verifier_tache(tache: str) -> None:
     if tache not in CIBLES:
         raise ValueError(f"Tâche inconnue : {tache!r} (attendue : {' ou '.join(CIBLES)}).")
 
 
 def construire_modeles(
-    tache,
-    variables,
-    encodage,
-    penalite=PENALITE,
-    profondeur=PROFONDEUR_FORET,
-    nb_arbres=NB_ARBRES,
-    nb_plis_reglage=NB_PLIS_REGLAGE,
-):
+    tache: str,
+    variables: list[str],
+    encodage: str,
+    penalite: float | list[float] = PENALITE,
+    profondeur: int | list[int | None] | None = PROFONDEUR_FORET,
+    nb_arbres: int = NB_ARBRES,
+    nb_plis_reglage: int = NB_PLIS_REGLAGE,
+) -> dict[str, Any]:
     """Construit, non ajustés, les modèles d'une tâche : nom du modèle -> modèle.
 
     variables : variables d'entrée (scénario A, B ou C) ; encodage : « ordinal » ou « one_hot ».
@@ -133,7 +138,7 @@ def construire_modeles(
     """
     _verifier_tache(tache)
 
-    def construire(modele, hyperparametre, valeur):
+    def construire(modele: Any, hyperparametre: str, valeur: Any) -> Pipeline | GridSearchCV:
         preparation = construire_preparation(variables, encodage)
         if not isinstance(valeur, list):
             return Pipeline([("preparation", preparation), ("modele", modele.set_params(**{hyperparametre: valeur}))])
@@ -172,7 +177,11 @@ def construire_modeles(
 # 2. MÉTRIQUES
 # ----------------------------------------------------------------------------------------
 
-def calculer_metriques(tache, valeurs_reelles, valeurs_predites):
+def calculer_metriques(
+    tache: str,
+    valeurs_reelles: pd.Series | np.ndarray | list[Any],
+    valeurs_predites: pd.Series | np.ndarray | list[Any],
+) -> dict[str, float]:
     """Calcule les métriques d'une tâche.
 
     Note de 1 à 5 : MAE (elle choisit) et RMSE. Satisfaction élevée : exactitude équilibrée (elle choisit), exactitude,
@@ -200,7 +209,12 @@ def calculer_metriques(tache, valeurs_reelles, valeurs_predites):
 # 3. VALIDATION CROISÉE ET ÉVALUATION SUR LE JEU DE TEST
 # ----------------------------------------------------------------------------------------
 
-def decouper_en_plis(apprentissage, nb_plis, repetition, stratifie=True):
+def decouper_en_plis(
+    apprentissage: pd.DataFrame,
+    nb_plis: int,
+    repetition: int,
+    stratifie: bool = True,
+) -> list[tuple[np.ndarray, np.ndarray]]:
     """Répartit les observations d'apprentissage en plis, pour une répétition de la validation croisée.
 
     Les plis sont stratifiés sur la note de satisfaction globale (1 à 5) quand stratifie vaut True, et ne dépendent que de la
@@ -212,15 +226,15 @@ def decouper_en_plis(apprentissage, nb_plis, repetition, stratifie=True):
 
 
 def predire_par_validation_croisee(
-    tache,
-    modele,
-    apprentissage,
-    variables,
-    nb_plis=NB_PLIS_VALIDATION,
-    nb_repetitions=NB_REPETITIONS_VALIDATION,
-    stratifie=True,
-    n_jobs=None,
-):
+    tache: str,
+    modele: Any,
+    apprentissage: pd.DataFrame,
+    variables: list[str],
+    nb_plis: int = NB_PLIS_VALIDATION,
+    nb_repetitions: int = NB_REPETITIONS_VALIDATION,
+    stratifie: bool = True,
+    n_jobs: int | None = None,
+) -> pd.DataFrame:
     """Prédit chaque observation d'apprentissage hors pli, à chaque répétition de la validation croisée.
 
     Les plis sont stratifiés sur la note de satisfaction globale (1 à 5) et ne dépendent que de la graine, du numéro de la
@@ -241,7 +255,7 @@ def predire_par_validation_croisee(
     return pd.DataFrame(predictions, columns=apprentissage.index)
 
 
-def metriques_par_repetition(tache, apprentissage, predictions):
+def metriques_par_repetition(tache: str, apprentissage: pd.DataFrame, predictions: pd.DataFrame) -> pd.DataFrame:
     """Calcule les métriques de chaque répétition, d'après les prédictions de predire_par_validation_croisee.
 
     Les plis d'une répétition sont regroupés : chaque métrique est calculée une fois, sur l'ensemble des prédictions hors pli de la
@@ -252,7 +266,13 @@ def metriques_par_repetition(tache, apprentissage, predictions):
     return pd.DataFrame([calculer_metriques(tache, cible, predictions.loc[repetition]) for repetition in predictions.index])
 
 
-def ajuster_et_evaluer_sur_test(tache, modele, apprentissage, test, variables):
+def ajuster_et_evaluer_sur_test(
+    tache: str,
+    modele: Any,
+    apprentissage: pd.DataFrame,
+    test: pd.DataFrame,
+    variables: list[str],
+) -> tuple[Any, dict[str, float]]:
     """Ajuste une copie du modèle sur tout le jeu d'apprentissage (réglage compris), puis la mesure sur le jeu de test.
 
     À n'appeler qu'une fois par modèle, à la fin, pour le modèle choisi par la validation croisée et sa référence.
@@ -260,6 +280,7 @@ def ajuster_et_evaluer_sur_test(tache, modele, apprentissage, test, variables):
     """
     _verifier_tache(tache)
     cible = CIBLES[tache]
+    logger.info("Évaluation sur le jeu de test (%d observations) : une seule fois par modèle", len(test))
     modele_ajuste = clone(modele).fit(apprentissage[variables], apprentissage[cible])
     return modele_ajuste, calculer_metriques(tache, test[cible], modele_ajuste.predict(test[variables]))
 
@@ -268,7 +289,14 @@ def ajuster_et_evaluer_sur_test(tache, modele, apprentissage, test, variables):
 # 4. COMPARAISON D'ALTERNATIVES DE RÉGLAGE ET DE CONFIGURATIONS
 # ----------------------------------------------------------------------------------------
 
-def _mesurer(tache, modele, apprentissage, variables, n_jobs, **reglages_validation):
+def _mesurer(
+    tache: str,
+    modele: Any,
+    apprentissage: pd.DataFrame,
+    variables: list[str],
+    n_jobs: int | None,
+    **reglages_validation: Any,
+) -> tuple[pd.DataFrame, float, pd.DataFrame, float]:
     """Mesure un modèle par validation croisée répétée : prédictions hors pli, durée, métriques par répétition, erreur-type du critère."""
     debut = time.perf_counter()
     predictions = predire_par_validation_croisee(tache, modele, apprentissage, variables, n_jobs=n_jobs, **reglages_validation)
@@ -281,7 +309,15 @@ def _mesurer(tache, modele, apprentissage, variables, n_jobs, **reglages_validat
     )
 
 
-def comparer_alternatives(tache, nom_modele, alternatives, apprentissage, variables, encodage, n_jobs=None):
+def comparer_alternatives(
+    tache: str,
+    nom_modele: str,
+    alternatives: dict[str, dict[str, Any]],
+    apprentissage: pd.DataFrame,
+    variables: list[str],
+    encodage: str,
+    n_jobs: int | None = None,
+) -> tuple[pd.DataFrame, pd.Series, pd.Series, dict[str, pd.DataFrame]]:
     """Mesure par validation croisée répétée un même modèle, réglé de plusieurs façons (jeu d'apprentissage seul).
 
     alternatives : libellé -> réglages qui remplacent ceux de config.py (noms de REGLAGES_MODELE et REGLAGES_VALIDATION).
@@ -308,7 +344,12 @@ def comparer_alternatives(tache, nom_modele, alternatives, apprentissage, variab
     return pd.concat(metriques, names=["alternative", "repetition"]), pd.Series(durees), pd.Series(incertitudes), toutes_predictions
 
 
-def comparer_configurations(tache, configurations, apprentissage, n_jobs=None):
+def comparer_configurations(
+    tache: str,
+    configurations: dict[str, tuple[str, list[str], str]],
+    apprentissage: pd.DataFrame,
+    n_jobs: int | None = None,
+) -> tuple[pd.DataFrame, pd.Series, pd.Series, dict[str, pd.DataFrame]]:
     """Mesure par validation croisée répétée plusieurs configurations (modèle, variables d'entrée, encodage) à réglages fixes.
 
     configurations : libellé -> (nom du modèle de construire_modeles, variables d'entrée, encodage). Les réglages sont ceux de
@@ -336,7 +377,14 @@ VERDICT_MOINS_BONNE = "Moins bonne que la configuration retenue"
 VERDICT_NON_CONCLUANT = "Écart non concluant par rapport à la configuration retenue"
 
 
-def resumer_alternatives(tache, apprentissage, metriques, durees, predictions, retenue):
+def resumer_alternatives(
+    tache: str,
+    apprentissage: pd.DataFrame,
+    metriques: pd.DataFrame,
+    durees: pd.Series,
+    predictions: dict[str, pd.DataFrame],
+    retenue: str,
+) -> pd.DataFrame:
     """Résume comparer_alternatives : une ligne par alternative, d'après le critère de choix de la tâche.
 
     La ligne de la configuration « retenue » vient en premier, suivie des autres alternatives dans l'ordre où elles ont été données.
@@ -379,7 +427,14 @@ def resumer_alternatives(tache, apprentissage, metriques, durees, predictions, r
     return resume.loc[[retenue, *(libelle for libelle in resume.index if libelle != retenue)]]
 
 
-def choisir_configuration(tache, apprentissage, metriques, durees, predictions, candidats):
+def choisir_configuration(
+    tache: str,
+    apprentissage: pd.DataFrame,
+    metriques: pd.DataFrame,
+    durees: pd.Series,
+    predictions: dict[str, pd.DataFrame],
+    candidats: list[str],
+) -> tuple[str, pd.DataFrame]:
     """Choisit une configuration parmi les candidats, par la règle fixée avant les essais (resumer_alternatives).
 
     candidats : libellés des configurations éligibles, du plus simple au plus complexe. Les autres configurations mesurées (la
@@ -402,7 +457,7 @@ def choisir_configuration(tache, apprentissage, metriques, durees, predictions, 
         retenue = max(meilleures, key=lambda candidat: moyennes[candidat])
 
 
-def resumer_test(tache, test, predictions, retenue):
+def resumer_test(tache: str, test: pd.DataFrame, predictions: dict[str, pd.Series], retenue: str) -> pd.DataFrame:
     """Compare sur le jeu de test le modèle retenu et sa référence, par la règle de resumer_alternatives (une seule « répétition »).
 
     predictions : libellé -> prédictions du jeu de test (série indexée comme test), pour le modèle « retenu » et la référence.
@@ -425,7 +480,7 @@ def resumer_test(tache, test, predictions, retenue):
     return resume.drop(columns=["ecart_type", "duree"])
 
 
-def matrice_de_confusion_moyenne(tache, apprentissage, predictions):
+def matrice_de_confusion_moyenne(tache: str, apprentissage: pd.DataFrame, predictions: pd.DataFrame) -> pd.DataFrame:
     """Matrice de confusion moyenne sur les répétitions de la validation croisée : effectifs moyens (réel en ligne, prédit en colonne).
 
     Chaque répétition donne une matrice, sur les prédictions hors pli de ses 350 observations ; les répétitions ne sont pas cumulées,
@@ -446,7 +501,7 @@ def matrice_de_confusion_moyenne(tache, apprentissage, predictions):
 LIGNE_MACRO = "Moyenne macro"
 
 
-def niveau_deduit(notes):
+def niveau_deduit(notes: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFrame:
     """Niveau de satisfaction déduit d'une note : 1 (élevée) si la note est au moins SEUIL_SATISFACTION, 0 (faible à modérée) sinon.
 
     C'est la règle de la variable satisfaction_elevee, appliquée à une note prédite : ni nouveau modèle, ni réglage du seuil.
@@ -455,7 +510,11 @@ def niveau_deduit(notes):
     return (notes >= SEUIL_SATISFACTION).astype(int)
 
 
-def metriques_par_classe(classes, valeurs_reelles, predictions):
+def metriques_par_classe(
+    classes: list[int],
+    valeurs_reelles: pd.Series | np.ndarray | list[Any],
+    predictions: pd.DataFrame,
+) -> pd.DataFrame:
     """Effectif, précision, rappel et F1 de chaque classe, moyens sur les répétitions, puis leur moyenne macro (ligne LIGNE_MACRO).
 
     predictions : une ligne par répétition (une seule pour le jeu de test) et une colonne par observation, comme
@@ -476,7 +535,7 @@ def metriques_par_classe(classes, valeurs_reelles, predictions):
     return moyennes
 
 
-def resultats_par_soumission(tache, apprentissage, predictions):
+def resultats_par_soumission(tache: str, apprentissage: pd.DataFrame, predictions: pd.DataFrame) -> pd.Series:
     """Résultat de chaque observation pour le critère de choix, moyenné sur les répétitions (une valeur par observation).
 
     Note : erreur absolue de la prédiction (plus petite = meilleure). Satisfaction élevée : part des répétitions où la prédiction
@@ -489,7 +548,7 @@ def resultats_par_soumission(tache, apprentissage, predictions):
     return predictions.eq(cible, axis=1).mean()
 
 
-def incertitude_du_gain(tache, apprentissage, gains):
+def incertitude_du_gain(tache: str, apprentissage: pd.DataFrame, gains: pd.Series) -> float:
     """Erreur-type du gain d'une alternative sur la référence, d'après ses gains observation par observation (comparaison appariée).
 
     gains : un gain par observation (positif quand l'alternative fait mieux), de resultats_par_soumission.
@@ -506,7 +565,7 @@ def incertitude_du_gain(tache, apprentissage, gains):
     return float(np.sqrt(sum(gains[cible == classe].var() / (cible == classe).sum() for classe in (0, 1))) / 2)
 
 
-def incertitude_sur_les_soumissions(tache, apprentissage, predictions):
+def incertitude_sur_les_soumissions(tache: str, apprentissage: pd.DataFrame, predictions: pd.DataFrame) -> float:
     """Erreur-type du critère de choix d'une alternative, due au nombre limité d'observations (moyenne des répétitions).
 
     Note : écart-type des erreurs absolues divisé par la racine du nombre d'observations (erreur-type d'une moyenne).
@@ -535,7 +594,14 @@ def incertitude_sur_les_soumissions(tache, apprentissage, predictions):
     return float(np.mean(erreurs_types))
 
 
-def scores_par_valeur(tache, nom_modele, apprentissage, variables, encodage, **reglages):
+def scores_par_valeur(
+    tache: str,
+    nom_modele: str,
+    apprentissage: pd.DataFrame,
+    variables: list[str],
+    encodage: str,
+    **reglages: Any,
+) -> pd.Series:
     """Critère de choix de chaque valeur de l'hyperparamètre réglé, mesuré par le réglage sur tout le jeu d'apprentissage.
 
     reglages : ceux de construire_modeles, dont une liste de valeurs pour la pénalité ou la profondeur du modèle. Renvoie une
@@ -556,15 +622,27 @@ def scores_par_valeur(tache, nom_modele, apprentissage, variables, encodage, **r
 # 5. SURAPPRENTISSAGE
 # ----------------------------------------------------------------------------------------
 
-def _predire_un_pli(modele, entrees, cible, entrainement, validation):
+def _predire_un_pli(
+    modele: Any,
+    entrees: pd.DataFrame,
+    cible: pd.Series,
+    entrainement: np.ndarray,
+    validation: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
     """Ajuste une copie du modèle sur les observations d'entraînement d'un pli ; prédit ces observations, puis celles du pli."""
     modele_du_pli = clone(modele).fit(entrees.iloc[entrainement], cible.iloc[entrainement])
     return modele_du_pli.predict(entrees.iloc[entrainement]), modele_du_pli.predict(entrees.iloc[validation])
 
 
 def mesurer_surapprentissage(
-    tache, modele, apprentissage, variables, nb_plis=NB_PLIS_VALIDATION, nb_repetitions=NB_REPETITIONS_VALIDATION, n_jobs=None
-):
+    tache: str,
+    modele: Any,
+    apprentissage: pd.DataFrame,
+    variables: list[str],
+    nb_plis: int = NB_PLIS_VALIDATION,
+    nb_repetitions: int = NB_REPETITIONS_VALIDATION,
+    n_jobs: int | None = None,
+) -> pd.DataFrame:
     """Mesure le critère de choix d'un modèle sur les observations d'entraînement et sur celles de validation, à chaque répétition.
 
     Mêmes plis que predire_par_validation_croisee. Pour chaque pli, le modèle est ajusté sur les plis d'entraînement, puis prédit
@@ -608,7 +686,12 @@ VERDICT_SANS_AMELIORATION = "Pas d'amélioration nette par rapport à la référ
 VERDICT_SANS_SIGNE = "Pas de signe net de surapprentissage"
 
 
-def resumer_surapprentissage(tache, mesures, incertitudes, reference):
+def resumer_surapprentissage(
+    tache: str,
+    mesures: dict[str, pd.DataFrame],
+    incertitudes: dict[str, float] | pd.Series,
+    reference: str,
+) -> pd.DataFrame:
     """Résume mesurer_surapprentissage : une ligne par modèle, la « référence » en premier.
 
     mesures : libellé -> tableau de mesurer_surapprentissage ; incertitudes : libellé -> erreur-type du critère de validation du
@@ -618,7 +701,7 @@ def resumer_surapprentissage(tache, mesures, incertitudes, reference):
     Lecture, règle fixée avant le calcul : VERDICT_SURAPPRENTISSAGE si l'écart dépasse la marge (l'entraînement fait nettement
     mieux que la validation) ; sinon VERDICT_SANS_AMELIORATION si, sur l'entraînement, le modèle ne fait pas mieux que la référence de plus
     que la marge ; sinon VERDICT_SANS_SIGNE. La référence reçoit VERDICT_REFERENCE. Cette fonction ne fait que lire les résultats : la décision
-    d'écarter une configuration qui présente un signe de surapprentissage est prise dans le notebook, après l'examen initial des résultats.
+    d'écarter une configuration qui présente un signe de surapprentissage est prise dans le notebook.
     """
     _verifier_tache(tache)
     _, signe = METRIQUES_CHOIX[tache]
@@ -648,8 +731,15 @@ def resumer_surapprentissage(tache, mesures, incertitudes, reference):
 # ----------------------------------------------------------------------------------------
 
 def controler_cible_permutee(
-    tache, modele, reference, apprentissage, variables, nb_permutations=NB_PERMUTATIONS_CIBLE, graine=GRAINE_CIBLE_PERMUTEE, n_jobs=None
-):
+    tache: str,
+    modele: Any,
+    reference: Any,
+    apprentissage: pd.DataFrame,
+    variables: list[str],
+    nb_permutations: int = NB_PERMUTATIONS_CIBLE,
+    graine: int = GRAINE_CIBLE_PERMUTEE,
+    n_jobs: int | None = None,
+) -> pd.DataFrame:
     """Évalue un modèle et sa référence quand la cible est réattribuée au hasard : un contrôle de la procédure d'évaluation.
 
     À chaque permutation, la note de satisfaction globale et le niveau de satisfaction des observations d'apprentissage sont
@@ -681,7 +771,7 @@ def controler_cible_permutee(
     return pd.DataFrame(mesures).rename_axis("permutation")
 
 
-def resumer_cible_permutee(tache, critere_reel, mesures):
+def resumer_cible_permutee(tache: str, critere_reel: float, mesures: pd.DataFrame) -> dict[str, float]:
     """Résume controler_cible_permutee : le critère réel du modèle comparé à celui des cibles mélangées.
 
     critere_reel : critère de choix du modèle sur la vraie cible (moyenne de la validation croisée répétée). Renvoie le nombre de
@@ -713,7 +803,16 @@ def resumer_cible_permutee(tache, critere_reel, mesures):
 BIBLIOTHEQUES_ENREGISTREES = ("scikit-learn", "mord", "pandas", "numpy", "joblib")
 
 
-def enregistrer_modele(fichier, tache, nom_modele, scenario, encodage, variables, modele_ajuste, metriques_test):
+def enregistrer_modele(
+    fichier: Path,
+    tache: str,
+    nom_modele: str,
+    scenario: str,
+    encodage: str,
+    variables: list[str],
+    modele_ajuste: Any,
+    metriques_test: dict[str, float],
+) -> None:
     """Enregistre un modèle ajusté (joblib) avec ce qu'il faut pour le recharger, l'utiliser et savoir d'où il vient.
 
     Le fichier contient un dictionnaire : l'objectif de prédiction, le nom du modèle, le scénario et l'encodage, les variables d'entrée
@@ -743,10 +842,12 @@ def enregistrer_modele(fichier, tache, nom_modele, scenario, encodage, variables
     }
     fichier.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(contenu, fichier)
+    logger.info("Modèle « %s » enregistré dans %s", nom_modele, fichier)
 
 
-def charger_modele(fichier):
+def charger_modele(fichier: Path) -> dict[str, Any]:
     """Recharge un fichier de enregistrer_modele : le dictionnaire enregistré (clés : voir enregistrer_modele)."""
     if not fichier.exists():
         raise FileNotFoundError(f"Modèle introuvable : {fichier}. Il est enregistré par le notebook 06 (modélisation).")
+    logger.info("Modèle rechargé depuis %s", fichier)
     return joblib.load(fichier)

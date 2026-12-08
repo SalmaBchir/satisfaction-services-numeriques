@@ -229,6 +229,17 @@ def test_note_de_la_reference():
     assert f"toujours la note {generer_figures.NOTE_DE_LA_REFERENCE}" in lire_readme(), "Le README doit dire quelle note la référence prédit."
 
 
+def test_schema_de_la_chaine_de_traitement(tmp_path):
+    """chaine_de_traitement.png est tracé avec les nombres des sources : questionnaire, CSV anonymisé et notebook 07 ; le tracé produit un PNG."""
+    valeurs = generer_figures.valeurs_de_la_chaine()
+    assert valeurs["nb_apprentissage"] + valeurs["nb_test"] == valeurs["nb_conservees"] <= valeurs["nb_lues"], valeurs
+    assert valeurs["nb_questions"] >= 10 and valeurs["nb_variables"] >= 1, valeurs
+    assert valeurs["modele"] == "LogisticAT" and valeurs["scenario"] == "B", "Le schéma doit citer le modèle retenu (notebook 07)."
+    fichier = tmp_path / "chaine.png"
+    generer_figures.tracer_chaine_de_traitement(valeurs, fichier)
+    assert fichier.read_bytes()[:8] == SIGNATURE_PNG
+
+
 def test_probabilites_de_l_exemple():
     """Les probabilités de probabilites_cinq_notes.png : somme à 1 ; la note prédite est la première dont la probabilité cumulée atteint 50 %."""
     from src.config import FICHIER_MODELE_NOTE, FICHIER_REFERENCE_EXPLICATION

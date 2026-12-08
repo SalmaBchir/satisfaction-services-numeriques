@@ -1,0 +1,2 @@
+﻿Modèle;Scénario;Encodage;Variables d'entrée;Observations d'apprentissage;Observations de test;MAE sur les 150 observations de test
+LogisticAT;B;ordinal;22;350;150;0,620

@@ -9,6 +9,9 @@ Le nettoyage retire le moins possible d'observations : une valeur contradictoire
 plutôt que corrigée, et seul un doublon probable est retiré. Chaque modification est notée dans un journal.
 """
 
+import logging
+from typing import Any
+
 import pandas as pd
 
 from src.config import (
@@ -46,6 +49,8 @@ from src.exploration_initiale import (
     trouver_elements_personnels,
 )
 
+logger = logging.getLogger(__name__)
+
 
 # Actions notées dans le journal
 ACTION_RETRAIT = "retrait"
@@ -59,7 +64,7 @@ REGLE_DONNEES_PERSONNELLES = "donnees_personnelles"
 COLONNES_JOURNAL = ["regle", "index", "colonne", "avant", "apres", "action"]
 
 # Textes du journal : jamais le contenu d'une donnée personnelle
-COLONNE_SOUMISSION_ENTIERE = "(soumission entière)"
+COLONNE_SOUMISSION_ENTIERE = "(observation entière)"
 TEXTE_VALEUR_MANQUANTE = "manquante"
 TEXTE_ELEMENT_MASQUE = "élément masqué"
 TEXTE_MASQUE = "[supprimé]"
@@ -89,7 +94,7 @@ DECISIONS_NETTOYAGE = {
         "decision": "Conservation en l'état",
         "justification": (
             "Une valeur inhabituelle n'est pas forcément fausse.\n"
-            "Retirer ces soumissions appauvrirait un échantillon déjà petit."
+            "Retirer ces observations appauvrirait un échantillon déjà petit."
         ),
     },
     "derniere_commande_apres_la_soumission": {
@@ -129,7 +134,7 @@ DECISIONS_NETTOYAGE = {
         "decision": "Conservation en l'état",
         "justification": (
             "Les deux réponses peuvent être sincères :\n on peut être peu satisfait et vouloir "
-            "quand même réutiliser le service. Retirer ces soumissions appauvrirait un échantillon déjà petit."
+            "quand même réutiliser le service. Retirer ces observations appauvrirait un échantillon déjà petit."
         ),
     },
     "grille_uniforme": {
@@ -142,9 +147,9 @@ DECISIONS_NETTOYAGE = {
     },
     REGLE_DOUBLON_PROBABLE: {
         "point": POINT_DOUBLON_PROBABLE,
-        "decision": "Conservation de la première soumission et retrait de la seconde",
+        "decision": "Conservation de la première observation et retrait de la seconde",
         "justification": (
-            "Deux soumissions identiques, commentaires compris, apportent deux fois la même information.\n "
+            "Deux observations identiques, commentaires compris, apportent deux fois la même information.\n "
             "Les garder toutes les deux risquerait de placer une copie dans les données d'entraînement "
             "et l'autre dans les données de test."
         ),
@@ -164,19 +169,19 @@ DECISIONS_NETTOYAGE = {
 # OUTILS INTERNES
 # ----------------------------------------------------------------------------------------
 
-def _texte_valeur(valeur):
+def _texte_valeur(valeur: Any) -> str:
     """Écrit une valeur du DataFrame sous forme de texte, pour le journal."""
     if isinstance(valeur, pd.Timestamp):
         return valeur.strftime(FORMAT_DATE)
     return str(valeur)
 
 
-def _ligne_journal(regle, index, colonne, avant, apres, action):
+def _ligne_journal(regle: str, index: Any, colonne: str, avant: str, apres: str, action: str) -> dict[str, Any]:
     """Fabrique une ligne du journal des modifications."""
     return dict(zip(COLONNES_JOURNAL, (regle, index, colonne, avant, apres, action), strict=True))
 
 
-def _masquer_elements_personnels(texte):
+def _masquer_elements_personnels(texte: str) -> tuple[str, int]:
     """Remplace par « [supprimé] » les données personnelles d'un commentaire et en donne le nombre."""
     elements = trouver_elements_personnels(texte)
 
@@ -189,7 +194,7 @@ def _masquer_elements_personnels(texte):
     return nouveau_texte + texte[position:], len(elements)
 
 
-def _lister_valeurs_non_traitables(soumissions):
+def _lister_valeurs_non_traitables(soumissions: pd.DataFrame) -> dict[str, list[Any]]:
     """Repère les observations concernées par des valeurs pour lesquelles le nettoyage n'a aucune règle.
 
     Une date non convertible est une valeur manquante (NaT) dans le DataFrame : elle est comptée avec les manquantes.
@@ -205,10 +210,10 @@ def _lister_valeurs_non_traitables(soumissions):
     }
 
 
-def _exiger_donnees_traitables(points):
+def _exiger_donnees_traitables(points: dict[str, list[Any]]) -> None:
     """Arrête le nettoyage si le DataFrame contient des valeurs pour lesquelles aucune règle n'est prévue."""
     problemes = [
-        f"- {len(points[cle])} soumission(s) : {POINTS_SANS_REGLE[cle]}"
+        f"- {len(points[cle])} observation(s) : {POINTS_SANS_REGLE[cle]}"
         for cle in POINTS_SANS_REGLE
         if points[cle]
     ]
@@ -220,7 +225,7 @@ def _exiger_donnees_traitables(points):
         )
 
 
-def _compter_notes(soumissions):
+def _compter_notes(soumissions: pd.DataFrame) -> pd.Series:
     """Compte les observations de chaque note de satisfaction globale, de 1 à 5."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     notes = numeriques[COLONNE_CIBLE].dropna().astype(int)
@@ -229,7 +234,7 @@ def _compter_notes(soumissions):
     return notes.value_counts().reindex(echelle, fill_value=0)
 
 
-def _compter_niveaux_satisfaction(notes):
+def _compter_niveaux_satisfaction(notes: pd.Series) -> pd.Series:
     """Regroupe les notes de satisfaction globale en deux niveaux : élevée (note au moins égale au seuil) ou faible à modérée."""
     elevee = int(notes[notes.index >= SEUIL_SATISFACTION].sum())
 
@@ -240,7 +245,7 @@ def _compter_niveaux_satisfaction(notes):
 # 1. REPÉRAGE DES POINTS À TRAITER
 # ----------------------------------------------------------------------------------------
 
-def reperer_points(soumissions):
+def reperer_points(soumissions: pd.DataFrame) -> dict[str, list[Any]]:
     """Repère, dans le DataFrame reçu, les observations concernées par chaque point du nettoyage.
 
     Les dates doivent avoir été converties au préalable. Les index sont ceux du DataFrame reçu.
@@ -259,7 +264,7 @@ def reperer_points(soumissions):
     }
 
 
-def resumer_decisions(soumissions):
+def resumer_decisions(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Présente chaque point traité par le nettoyage avec la décision prise, sa justification et le nombre d'observations concernées."""
     points = reperer_points(soumissions)
 
@@ -268,19 +273,19 @@ def resumer_decisions(soumissions):
             "Point concerné": [DECISIONS_NETTOYAGE[cle]["point"] for cle in DECISIONS_NETTOYAGE],
             "Décision de nettoyage": [DECISIONS_NETTOYAGE[cle]["decision"] for cle in DECISIONS_NETTOYAGE],
             "Justification": [DECISIONS_NETTOYAGE[cle]["justification"] for cle in DECISIONS_NETTOYAGE],
-            "Nombre de soumissions concernées": [len(points[cle]) for cle in DECISIONS_NETTOYAGE],
+            "Nombre d'observations concernées": [len(points[cle]) for cle in DECISIONS_NETTOYAGE],
         }
     )
 
 
-def resumer_points_sans_regle(soumissions):
+def resumer_points_sans_regle(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Présente les points pour lesquels le nettoyage n'a aucune règle, avec le nombre d'observations concernées."""
     points = reperer_points(soumissions)
 
     return pd.DataFrame(
         {
             "Point concerné": list(POINTS_SANS_REGLE.values()),
-            "Nombre de soumissions concernées": [len(points[cle]) for cle in POINTS_SANS_REGLE],
+            "Nombre d'observations concernées": [len(points[cle]) for cle in POINTS_SANS_REGLE],
         }
     )
 
@@ -289,7 +294,7 @@ def resumer_points_sans_regle(soumissions):
 # 2. APPLICATION DES RÈGLES
 # ----------------------------------------------------------------------------------------
 
-def nettoyer_soumissions(soumissions):
+def nettoyer_soumissions(soumissions: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Applique les règles de nettoyage et renvoie le DataFrame nettoyé et le journal des modifications.
 
     Les dates doivent avoir été converties au préalable. Les index du DataFrame reçu sont conservés.
@@ -335,6 +340,7 @@ def nettoyer_soumissions(soumissions):
                 for _ in range(nombre)
             )
 
+    logger.info("Nettoyage : %d observation(s) retirée(s), %d ligne(s) au journal", len(retirees), len(lignes))
     return nettoyees.drop(index=retirees), pd.DataFrame(lignes, columns=COLONNES_JOURNAL)
 
 
@@ -342,12 +348,12 @@ def nettoyer_soumissions(soumissions):
 # 3. BILAN DU NETTOYAGE
 # ----------------------------------------------------------------------------------------
 
-def ajouter_part_du_total(nombres, total):
+def ajouter_part_du_total(nombres: pd.Series, total: float) -> pd.Series:
     """Écrit chaque nombre suivi de sa part du total entre parenthèses, par exemple « 9 (1,8 %) »."""
     return nombres.map(lambda nombre: f"{nombre} ({formater_pourcentage(_part(nombre, total))})")
 
 
-def variation_apres_nettoyage(avant, apres):
+def variation_apres_nettoyage(avant: pd.Series, apres: pd.Series) -> pd.Series:
     """Calcule, pour chaque ligne, la variation en pourcentage de son nombre d'observations entre avant et après nettoyage.
 
     avant et apres : nombre d'observations de chaque ligne (même index). La variation est écrite avec son signe,
@@ -363,7 +369,7 @@ def variation_apres_nettoyage(avant, apres):
     return pd.Series(variations)
 
 
-def bilan_nettoyage(soumissions, nettoyees, journal):
+def bilan_nettoyage(soumissions: pd.DataFrame, nettoyees: pd.DataFrame, journal: pd.DataFrame) -> dict[str, Any]:
     """Calcule le bilan du nettoyage : observations retirées ou modifiées, valeurs neutralisées et distribution de la satisfaction globale.
 
     soumissions : le DataFrame avant nettoyage ; nettoyees et journal : les résultats de nettoyer_soumissions().

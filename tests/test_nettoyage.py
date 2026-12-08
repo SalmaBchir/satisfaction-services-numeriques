@@ -64,7 +64,7 @@ from src.nettoyage import (  # noqa: E402
 def dataframe_a_nettoyer(nombre=4, **remplacements):
     """DataFrame de test (dates converties), prêt à être nettoyé.
 
-    Chaque soumission a un commentaire différent : sinon deux soumissions seraient des doublons probables.
+    Chaque observation a un commentaire différent : sinon deux observations seraient des doublons probables.
     """
     remplacements = {"points_forts": [f"Commentaire {numero}." for numero in range(nombre)], **remplacements}
     converties, _ = convertir_dates(dataframe_renomme(nombre=nombre, **remplacements))
@@ -80,7 +80,7 @@ def colonne_de_test(nombre, defaut, changements):
 
 
 def bilan_de_reference():
-    """DataFrame de test de 10 soumissions, dont le bilan est connu d'avance (voir verifier_journal_et_bilan)."""
+    """DataFrame de test de 10 observations, dont le bilan est connu d'avance (voir verifier_journal_et_bilan)."""
     return dataframe_a_nettoyer(
         10,
         points_forts=["Doublon.", "Doublon."] + [f"Commentaire {numero}." for numero in range(2, 10)],
@@ -93,7 +93,7 @@ def bilan_de_reference():
 
 
 def cellules_modifiees(avant, apres):
-    """Ensemble des (index, colonne) dont la valeur diffère entre deux DataFrames (les soumissions retirées sont ignorées)."""
+    """Ensemble des (index, colonne) dont la valeur diffère entre deux DataFrames (les observations retirées sont ignorées)."""
     avant = avant.loc[apres.index]
     modifiees = set()
 
@@ -119,7 +119,7 @@ def lignes_du_journal(journal):
 # ----------------------------------------------------------------------------------------
 
 def test_donnees_valides():
-    """Des soumissions sans anomalie ne sont pas modifiées et le journal est vide."""
+    """Des observations sans anomalie ne sont pas modifiées et le journal est vide."""
     soumissions = dataframe_a_nettoyer(4)
     nettoyees, journal = exiger_dataframe_inchange(nettoyer_soumissions, soumissions, "nettoyer_soumissions")
 
@@ -133,7 +133,7 @@ def test_donnees_valides():
     nettoyees.loc[0, "age"] = "99"
     assert soumissions.equals(avant), "Modifier le DataFrame nettoyé a modifié le DataFrame d'origine."
 
-    print("OK : soumissions sans anomalie (rien n'est modifié, journal vide, copie indépendante).")
+    print("OK : observations sans anomalie (rien n'est modifié, journal vide, copie indépendante).")
 
 
 def test_derniere_commande_apres_la_soumission():
@@ -147,7 +147,7 @@ def test_derniere_commande_apres_la_soumission():
         f"Seule la date de la soumission 0 devrait être modifiée : {cellules_modifiees(soumissions, nettoyees)}."
     )
     assert pd.isna(nettoyees.at[0, "date_derniere_commande"]), "La date postérieure à la soumission doit devenir NaT."
-    assert len(nettoyees) == 4, "Aucune soumission ne doit être retirée par cette règle."
+    assert len(nettoyees) == 4, "Aucune observation ne doit être retirée par cette règle."
     assert lignes_du_journal(journal) == [{
         "regle": "derniere_commande_apres_la_soumission", "index": 0, "colonne": "date_derniere_commande",
         "avant": "11/11/2026", "apres": "manquante", "action": ACTION_NEUTRALISATION,
@@ -166,7 +166,7 @@ def test_problemes_plus_nombreux_que_commandes():
     nettoyees, journal = nettoyer_soumissions(soumissions)
 
     assert cellules_modifiees(soumissions, nettoyees) == {(0, "nombre_problemes_12_mois")}, (
-        f"Seul le nombre de problèmes de la soumission 0 devrait être modifié : {cellules_modifiees(soumissions, nettoyees)}."
+        f"Seul le nombre de problèmes de l'observation 0 devrait être modifié : {cellules_modifiees(soumissions, nettoyees)}."
     )
     assert pd.isna(nettoyees.at[0, "nombre_problemes_12_mois"]), "Le nombre de problèmes doit devenir NaN."
     assert nettoyees.at[0, "nombre_commandes_12_mois"] == "10", "Le nombre de commandes ne doit pas être modifié."
@@ -228,7 +228,7 @@ def test_commandes_mais_derniere_commande_ancienne():
 
 
 def test_regles_independantes():
-    """Une soumission concernée par deux règles voit chaque règle appliquée, sans que l'une dépende de l'autre."""
+    """Une observation concernée par deux règles voit chaque règle appliquée, sans que l'une dépende de l'autre."""
     soumissions = dataframe_a_nettoyer(
         3,
         nombre_commandes_12_mois=["1", "10", "10"],
@@ -245,7 +245,7 @@ def test_regles_independantes():
     )
     assert len(journal) == 3, f"Trois valeurs neutralisées attendues :\n{journal}"
 
-    print("OK : deux règles sur une même soumission (chacune appliquée, trois valeurs neutralisées).")
+    print("OK : deux règles sur une même observation (chacune appliquée, trois valeurs neutralisées).")
 
 
 def test_points_conserves():
@@ -278,28 +278,28 @@ def test_points_conserves():
 # ----------------------------------------------------------------------------------------
 
 def test_doublons():
-    """Doublon probable : une seule soumission de chaque ensemble est conservée (la première), index d'origine gardés."""
+    """Doublon probable : une seule observation de chaque ensemble est conservée (la première), index d'origine gardés."""
     soumissions = dataframe_a_nettoyer(
         5, points_forts=["Commentaire A.", "Commentaire A.", "Commentaire B.", "Commentaire A.", "Commentaire C."],
     )
     nettoyees, journal = exiger_dataframe_inchange(nettoyer_soumissions, soumissions, "nettoyer_soumissions")
 
     assert list(nettoyees.index) == [0, 2, 4], f"Index conservés : {list(nettoyees.index)} (attendu [0, 2, 4])."
-    assert nettoyees.loc[[0, 2, 4]].equals(soumissions.loc[[0, 2, 4]]), "Les soumissions conservées ne doivent pas être modifiées."
+    assert nettoyees.loc[[0, 2, 4]].equals(soumissions.loc[[0, 2, 4]]), "Les observations conservées ne doivent pas être modifiées."
     assert lignes_du_journal(journal) == [
-        {"regle": "doublon_probable", "index": index, "colonne": "(soumission entière)",
+        {"regle": "doublon_probable", "index": index, "colonne": "(observation entière)",
          "avant": "présente", "apres": "retirée", "action": ACTION_RETRAIT}
         for index in (1, 3)
     ], f"Journal inattendu :\n{journal}"
     assert [ligne["index"] for ligne in lignes_du_journal(journal)] == lister_doublons_a_retirer(soumissions), (
-        "Les soumissions retirées doivent être celles que l'exploration désigne."
+        "Les observations retirées doivent être celles que l'exploration désigne."
     )
 
     # Soumissions identiques sans aucun commentaire : pas un doublon probable, donc aucune soumission retirée.
     sans_commentaire = dataframe_a_nettoyer(3, points_forts=[pd.NA] * 3)
-    assert len(sans_commentaire.drop(columns="horodateur").drop_duplicates()) == 1, "Jeu de test : trois soumissions identiques attendues."
+    assert len(sans_commentaire.drop(columns="horodateur").drop_duplicates()) == 1, "Jeu de test : trois observations identiques attendues."
     nettoyees, journal = nettoyer_soumissions(sans_commentaire)
-    assert len(nettoyees) == 3 and journal.empty, "Des soumissions identiques sans commentaire ne doivent pas être retirées."
+    assert len(nettoyees) == 3 and journal.empty, "Des observations identiques sans commentaire ne doivent pas être retirées."
 
     # Les index d'un DataFrame qui ne commence pas à 0 sont conservés dans le journal.
     decale = soumissions.set_axis([100, 101, 102, 103, 104])
@@ -308,11 +308,11 @@ def test_doublons():
         f"Index conservés : {list(nettoyees.index)} ; index du journal : {list(journal['index'])}."
     )
 
-    print("OK : doublons probables (première soumission conservée, index d'origine gardés, sans commentaire non retiré).")
+    print("OK : doublons probables (première observation conservée, index d'origine gardés, sans commentaire non retiré).")
 
 
 def test_doublon_et_incoherence():
-    """Une soumission retirée n'est pas modifiée : seule la soumission conservée l'est."""
+    """Une observation retirée n'est pas modifiée : seule l'observation conservée l'est."""
     soumissions = dataframe_a_nettoyer(
         3,
         points_forts=["Appelez le 06 12 34 56 78.", "Appelez le 06 12 34 56 78.", "Commentaire B."],
@@ -321,13 +321,13 @@ def test_doublon_et_incoherence():
     nettoyees, journal = nettoyer_soumissions(soumissions)
 
     assert list(nettoyees.index) == [0, 2], f"Index conservés : {list(nettoyees.index)}."
-    assert pd.isna(nettoyees.at[0, "nombre_problemes_12_mois"]), "La soumission conservée doit être modifiée."
-    assert nettoyees.at[0, "points_forts"] == f"Appelez le {TEXTE_MASQUE}.", "Le commentaire de la soumission conservée doit être masqué."
+    assert pd.isna(nettoyees.at[0, "nombre_problemes_12_mois"]), "L'observation conservée doit être modifiée."
+    assert nettoyees.at[0, "points_forts"] == f"Appelez le {TEXTE_MASQUE}.", "Le commentaire de l'observation conservée doit être masqué."
     assert sorted(zip(journal["action"], journal["index"])) == [
         (ACTION_MASQUAGE, 0), (ACTION_NEUTRALISATION, 0), (ACTION_RETRAIT, 1),
-    ], f"La soumission retirée ne doit avoir que sa ligne de retrait dans le journal :\n{journal}"
+    ], f"L'observation retirée ne doit avoir que sa ligne de retrait dans le journal :\n{journal}"
 
-    print("OK : doublon avec incohérence et donnée personnelle (la soumission retirée n'est pas modifiée, la conservée l'est).")
+    print("OK : doublon avec incohérence et donnée personnelle (l'observation retirée n'est pas modifiée, la conservée l'est).")
 
 
 def test_donnees_personnelles():
@@ -343,7 +343,7 @@ def test_donnees_personnelles():
     )
     nettoyees, journal = exiger_dataframe_inchange(nettoyer_soumissions, soumissions, "nettoyer_soumissions")
 
-    assert len(nettoyees) == 5, "Aucune soumission ne doit être retirée : seuls les éléments sont masqués."
+    assert len(nettoyees) == 5, "Aucune observation ne doit être retirée : seuls les éléments sont masqués."
     assert nettoyees.at[0, "points_forts"] == f"Écrivez-moi à {TEXTE_MASQUE}.", (
         f"E-mail : le point final du commentaire doit être conservé : {nettoyees.at[0, 'points_forts']!r}"
     )
@@ -373,7 +373,7 @@ def test_donnees_personnelles():
             "Une donnée personnelle est encore visible dans le DataFrame nettoyé, le journal ou un résumé."
         )
     assert bilan["elements_masques"] == 4 and bilan["soumissions_modifiees"] == 3, (
-        f"4 éléments sur 3 soumissions attendus : {bilan['elements_masques']} sur {bilan['soumissions_modifiees']}."
+        f"4 éléments sur 3 observations attendus : {bilan['elements_masques']} sur {bilan['soumissions_modifiees']}."
     )
 
     print("OK : données personnelles (éléments masqués, reste du texte conservé, aucun texte dans le journal ni dans les résultats affichés).")
@@ -396,16 +396,16 @@ def test_valeurs_sans_regle():
     for remplacements, message, description in cas:
         soumissions = dataframe_a_nettoyer(3, **remplacements)
         exiger_erreur(lambda: nettoyer_soumissions(soumissions), ValueError, message, description)
-        exiger_erreur(lambda: nettoyer_soumissions(soumissions), ValueError, "1 soumission(s)", description + " (nombre de soumissions)")
+        exiger_erreur(lambda: nettoyer_soumissions(soumissions), ValueError, "1 observation(s)", description + " (nombre d'observations)")
 
     # Le tableau des points sans règle compte les soumissions concernées, sans rien modifier.
     valide = dataframe_a_nettoyer(3)
     tableau = exiger_dataframe_inchange(resumer_points_sans_regle, valide, "resumer_points_sans_regle")
-    assert tableau.columns.tolist() == ["Point concerné", "Nombre de soumissions concernées"], (
+    assert tableau.columns.tolist() == ["Point concerné", "Nombre d'observations concernées"], (
         f"Colonnes inattendues : {tableau.columns.tolist()}."
     )
     assert tableau["Point concerné"].tolist() == list(POINTS_SANS_REGLE.values()), "Une ligne par point sans règle, dans l'ordre."
-    assert tableau["Nombre de soumissions concernées"].tolist() == [0, 0, 0], "Aucun cas dans un DataFrame valide."
+    assert tableau["Nombre d'observations concernées"].tolist() == [0, 0, 0], "Aucun cas dans un DataFrame valide."
 
     avec_cas = dataframe_a_nettoyer(
         4,
@@ -414,8 +414,8 @@ def test_valeurs_sans_regle():
         age=["30", "150", "30", "200"],                            # 2 hors plage (soumissions 1 et 3)
     )
     tableau = resumer_points_sans_regle(avec_cas)
-    assert tableau["Nombre de soumissions concernées"].tolist() == [1, 1, 2], (
-        f"Soumissions concernées inattendues : {tableau['Nombre de soumissions concernées'].tolist()}, attendu [1, 1, 2]."
+    assert tableau["Nombre d'observations concernées"].tolist() == [1, 1, 2], (
+        f"Observations concernées inattendues : {tableau['Nombre d\'observations concernées'].tolist()}, attendu [1, 1, 2]."
     )
 
     # Une valeur manquante facultative n'est pas un problème.
@@ -440,7 +440,7 @@ def test_dataframe_nettoye_coherent():
 
     assert sorted(detecter_incoherences(soumissions)) == sorted(LIBELLES_INCOHERENCES), "Jeu de test : quatre règles attendues."
     assert all(len(indices) > 0 for indices in detecter_incoherences(soumissions).values()), (
-        "Jeu de test : chaque incohérence doit concerner au moins une soumission."
+        "Jeu de test : chaque incohérence doit concerner au moins une observation."
     )
     assert all(len(indices) == 0 for indices in detecter_incoherences(nettoyees).values()), (
         f"Incohérences restantes : {detecter_incoherences(nettoyees)}."
@@ -510,8 +510,8 @@ def test_decisions():
     )
 
     tableau = resumer_decisions(soumissions)
-    assert list(tableau["Nombre de soumissions concernées"]) == [len(points[cle]) for cle in DECISIONS_NETTOYAGE], (
-        "Le nombre de soumissions du tableau des décisions diffère de celui du repérage."
+    assert list(tableau["Nombre d'observations concernées"]) == [len(points[cle]) for cle in DECISIONS_NETTOYAGE], (
+        "Le nombre d'observations du tableau des décisions diffère de celui du repérage."
     )
     assert len(tableau) == len(DECISIONS_NETTOYAGE), "Une ligne par point traité attendue."
     assert not set(tableau["Point concerné"]) & set(POINTS_SANS_REGLE.values()), (
@@ -522,7 +522,7 @@ def test_decisions():
 
 
 def test_journal_et_bilan():
-    """Journal et bilan sur 10 soumissions dont les résultats sont connus d'avance."""
+    """Journal et bilan sur 10 observations dont les résultats sont connus d'avance."""
     # Soumission 1 : doublon de 0 (retirée) ; 2 : règle 1 ; 3 : règle 2 ; 4 : règle 3 ; 5 : règle 4 ;
     # 6 : deux données personnelles ; 7 : règles 2 et 4 ; 8 et 9 : rien.
     soumissions = bilan_de_reference()
@@ -533,12 +533,12 @@ def test_journal_et_bilan():
         "Les actions du journal sont : retrait, neutralisation d'une valeur, masquage."
     )
     assert (bilan["soumissions_avant"], bilan["soumissions_apres"], bilan["soumissions_retirees"]) == (10, 9, 1), (
-        f"Soumissions avant, après, retirées : {bilan['soumissions_avant']}, {bilan['soumissions_apres']}, {bilan['soumissions_retirees']}."
+        f"Observations avant, après, retirées : {bilan['soumissions_avant']}, {bilan['soumissions_apres']}, {bilan['soumissions_retirees']}."
     )
     assert bilan["soumissions_avant"] - bilan["soumissions_retirees"] == len(nettoyees), "Avant - retirées doit être égal au nombre final."
 
-    assert bilan["soumissions_avec_valeur_neutralisee"] == 5, f"Soumissions avec valeur neutralisée : {bilan['soumissions_avec_valeur_neutralisee']}."
-    assert bilan["part_soumissions_avec_valeur_neutralisee"] == 5 / 10, "La part se calcule sur les soumissions de départ."
+    assert bilan["soumissions_avec_valeur_neutralisee"] == 5, f"Observations avec valeur neutralisée : {bilan['soumissions_avec_valeur_neutralisee']}."
+    assert bilan["part_soumissions_avec_valeur_neutralisee"] == 5 / 10, "La part se calcule sur les observations de départ."
     assert bilan["valeurs_neutralisees"].to_dict() == {
         "nombre_commandes_12_mois": 3, "nombre_problemes_12_mois": 2, "date_derniere_commande": 4,
     }, f"Valeurs neutralisées : {bilan['valeurs_neutralisees'].to_dict()}."
@@ -555,17 +555,17 @@ def test_journal_et_bilan():
 
     assert bilan["elements_masques"] == 2, f"Deux éléments masqués attendus : {bilan['elements_masques']}."
     assert bilan["soumissions_modifiees"] == 6, (
-        f"Soumissions conservées et modifiées (neutralisation ou masquage) : {bilan['soumissions_modifiees']}, attendu 6."
+        f"Observations conservées et modifiées (neutralisation ou masquage) : {bilan['soumissions_modifiees']}, attendu 6."
     )
     assert bilan["soumissions_modifiees"] + bilan["soumissions_retirees"] == journal["index"].nunique() == 7, (
-        "Soumissions modifiées + retirées = soumissions présentes dans le journal (7 sur 10)."
+        "Observations modifiées + retirées = observations présentes dans le journal (7 sur 10)."
     )
 
     assert bilan["notes_avant"].to_dict() == {1: 1, 2: 1, 3: 2, 4: 3, 5: 3}, f"Notes avant : {bilan['notes_avant'].to_dict()}."
     assert bilan["notes_apres"].to_dict() == {1: 1, 2: 1, 3: 2, 4: 3, 5: 2}, f"Notes après : {bilan['notes_apres'].to_dict()}."
     assert bilan["niveaux_avant"].to_dict() == {"faible à modérée": 4, "élevée": 6}, f"Niveaux avant : {bilan['niveaux_avant'].to_dict()}."
     assert bilan["niveaux_apres"].to_dict() == {"faible à modérée": 4, "élevée": 5}, f"Niveaux après : {bilan['niveaux_apres'].to_dict()}."
-    assert bilan["notes_avant"].sum() == 10 and bilan["notes_apres"].sum() == 9, "Chaque soumission a une note de satisfaction globale."
+    assert bilan["notes_avant"].sum() == 10 and bilan["notes_apres"].sum() == 9, "Chaque observation a une note de satisfaction globale."
 
     # Après nettoyage, les seules valeurs manquantes des variables obligatoires sont les valeurs neutralisées.
     manquantes = nettoyees.drop(columns=VARIABLES_FACULTATIVES).isna().sum()
@@ -576,7 +576,7 @@ def test_journal_et_bilan():
     # Le journal compte une ligne par retrait, par valeur neutralisée et par élément masqué.
     assert len(journal) == 1 + 9 + 2, f"Lignes du journal : {len(journal)} (attendu 1 retrait + 9 neutralisations + 2 masquages)."
 
-    print("OK : journal et bilan (soumissions retirées ou modifiées, valeurs neutralisées, éléments masqués, notes, valeurs manquantes restantes).")
+    print("OK : journal et bilan (observations retirées ou modifiées, valeurs neutralisées, éléments masqués, notes, valeurs manquantes restantes).")
 
 
 def test_bilan_sans_modification():
@@ -585,7 +585,7 @@ def test_bilan_sans_modification():
     nettoyees, journal = nettoyer_soumissions(soumissions)
     bilan = bilan_nettoyage(soumissions, nettoyees, journal)
 
-    assert (bilan["soumissions_avant"], bilan["soumissions_apres"], bilan["soumissions_retirees"]) == (4, 4, 0), "Aucune soumission retirée attendue."
+    assert (bilan["soumissions_avant"], bilan["soumissions_apres"], bilan["soumissions_retirees"]) == (4, 4, 0), "Aucune observation retirée attendue."
     assert bilan["soumissions_avec_valeur_neutralisee"] == 0 and bilan["part_soumissions_avec_valeur_neutralisee"] == 0.0, "Aucune valeur neutralisée attendue."
     assert bilan["valeurs_neutralisees"].sum() == 0, "Aucune valeur neutralisée attendue."
     assert (bilan["elements_masques"], bilan["soumissions_modifiees"]) == (0, 0), "Aucune modification attendue."
@@ -594,35 +594,35 @@ def test_bilan_sans_modification():
     # Aucune soumission : les parts valent zéro au lieu de provoquer une division par zéro.
     vide = soumissions.iloc[0:0]
     bilan_vide = bilan_nettoyage(vide, vide, journal)
-    assert bilan_vide["part_soumissions_avec_valeur_neutralisee"] == 0.0, f"Part sans aucune soumission : {bilan_vide}."
+    assert bilan_vide["part_soumissions_avec_valeur_neutralisee"] == 0.0, f"Part sans aucune observation : {bilan_vide}."
 
     print("OK : bilan sans modification (tout vaut zéro, aucune division par zéro).")
 
 
 def test_part_du_total():
-    """Chaque nombre est écrit avec sa part du total entre parenthèses ; sans soumission, la part vaut zéro."""
-    nombres = pd.Series([9, 0, 2, 498], index=["a", "b", "c", "d"], name="Nombre de soumissions concernées")
+    """Chaque nombre est écrit avec sa part du total entre parenthèses ; sans observation, la part vaut zéro."""
+    nombres = pd.Series([9, 0, 2, 498], index=["a", "b", "c", "d"], name="Nombre d'observations concernées")
     avant = nombres.copy()
     resultat = ajouter_part_du_total(nombres, 498)
 
     assert resultat.tolist() == ["9 (1,8 %)", "0 (0,0 %)", "2 (0,4 %)", "498 (100,0 %)"], f"Nombres avec leur part : {resultat.tolist()}."
     assert nombres.equals(avant), "Les nombres reçus ne doivent pas être modifiés."
     assert resultat.index.equals(nombres.index) and resultat.name == nombres.name, "L'index et le nom de la colonne sont conservés."
-    assert ajouter_part_du_total(pd.Series([0]), 0).tolist() == ["0 (0,0 %)"], "Sans soumission : une part nulle, sans division par zéro."
+    assert ajouter_part_du_total(pd.Series([0]), 0).tolist() == ["0 (0,0 %)"], "Sans observation : une part nulle, sans division par zéro."
 
     # Les tableaux du notebook : la part se calcule sur les soumissions du DataFrame de départ.
     soumissions = bilan_de_reference()
     decisions = resumer_decisions(soumissions)
-    avec_parts = ajouter_part_du_total(decisions["Nombre de soumissions concernées"], len(soumissions))
-    assert avec_parts.tolist() == [f"{nombre} ({formater_pourcentage(nombre / len(soumissions))})" for nombre in decisions["Nombre de soumissions concernées"]], (
-        "Chaque ligne du tableau des décisions : le nombre de soumissions concernées et sa part des soumissions de départ."
+    avec_parts = ajouter_part_du_total(decisions["Nombre d'observations concernées"], len(soumissions))
+    assert avec_parts.tolist() == [f"{nombre} ({formater_pourcentage(nombre / len(soumissions))})" for nombre in decisions["Nombre d'observations concernées"]], (
+        "Chaque ligne du tableau des décisions : le nombre d'observations concernées et sa part des observations de départ."
     )
 
     print("OK : nombre et part du total (nombre suivi de sa part entre parenthèses, sans division par zéro).")
 
 
 def test_variation_apres_nettoyage():
-    """Variation en pourcentage du nombre de soumissions de chaque ligne, entre avant et après nettoyage."""
+    """Variation en pourcentage du nombre d'observations de chaque ligne, entre avant et après nettoyage."""
     # Une ligne passe de 2 à 1 soumission (-50 %), l'autre ne change pas, la dernière passe de 4 à 5 (+25 %).
     avant = pd.Series([2, 4, 4], index=["a", "b", "c"])
     apres = pd.Series([1, 4, 5], index=["a", "b", "c"])
@@ -639,7 +639,7 @@ def test_variation_apres_nettoyage():
     )
     # Retirer la moitié de chaque ligne : -50 % partout (la variation porte sur les nombres, pas sur les parts).
     assert variation_apres_nettoyage(pd.Series([10, 20]), pd.Series([5, 10])).tolist() == ["-50,0 %", "-50,0 %"], (
-        "La variation se calcule sur le nombre de soumissions de chaque ligne, divisé par son nombre avant nettoyage."
+        "La variation se calcule sur le nombre d'observations de chaque ligne, divisé par son nombre avant nettoyage."
     )
 
     # Un zéro négatif ne s'affiche jamais : 100 000 -> 99 999 varie de -0,001 %.
@@ -649,7 +649,7 @@ def test_variation_apres_nettoyage():
 
     # Une ligne sans soumission avant nettoyage : 0 %, sans division par zéro.
     assert variation_apres_nettoyage(pd.Series([0, 5]), pd.Series([0, 5])).tolist() == ["0,0 %", "0,0 %"], (
-        "Sans soumission avant nettoyage : une variation nulle, sans division par zéro."
+        "Sans observation avant nettoyage : une variation nulle, sans division par zéro."
     )
 
     # Les tableaux du notebook : les notes de bilan_de_reference (10 soumissions avant, 9 après : la note 5 perd un doublon).
@@ -658,7 +658,7 @@ def test_variation_apres_nettoyage():
     bilan = bilan_nettoyage(soumissions, nettoyees, journal)
     notes = variation_apres_nettoyage(bilan["notes_avant"], bilan["notes_apres"])
     assert notes.index.tolist() == [1, 2, 3, 4, 5] and notes.tolist() == ["0,0 %", "0,0 %", "0,0 %", "0,0 %", "-33,3 %"], (
-        f"Variations des cinq notes (la note 5 passe de 3 à 2 soumissions : -33,3 %) : {notes.tolist()}."
+        f"Variations des cinq notes (la note 5 passe de 3 à 2 observations : -33,3 %) : {notes.tolist()}."
     )
     # Deux niveaux : faible à modérée 4 -> 4 ; élevée 6 -> 5 (-16,7 %).
     niveaux = variation_apres_nettoyage(bilan["niveaux_avant"], bilan["niveaux_apres"])
@@ -703,7 +703,7 @@ def test_csv_reel():
         f"Valeurs neutralisées : {bilan['valeurs_neutralisees'].sum()} ; somme des règles : {attendues}."
     )
     assert bilan["notes_avant"].sum() == len(soumissions) and bilan["notes_apres"].sum() == len(nettoyees), (
-        "Chaque soumission doit avoir une note de satisfaction globale."
+        "Chaque observation doit avoir une note de satisfaction globale."
     )
     assert all(len(indices) == 0 for indices in detecter_incoherences(nettoyees).values()), "Incohérence restante après nettoyage."
     assert detecter_donnees_personnelles(nettoyees) == [] and detecter_doublons(nettoyees) == [], (
@@ -718,19 +718,19 @@ def test_csv_reel():
         est_copie_anonymisee = anonymisee.exists() and FICHIER_SOUMISSIONS_BRUTES.read_bytes() == anonymisee.read_bytes()
         elements_attendus = 0 if est_copie_anonymisee else 1
         modifiees = modifiees - 1 if est_copie_anonymisee else modifiees
-        assert len(nettoyees) == apres, f"Soumissions après nettoyage : {len(nettoyees)} (attendu {apres})."
+        assert len(nettoyees) == apres, f"Observations après nettoyage : {len(nettoyees)} (attendu {apres})."
         assert bilan["valeurs_neutralisees"].sum() == valeurs, f"Valeurs neutralisées : {bilan['valeurs_neutralisees'].sum()} (attendu {valeurs})."
-        assert bilan["soumissions_avec_valeur_neutralisee"] == avec_valeur, f"Soumissions avec valeur neutralisée : {bilan['soumissions_avec_valeur_neutralisee']} (attendu {avec_valeur})."
+        assert bilan["soumissions_avec_valeur_neutralisee"] == avec_valeur, f"Observations avec valeur neutralisée : {bilan['soumissions_avec_valeur_neutralisee']} (attendu {avec_valeur})."
         assert bilan["elements_masques"] == elements_attendus, f"Éléments masqués : {bilan['elements_masques']} (attendu {elements_attendus})."
-        assert bilan["soumissions_modifiees"] == modifiees, f"Soumissions modifiées : {bilan['soumissions_modifiees']} (attendu {modifiees})."
+        assert bilan["soumissions_modifiees"] == modifiees, f"Observations modifiées : {bilan['soumissions_modifiees']} (attendu {modifiees})."
         assert bilan["notes_apres"].tolist() == notes, f"Notes après nettoyage : {bilan['notes_apres'].tolist()} (attendu {notes})."
         assert bilan["niveaux_apres"].tolist() == niveaux, f"Niveaux après nettoyage : {bilan['niveaux_apres'].tolist()} (attendu {niveaux})."
         totaux = f"totaux attendus {apres} / {valeurs} / {modifiees} retrouvés"
     else:
-        totaux = f"totaux attendus non contrôlés ({len(soumissions)} soumissions, export inconnu)"
+        totaux = f"totaux attendus non contrôlés ({len(soumissions)} observations, export inconnu)"
 
     print(
-        f"OK : CSV réel ({bilan['soumissions_avant']} -> {bilan['soumissions_apres']} soumissions, "
+        f"OK : CSV réel ({bilan['soumissions_avant']} -> {bilan['soumissions_apres']} observations, "
         f"{bilan['valeurs_neutralisees'].sum()} valeurs neutralisées, "
-        f"{bilan['soumissions_modifiees']} soumissions modifiées ; {totaux})."
+        f"{bilan['soumissions_modifiees']} observations modifiées ; {totaux})."
     )

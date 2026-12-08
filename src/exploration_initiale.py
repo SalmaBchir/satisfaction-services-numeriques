@@ -9,7 +9,9 @@ Il ne corrige rien, ne supprime aucune ligne et ne modifie jamais le DataFrame r
 """
 
 import re
+from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from src.config import (
@@ -59,7 +61,7 @@ LIBELLE_ECART_SATISFACTION_INTENTION = (
 
 # Anomalie dont l'exclusion théorique conserve une observation de chaque ensemble d'observations identiques.
 POINT_DOUBLON_PROBABLE = (
-    "Soumissions identiques avec au moins un commentaire libre renseigné "
+    "Observations identiques avec au moins un commentaire libre renseigné "
     "(doublon probable)"
 )
 
@@ -84,12 +86,12 @@ NATURE_DONNEE_PERSONNELLE = "Donnée personnelle"
 # OUTILS INTERNES
 # ----------------------------------------------------------------------------------------
 
-def _plage_valide(colonne):
+def _plage_valide(colonne: str) -> tuple[float, float]:
     """Renvoie les bornes valides d'une colonne numérique."""
     return PLAGES_VALIDES.get(colonne, (ECHELLE_MIN, ECHELLE_MAX))
 
 
-def _classer_valeurs(valeurs, colonne):
+def _classer_valeurs(valeurs: pd.Series, colonne: str) -> tuple[pd.Series, pd.Series]:
     """Repère les valeurs hors bornes et les valeurs non entières."""
     minimum, maximum = _plage_valide(colonne)
     hors_bornes = (valeurs < minimum) | (valeurs > maximum)
@@ -102,19 +104,19 @@ def _classer_valeurs(valeurs, colonne):
     return hors_bornes, non_entiere
 
 
-def _extraire_valeurs_valides(numeriques, colonne):
+def _extraire_valeurs_valides(numeriques: pd.DataFrame, colonne: str) -> pd.Series:
     """Garde les valeurs valides d'une colonne numérique : renseignées, dans les limites et entières si un entier est attendu."""
     valeurs = numeriques[colonne]
     hors_bornes, non_entiere = _classer_valeurs(valeurs, colonne)
     return valeurs[valeurs.notna() & ~(hors_bornes | non_entiere)]
 
 
-def _part(nombre, total):
+def _part(nombre: float | np.number[Any], total: float | np.number[Any]) -> float:
     """Calcule une part, égale à 0 quand il n'y a aucune observation."""
     return nombre / total if total else 0.0
 
 
-def _exiger_dates_converties(soumissions):
+def _exiger_dates_converties(soumissions: pd.DataFrame) -> None:
     """Vérifie que les dates du DataFrame ont été converties."""
     for colonne in VARIABLES_TEMPORELLES:
         if not pd.api.types.is_datetime64_any_dtype(soumissions[colonne]):
@@ -124,7 +126,7 @@ def _exiger_dates_converties(soumissions):
             )
 
 
-def _fusionner_valeurs_non_convertibles(soumissions, anomalies_dates):
+def _fusionner_valeurs_non_convertibles(soumissions: pd.DataFrame, anomalies_dates: dict[str, list[Any]]) -> dict[str, list[Any]]:
     """Rassemble, par colonne, les valeurs non convertibles en nombre ou en date."""
     _, anomalies_numeriques = convertir_colonnes_numeriques(soumissions)
     toutes = {**anomalies_numeriques, **anomalies_dates}
@@ -136,7 +138,7 @@ def _fusionner_valeurs_non_convertibles(soumissions, anomalies_dates):
     }
 
 
-def _commentaire_renseigne(texte):
+def _commentaire_renseigne(texte: pd.Series) -> pd.Series:
     """Repère les commentaires renseignés (ni vides, ni composés d'espaces)."""
     return texte.notna() & (texte.astype("string").str.strip() != "").fillna(False)
 
@@ -145,7 +147,7 @@ def _commentaire_renseigne(texte):
 # 1. NATURE DES VARIABLES
 # ----------------------------------------------------------------------------------------
 
-def decrire_variables():
+def decrire_variables() -> pd.DataFrame:
     """Décrit la nature et le caractère facultatif de chaque variable."""
     return pd.DataFrame(
         {
@@ -163,7 +165,7 @@ def decrire_variables():
 # 2. VALEURS MANQUANTES
 # ----------------------------------------------------------------------------------------
 
-def compter_valeurs_manquantes(soumissions, anomalies_dates):
+def compter_valeurs_manquantes(soumissions: pd.DataFrame, anomalies_dates: dict[str, list[Any]]) -> pd.DataFrame:
     """Compte les valeurs manquantes de chaque colonne et indique si l'absence est autorisée."""
     nombre = len(soumissions)
     lignes = []
@@ -198,7 +200,7 @@ def compter_valeurs_manquantes(soumissions, anomalies_dates):
 # 3. VALEURS NON CONVERTIBLES ET VALEURS HORS PLAGE
 # ----------------------------------------------------------------------------------------
 
-def convertir_colonnes_numeriques(soumissions):
+def convertir_colonnes_numeriques(soumissions: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, list[Any]]]:
     """Convertit les colonnes numériques en nombres, sans modifier le DataFrame reçu."""
     converti = soumissions.copy()
     anomalies = {}
@@ -220,7 +222,7 @@ def convertir_colonnes_numeriques(soumissions):
     return converti, anomalies
 
 
-def detecter_hors_plage(soumissions):
+def detecter_hors_plage(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Repère les valeurs numériques hors plage."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     lignes = []
@@ -243,7 +245,7 @@ def detecter_hors_plage(soumissions):
 # 4. VALEURS À EXAMINER
 # ----------------------------------------------------------------------------------------
 
-def detecter_valeurs_a_examiner(soumissions):
+def detecter_valeurs_a_examiner(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Repère les valeurs valides qui dépassent les seuils de vigilance."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     lignes = []
@@ -263,7 +265,7 @@ def detecter_valeurs_a_examiner(soumissions):
 # 5. INCOHÉRENCES, SOUMISSIONS ATYPIQUES OU RÉPÉTÉES
 # ----------------------------------------------------------------------------------------
 
-def detecter_incoherences(soumissions):
+def detecter_incoherences(soumissions: pd.DataFrame) -> dict[str, list[Any]]:
     """Recherche les incohérences entre les variables d'une même observation.
 
     Les dates doivent avoir été converties au préalable.
@@ -305,7 +307,7 @@ def detecter_incoherences(soumissions):
     return {regle: soumissions.index[masques[regle]].tolist() for regle in LIBELLES_INCOHERENCES}
 
 
-def detecter_ecarts_satisfaction_intention(soumissions):
+def detecter_ecarts_satisfaction_intention(soumissions: pd.DataFrame) -> list[Any]:
     """Repère les observations dont la satisfaction globale et l'intention de réutilisation sont très différentes.
 
     Seules les notes valides sont comparées. Ce n'est pas une incohérence : les deux réponses peuvent être sincères.
@@ -322,7 +324,7 @@ def detecter_ecarts_satisfaction_intention(soumissions):
     return soumissions.index[ecart_important].tolist()
 
 
-def detecter_soumissions_uniformes(soumissions):
+def detecter_soumissions_uniformes(soumissions: pd.DataFrame) -> list[Any]:
     """Repère les observations dont les neuf notes de la grille d'évaluation sont identiques."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     grille = numeriques[VARIABLES_GRILLE_EVALUATION]
@@ -332,7 +334,7 @@ def detecter_soumissions_uniformes(soumissions):
     return soumissions.index[uniformes].tolist()
 
 
-def detecter_doublons(soumissions):
+def detecter_doublons(soumissions: pd.DataFrame) -> list[list[Any]]:
     """Repère les doublons probables : des observations identiques (hors horodateur) avec un commentaire renseigné."""
     colonnes = [colonne for colonne in soumissions.columns if colonne != "horodateur"]
 
@@ -355,7 +357,7 @@ def detecter_doublons(soumissions):
 # 6. DONNÉES PERSONNELLES
 # ----------------------------------------------------------------------------------------
 
-def trouver_elements_personnels(texte):
+def trouver_elements_personnels(texte: str) -> list[tuple[int, int, str]]:
     """Repère les adresses e-mail, numéros de téléphone et liens web dans un texte."""
     trouves = []
 
@@ -377,7 +379,7 @@ def trouver_elements_personnels(texte):
     return elements
 
 
-def detecter_donnees_personnelles(soumissions):
+def detecter_donnees_personnelles(soumissions: pd.DataFrame) -> list[dict[str, Any]]:
     """Repère les adresses e-mail, numéros de téléphone et liens web dans les commentaires libres.
 
     Le texte détecté n'est jamais renvoyé.
@@ -392,7 +394,7 @@ def detecter_donnees_personnelles(soumissions):
     return trouvailles
 
 
-def compter_donnees_personnelles(soumissions):
+def compter_donnees_personnelles(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Compte les données personnelles détectées dans les commentaires libres."""
     trouvailles = detecter_donnees_personnelles(soumissions)
     lignes = []
@@ -409,7 +411,7 @@ def compter_donnees_personnelles(soumissions):
                     "Commentaire (colonne du DataFrame)": colonne,
                     "Type de donnée personnelle": type_donnee,
                     "Nombre d'éléments détectés": len(index_trouves),
-                    "Nombre de soumissions concernées": len(set(index_trouves)),
+                    "Nombre d'observations concernées": len(set(index_trouves)),
                 }
             )
 
@@ -418,7 +420,7 @@ def compter_donnees_personnelles(soumissions):
             "Commentaire (colonne du DataFrame)": "Ensemble des commentaires",
             "Type de donnée personnelle": "Tous types",
             "Nombre d'éléments détectés": len(trouvailles),
-            "Nombre de soumissions concernées": len({trouvaille["index"] for trouvaille in trouvailles}),
+            "Nombre d'observations concernées": len({trouvaille["index"] for trouvaille in trouvailles}),
         }
     )
 
@@ -429,7 +431,7 @@ def compter_donnees_personnelles(soumissions):
 # 7. SYNTHÈSE ET IMPACT DES EXCLUSIONS THÉORIQUES
 # ----------------------------------------------------------------------------------------
 
-def synthese_anomalies(soumissions, anomalies_dates):
+def synthese_anomalies(soumissions: pd.DataFrame, anomalies_dates: dict[str, list[Any]]) -> dict[str, pd.DataFrame]:
     """Résume les anomalies et points de vigilance repérés, par catégorie."""
     valeurs_non_convertibles = _fusionner_valeurs_non_convertibles(soumissions, anomalies_dates)
 
@@ -449,14 +451,14 @@ def synthese_anomalies(soumissions, anomalies_dates):
 
     index_probables = {index for groupe in doublons for index in groupe}
 
-    def tableau(lignes):
+    def tableau(lignes: list[tuple[str, str, list[Any]]]) -> pd.DataFrame:
         """Construit le tableau de synthèse d'une catégorie."""
         return pd.DataFrame(
             {
                 "Nature": [nature for nature, _, _ in lignes],
                 "Point repéré": [description for _, description, _ in lignes],
-                "Nombre de soumissions concernées": [len(indices) for _, _, indices in lignes],
-                "Part des soumissions": [len(indices) / nombre if nombre else 0.0 for _, _, indices in lignes],
+                "Nombre d'observations concernées": [len(indices) for _, _, indices in lignes],
+                "Part des observations": [len(indices) / nombre if nombre else 0.0 for _, _, indices in lignes],
                 "Index des lignes dans le DataFrame": [indices for _, _, indices in lignes],
             }
         )
@@ -491,7 +493,7 @@ def synthese_anomalies(soumissions, anomalies_dates):
         "Incohérences entre plusieurs colonnes": tableau([
             (NATURE_ANOMALIE, LIBELLES_INCOHERENCES[regle], indices) for regle, indices in incoherences.items()
         ]),
-        "Soumissions atypiques ou répétées": tableau([
+        "Observations atypiques ou répétées": tableau([
             (
                 NATURE_VIGILANCE,
                 LIBELLE_ECART_SATISFACTION_INTENTION,
@@ -518,7 +520,7 @@ def synthese_anomalies(soumissions, anomalies_dates):
     }
 
 
-def compter_soumissions_distinctes(soumissions, synthese):
+def compter_soumissions_distinctes(soumissions: pd.DataFrame, synthese: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Compte les observations présentant au moins une anomalie, au moins un point de vigilance, puis l'un ou l'autre.
 
     Une observation présentant plusieurs points n'est comptée qu'une fois par ligne du tableau.
@@ -542,14 +544,14 @@ def compter_soumissions_distinctes(soumissions, synthese):
 
     return pd.DataFrame(
         {
-            "Nombre de soumissions concernées": [len(indices) for indices in ensembles.values()],
-            "Part des soumissions": [len(indices) / nombre if nombre else 0.0 for indices in ensembles.values()],
+            "Nombre d'observations concernées": [len(indices) for indices in ensembles.values()],
+            "Part des observations": [len(indices) / nombre if nombre else 0.0 for indices in ensembles.values()],
         },
-        index=pd.Index(list(ensembles), name="Soumissions présentant"),
+        index=pd.Index(list(ensembles), name="Observations présentant"),
     )
 
 
-def lister_doublons_a_retirer(soumissions):
+def lister_doublons_a_retirer(soumissions: pd.DataFrame) -> list[Any]:
     """Liste les observations retirées parmi les doublons probables : toutes sauf la première de chaque ensemble."""
     return [
         index
@@ -558,13 +560,16 @@ def lister_doublons_a_retirer(soumissions):
     ]
 
 
-def _lister_exclusions_par_point(soumissions, synthese):
+def _lister_exclusions_par_point(
+    soumissions: pd.DataFrame,
+    synthese: dict[str, pd.DataFrame],
+) -> list[tuple[str, str, list[Any]]]:
     """Liste les observations retirées par l'exclusion théorique de chaque point : anomalies d'abord, puis points de vigilance.
 
     Les données personnelles ne sont pas concernées (elles sont masquées, non exclues).
     Un point qui ne concerne aucune observation n'est pas listé.
     """
-    exclusions = {NATURE_ANOMALIE: [], NATURE_VIGILANCE: []}
+    exclusions: dict[str, list[tuple[str, list[Any]]]] = {NATURE_ANOMALIE: [], NATURE_VIGILANCE: []}
 
     for tableau in synthese.values():
         for nature, point, indices in zip(
@@ -587,7 +592,10 @@ def _lister_exclusions_par_point(soumissions, synthese):
     ]
 
 
-def mesurer_distribution_par_point(soumissions, synthese):
+def mesurer_distribution_par_point(
+    soumissions: pd.DataFrame,
+    synthese: dict[str, pd.DataFrame],
+) -> tuple[pd.Series, pd.DataFrame]:
     """Mesure l'effet de l'exclusion théorique de chaque point repéré, pris isolément, sur la satisfaction globale.
 
     Renvoie deux tableaux :

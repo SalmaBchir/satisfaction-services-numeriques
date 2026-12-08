@@ -59,6 +59,7 @@ from src.exploration_initiale import (  # noqa: E402
     detecter_incoherences,
     detecter_soumissions_uniformes,
     detecter_valeurs_a_examiner,
+    lister_doublons_a_retirer,
     mesurer_distribution_par_point,
     synthese_anomalies,
     trouver_elements_personnels,
@@ -172,7 +173,7 @@ def test_valeurs_manquantes():
         and lignes.loc["note_assistance", "part_manquantes"] == 0.8
         and lignes.loc["date_derniere_commande", "part_manquantes"] == 0.2
         and lignes.loc["horodateur", "part_manquantes"] == 0.0
-    ), "part_manquantes = manquantes / nombre de soumissions, sans les valeurs non convertibles en date."
+    ), "part_manquantes = manquantes / nombre d'observations, sans les valeurs non convertibles en date."
 
     non_convertibles = exiger_dataframe_inchange(
         lambda donnees: _fusionner_valeurs_non_convertibles(donnees, anomalies_dates), soumissions, "_fusionner_valeurs_non_convertibles",
@@ -290,7 +291,7 @@ def test_valeurs_a_examiner():
 
 
 def test_incoherences():
-    """Vérifie la recherche des incohérences entre les variables d'une même soumission."""
+    """Vérifie la recherche des incohérences entre les variables d'une même observation."""
     horodateur = "10/11/2026 09:00:00"   # jour de soumission : 10/11/2026 ; date limite : 10/11/2025
     cas = [
         # commandes, problèmes, dernière commande, règles attendues
@@ -341,7 +342,7 @@ def test_incoherences():
     resultat = detecter_incoherences(soumissions)
     for regle in ("aucune_commande_mais_derniere_commande_recente", "commandes_mais_derniere_commande_ancienne"):
         attendu = [numero for numero, (_, _, _, regles) in enumerate(bissextile) if regle in regles]
-        assert resultat[regle] == attendu, f"Soumission du 29/02/2028, règle « {regle} » : obtenu {resultat[regle]}, attendu {attendu}."
+        assert resultat[regle] == attendu, f"Observation du 29/02/2028, règle « {regle} » : obtenu {resultat[regle]}, attendu {attendu}."
 
     exiger_erreur(
         lambda: detecter_incoherences(dataframe_renomme()), ValueError, "convertir_dates()",
@@ -359,7 +360,7 @@ def test_incoherences():
 
 
 def test_ecarts_satisfaction_intention():
-    """Vérifie le repérage des soumissions dont la satisfaction globale et l'intention de réutilisation sont très différentes."""
+    """Vérifie le repérage des observations dont la satisfaction globale et l'intention de réutilisation sont très différentes."""
     notes = [
         # satisfaction, intention, soumission repérée ?
         ("1", "4", True),      # écart de 3 : écart minimal atteint
@@ -400,7 +401,7 @@ def test_ecarts_satisfaction_intention():
 
 
 def test_soumissions_uniformes():
-    """Vérifie le repérage des soumissions dont les neuf notes de la grille sont identiques."""
+    """Vérifie le repérage des observations dont les neuf notes de la grille sont identiques."""
     notes = {colonne: ["3", "3", "3", "3", "5", "7"] for colonne in VARIABLES_GRILLE_EVALUATION}
     notes["facilite_utilisation"][1] = "4"            # une note différente
     notes["facilite_navigation"][2] = pd.NA           # une note manquante
@@ -428,9 +429,13 @@ def test_doublons():
     resultat = exiger_dataframe_inchange(detecter_doublons, soumissions, "detecter_doublons")
 
     assert resultat == [[0, 1]], (
-        "Soumissions 0 et 1 identiques avec un commentaire : doublon probable ; 2, 3 et 4 identiques sans commentaire ; "
+        "Observations 0 et 1 identiques avec un commentaire : doublon probable ; 2, 3 et 4 identiques sans commentaire ; "
         "6 et 7 avec un commentaire de simples espaces : pas de doublon probable ; 8 et 9 diffèrent par une cellule "
         f"vide contre une note : pas identiques. Obtenu : {resultat}"
+    )
+
+    assert lister_doublons_a_retirer(soumissions) == [1], (
+        "Dans chaque ensemble de doublons probables, seule la première observation est gardée : la 0 reste, la 1 est retirée."
     )
 
     aucun = detecter_doublons(dataframe_converti()[0])
@@ -494,7 +499,7 @@ def test_donnees_personnelles():
     comptage = exiger_dataframe_inchange(compter_donnees_personnelles, soumissions, "compter_donnees_personnelles")
     assert comptage.columns.tolist() == [
         "Commentaire (colonne du DataFrame)", "Type de donnée personnelle",
-        "Nombre d'éléments détectés", "Nombre de soumissions concernées",
+        "Nombre d'éléments détectés", "Nombre d'observations concernées",
     ], f"Colonnes inattendues : {comptage.columns.tolist()}."
     assert [tuple(ligne) for ligne in comptage.itertuples(index=False)] == [
         ("points_forts", "e-mail", 2, 2),
@@ -510,42 +515,42 @@ def test_donnees_personnelles():
     zeros = compter_donnees_personnelles(sans_element)
     assert len(zeros) == 7 and zeros.iloc[:, 2:].eq(0).all().all(), "Sans donnée personnelle : 7 lignes de zéros."
 
-    print("OK : données personnelles du DataFrame (un dictionnaire par élément, éléments et soumissions comptés séparément).")
+    print("OK : données personnelles du DataFrame (un dictionnaire par élément, éléments et observations comptés séparément).")
 
 
 def test_sans_soumission():
-    """Vérifie que l'exploration fonctionne sur un DataFrame sans soumission."""
+    """Vérifie que l'exploration fonctionne sur un DataFrame sans observation."""
     soumissions, anomalies_dates = dataframe_converti()
     vide = soumissions.iloc[0:0]
 
-    assert compter_valeurs_manquantes(vide, anomalies_dates)["part_manquantes"].eq(0.0).all(), "Parts nulles sans soumission."
-    assert detecter_hors_plage(vide).empty and detecter_valeurs_a_examiner(vide).empty, "Aucune valeur signalée sans soumission."
+    assert compter_valeurs_manquantes(vide, anomalies_dates)["part_manquantes"].eq(0.0).all(), "Parts nulles sans observation."
+    assert detecter_hors_plage(vide).empty and detecter_valeurs_a_examiner(vide).empty, "Aucune valeur signalée sans observation."
     synthese_vide = synthese_anomalies(vide, anomalies_dates)
-    assert all(tableau["Part des soumissions"].eq(0.0).all() for tableau in synthese_vide.values()), (
-        "Parts nulles sans soumission."
+    assert all(tableau["Part des observations"].eq(0.0).all() for tableau in synthese_vide.values()), (
+        "Parts nulles sans observation."
     )
     distinctes_vide = compter_soumissions_distinctes(vide, synthese_vide)
     assert (
-        distinctes_vide["Nombre de soumissions concernées"].eq(0).all() and distinctes_vide["Part des soumissions"].eq(0.0).all()
-    ), "Aucune soumission concernée, part nulle sans soumission."
+        distinctes_vide["Nombre d'observations concernées"].eq(0).all() and distinctes_vide["Part des observations"].eq(0.0).all()
+    ), "Aucune observation concernée, part nulle sans observation."
     avant_vide, retirees_vide = mesurer_distribution_par_point(vide, synthese_vide)
     assert avant_vide.index.tolist() == [1, 2, 3, 4, 5] and avant_vide.eq(0).all(), (
-        "Sans soumission, aucune note n'est comptée, mais les cinq notes de l'échelle restent affichées."
+        "Sans observation, aucune note n'est comptée, mais les cinq notes de l'échelle restent affichées."
     )
-    assert retirees_vide.empty, "Aucune exclusion à simuler sans soumission."
-    assert detecter_incoherences(vide) == {regle: [] for regle in LIBELLES_INCOHERENCES}, "Aucune incohérence sans soumission."
-    assert detecter_doublons(vide) == [], "Aucun doublon sans soumission."
+    assert retirees_vide.empty, "Aucune exclusion à simuler sans observation."
+    assert detecter_incoherences(vide) == {regle: [] for regle in LIBELLES_INCOHERENCES}, "Aucune incohérence sans observation."
+    assert detecter_doublons(vide) == [], "Aucun doublon sans observation."
     assert (
         detecter_ecarts_satisfaction_intention(vide) == []
         and detecter_soumissions_uniformes(vide) == []
         and detecter_donnees_personnelles(vide) == []
-    ), "Aucun profil sans soumission."
+    ), "Aucun profil sans observation."
 
-    print("OK : DataFrame sans soumission (tableaux calculables, parts nulles).")
+    print("OK : DataFrame sans observation (tableaux calculables, parts nulles).")
 
 
 def test_synthese():
-    """Vérifie la synthèse des anomalies, le comptage des soumissions distinctes et l'effet de chaque point."""
+    """Vérifie la synthèse des anomalies, le comptage des observations distinctes et l'effet de chaque point."""
     abonnement = libelle("abonnement", "avec_abonnement")
     facilite = ["4"] * 12
     facilite[6] = "3"          # soumission 6 : les 9 notes de la grille égales à 3
@@ -572,21 +577,21 @@ def test_synthese():
         "Valeurs non convertibles ou hors plage",
         "Valeurs à examiner",
         "Incohérences entre plusieurs colonnes",
-        "Soumissions atypiques ou répétées",
+        "Observations atypiques ou répétées",
         "Données personnelles dans les commentaires",
     ], f"Catégories de la synthèse inattendues : {list(synthese)}."
 
     colonnes = [
-        "Nature", "Point repéré", "Nombre de soumissions concernées", "Part des soumissions",
+        "Nature", "Point repéré", "Nombre d'observations concernées", "Part des observations",
         "Index des lignes dans le DataFrame",
     ]
     for categorie, tableau in synthese.items():
         assert tableau.columns.tolist() == colonnes, f"{categorie} : colonnes inattendues {tableau.columns.tolist()}."
         assert tableau[colonnes[2]].tolist() == [len(indices) for indices in tableau[colonnes[4]]], (
-            f"{categorie} : le nombre de soumissions concernées est le nombre d'index."
+            f"{categorie} : le nombre d'observations concernées est le nombre d'index."
         )
         assert tableau[colonnes[3]].tolist() == [len(indices) / len(soumissions) for indices in tableau[colonnes[4]]], (
-            f"{categorie} : la part est le nombre de soumissions concernées divisé par le nombre de soumissions du DataFrame."
+            f"{categorie} : la part est le nombre d'observations concernées divisé par le nombre d'observations du DataFrame."
         )
 
     def index_de(categorie):
@@ -597,7 +602,7 @@ def test_synthese():
         "Valeurs non convertibles ou hors plage": [NATURE_ANOMALIE, NATURE_ANOMALIE],
         "Valeurs à examiner": [NATURE_VIGILANCE],
         "Incohérences entre plusieurs colonnes": [NATURE_ANOMALIE] * len(LIBELLES_INCOHERENCES),
-        "Soumissions atypiques ou répétées": [NATURE_VIGILANCE, NATURE_VIGILANCE, NATURE_ANOMALIE],
+        "Observations atypiques ou répétées": [NATURE_VIGILANCE, NATURE_VIGILANCE, NATURE_ANOMALIE],
         "Données personnelles dans les commentaires": [NATURE_DONNEE_PERSONNELLE],
     }
     for categorie, natures in natures_attendues.items():
@@ -610,7 +615,7 @@ def test_synthese():
         "Valeurs non convertibles ou hors plage": [[0, 4], [3]],   # soumission 0 : deux valeurs non convertibles
         "Valeurs à examiner": [[4]],
         "Incohérences entre plusieurs colonnes": [[], [5], [], []],
-        "Soumissions atypiques ou répétées": [[2], [6], [7, 8]],   # 2 : écart de notes ; 6 : notes uniformes ; 7 et 8 : doublon probable ; 10 et 11, identiques sans commentaire, ne sont pas signalées
+        "Observations atypiques ou répétées": [[2], [6], [7, 8]],   # 2 : écart de notes ; 6 : notes uniformes ; 7 et 8 : doublon probable ; 10 et 11, identiques sans commentaire, ne sont pas signalées
         "Données personnelles dans les commentaires": [[9]],     # deux e-mails dans la soumission 9 : une soumission
     }
     for categorie, indices in attendu.items():
@@ -618,10 +623,10 @@ def test_synthese():
     assert synthese["Incohérences entre plusieurs colonnes"]["Point repéré"].tolist() == list(LIBELLES_INCOHERENCES.values()), (
         "Une ligne par règle d'incohérence, avec le libellé de LIBELLES_INCOHERENCES."
     )
-    assert synthese["Soumissions atypiques ou répétées"]["Point repéré"].tolist()[0] == LIBELLE_ECART_SATISFACTION_INTENTION, (
+    assert synthese["Observations atypiques ou répétées"]["Point repéré"].tolist()[0] == LIBELLE_ECART_SATISFACTION_INTENTION, (
         "L'écart entre satisfaction globale et intention de réutilisation est un point de vigilance, hors des incohérences."
     )
-    assert synthese["Soumissions atypiques ou répétées"]["Point repéré"].tolist()[2] == POINT_DOUBLON_PROBABLE, (
+    assert synthese["Observations atypiques ou répétées"]["Point repéré"].tolist()[2] == POINT_DOUBLON_PROBABLE, (
         "Le doublon probable garde le libellé de POINT_DOUBLON_PROBABLE."
     )
     points_synthese = [point for tableau in synthese.values() for point in tableau["Point repéré"]]
@@ -632,7 +637,7 @@ def test_synthese():
     ], f"Les points de la synthèse doivent reprendre les libellés définis dans exploration_initiale.py : {points_synthese}."
     signales = {index for tableau in synthese.values() for indices in tableau[colonnes[4]] for index in indices}
     assert 10 not in signales and 11 not in signales, (
-        "Deux soumissions identiques sans commentaire libre (10 et 11) ne sont signalées par aucun point : "
+        "Deux observations identiques sans commentaire libre (10 et 11) ne sont signalées par aucun point : "
         "des réponses semblables sont normales."
     )
 
@@ -647,11 +652,11 @@ def test_synthese():
     # Anomalies : soumissions 0, 1, 3, 4, 5, 7 et 8 (doublon : les deux soumissions) ; points de vigilance : 2, 4 et 6 ;
     # la soumission 4 présente les deux natures et n'est comptée qu'une fois au total ; la soumission 9 (donnée personnelle),
     # et les soumissions 10 et 11 (identiques sans commentaire, non signalées), ne sont pas comptées.
-    assert distinctes["Nombre de soumissions concernées"].tolist() == [7, 3, 9], (
-        f"Soumissions distinctes inattendues : {distinctes['Nombre de soumissions concernées'].tolist()}, attendu [7, 3, 9]."
+    assert distinctes["Nombre d'observations concernées"].tolist() == [7, 3, 9], (
+        f"Observations distinctes inattendues : {distinctes['Nombre d\'observations concernées'].tolist()}, attendu [7, 3, 9]."
     )
-    assert distinctes["Part des soumissions"].tolist() == [7 / len(soumissions), 3 / len(soumissions), 9 / len(soumissions)], (
-        "Part de chaque ligne dans le nombre total de soumissions du DataFrame."
+    assert distinctes["Part des observations"].tolist() == [7 / len(soumissions), 3 / len(soumissions), 9 / len(soumissions)], (
+        "Part de chaque ligne dans le nombre total d'observations du DataFrame."
     )
 
     _, retirees = exiger_dataframe_inchange(
@@ -662,11 +667,11 @@ def test_synthese():
         f"{retirees['nature'].tolist()}."
     )
     assert retirees["soumissions_retirees"].tolist() == [1, 2, 1, 1, 1, 1, 1, 1], (
-        "Une ligne par point concernant au moins une soumission ; pour le doublon probable (soumissions 7 et 8), "
-        f"une seule soumission est retirée : {retirees['soumissions_retirees'].tolist()}."
+        "Une ligne par point concernant au moins une observation ; pour le doublon probable (observations 7 et 8), "
+        f"une seule observation est retirée : {retirees['soumissions_retirees'].tolist()}."
     )
     assert retirees.loc[LIBELLE_ECART_SATISFACTION_INTENTION, "note_1"] == 1, (
-        "L'écart de notes (soumission 2, satisfaction globale de 1) retire une note de 1."
+        "L'écart de notes (observation 2, satisfaction globale de 1) retire une note de 1."
     )
 
     non_convertibles = _fusionner_valeurs_non_convertibles(soumissions, anomalies_dates)
@@ -674,7 +679,7 @@ def test_synthese():
         f"Valeurs non convertibles (« abc » dans age et dans date_derniere_commande) : {non_convertibles}."
     )
 
-    print("OK : synthèse des anomalies (6 catégories, soumissions comptées une fois, DataFrame inchangé).")
+    print("OK : synthèse des anomalies (6 catégories, observations comptées une fois, DataFrame inchangé).")
 
 
 NOTES_DE_TEST = [5, 4, 3, 2, 1, 4, 4, 3, 5, 2]
@@ -688,8 +693,8 @@ def tableau_de_synthese(lignes, nombre):
         {
             "Nature": [nature for nature, _, _ in lignes],
             "Point repéré": [point for _, point, _ in lignes],
-            "Nombre de soumissions concernées": [len(indices) for _, _, indices in lignes],
-            "Part des soumissions": [len(indices) / nombre for _, _, indices in lignes],
+            "Nombre d'observations concernées": [len(indices) for _, _, indices in lignes],
+            "Part des observations": [len(indices) / nombre for _, _, indices in lignes],
             "Index des lignes dans le DataFrame": [indices for _, _, indices in lignes],
         }
     )
@@ -731,7 +736,7 @@ def test_distribution_par_point():
         f"Colonnes inattendues : {retirees.columns.tolist()}."
     )
     assert retirees.index.tolist() == ["A1", "A2", "V1"], (
-        f"Les anomalies d'abord, puis les points de vigilance ; ni point sans soumission, ni données personnelles : "
+        f"Les anomalies d'abord, puis les points de vigilance ; ni point sans observation, ni données personnelles : "
         f"{retirees.index.tolist()}."
     )
     attendu = {   # nature, soumissions retirées
@@ -763,7 +768,7 @@ def test_distribution_par_point():
     avant_notes, retirees_notes = mesurer_distribution_par_point(avec_notes_invalides, synthese_notes)
     assert avant_notes.tolist() == [0, 1, 1, 1, 1], f"Notes valides avant exclusion : {avant_notes.tolist()}."
     assert retirees_notes["soumissions_retirees"].tolist() == [2, 3], (
-        "Les soumissions retirées sont comptées même sans note valide."
+        "Les observations retirées sont comptées même sans note valide."
     )
     assert retirees_notes[COLONNES_NOTES].to_numpy().tolist() == [[0, 0, 0, 0, 1], [0, 0, 0, 0, 0]], (
         f"Seules les notes valides retirées sont comptées : {retirees_notes[COLONNES_NOTES].to_numpy().tolist()}."
@@ -779,24 +784,24 @@ def test_distribution_par_point():
     _, retirees_doublons = exiger_dataframe_inchange(
         lambda donnees: mesurer_distribution_par_point(donnees, synthese_doublons), avec_doublons, "mesurer_distribution_par_point",
     )
-    concernees = synthese_doublons["Soumissions atypiques ou répétées"].set_index("Point repéré").loc[
-        POINT_DOUBLON_PROBABLE, "Nombre de soumissions concernées"
+    concernees = synthese_doublons["Observations atypiques ou répétées"].set_index("Point repéré").loc[
+        POINT_DOUBLON_PROBABLE, "Nombre d'observations concernées"
     ]
     ligne_doublons = retirees_doublons.loc[POINT_DOUBLON_PROBABLE]
-    assert concernees == 5, f"Cinq soumissions concernées par les doublons probables : {concernees}."
+    assert concernees == 5, f"Cinq observations concernées par les doublons probables : {concernees}."
     assert ligne_doublons["soumissions_retirees"] == 3 and ligne_doublons["note_4"] == 3, (
-        f"Deux ensembles (3 et 2 soumissions) : 2 + 1 = 3 soumissions retirées, toutes de note 4 : {ligne_doublons.to_dict()}."
+        f"Deux ensembles (3 et 2 observations) : 2 + 1 = 3 observations retirées, toutes de note 4 : {ligne_doublons.to_dict()}."
     )
 
     # Sans soumission concernée : aucune ligne, mais les colonnes sont conservées.
     sans_point = {"Catégorie": tableau_de_synthese([(NATURE_ANOMALIE, "Aucune", [])], 10)}
     avant_sans_point, retirees_sans_point = mesurer_distribution_par_point(soumissions, sans_point)
     assert retirees_sans_point.empty and retirees_sans_point.columns.tolist() == retirees.columns.tolist(), (
-        "Sans soumission concernée, un tableau vide qui garde ses colonnes."
+        "Sans observation concernée, un tableau vide qui garde ses colonnes."
     )
     assert avant_sans_point.equals(avant), "La répartition avant exclusion ne dépend pas des points repérés."
 
-    print("OK : effet de chaque point sur la satisfaction globale (anomalies puis points de vigilance, notes valides seules, doublons probables à une soumission conservée par ensemble).")
+    print("OK : effet de chaque point sur la satisfaction globale (anomalies puis points de vigilance, notes valides seules, doublons probables à une observation conservée par ensemble).")
 
 
 def test_fichier_factice(tmp_path):
@@ -833,7 +838,7 @@ def test_fichier_factice(tmp_path):
         {"index": 77, "colonne": "points_forts", "type": "téléphone"},
         {"index": 58, "colonne": "points_faibles", "type": "e-mail"},
     ], f"Téléphone injecté à la position 77, e-mail à la position 58 : {donnees_personnelles}."
-    assert detecter_doublons(soumissions) == [], "Aucune soumission identique."
+    assert detecter_doublons(soumissions) == [], "Aucune observation identique."
 
     manquantes = table_par_variable(compter_valeurs_manquantes(soumissions, anomalies_dates))
     obligatoires_vides = manquantes.index[manquantes["statut_manquants"] == "absence non autorisée"].tolist()

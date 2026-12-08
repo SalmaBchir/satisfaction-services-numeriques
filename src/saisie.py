@@ -12,6 +12,7 @@ une date pour la dernière commande. Une observation est le DataFrame d'une lign
 from datetime import date, timedelta
 from functools import lru_cache
 from importlib import metadata
+from typing import Any, TypeGuard
 
 import numpy as np
 import pandas as pd
@@ -51,18 +52,18 @@ UNITES_AFFICHAGE = {COLONNE_RECENCE_DERNIERE_COMMANDE: "jour", "duree_session_mi
 # ----------------------------------------------------------------------------------------
 
 @lru_cache(maxsize=1)
-def lire_dictionnaire():
+def lire_dictionnaire() -> pd.DataFrame:
     """Lit le dictionnaire des variables (CSV du questionnaire) : une ligne par variable, indexée par son nom."""
     return pd.read_csv(FICHIER_DICTIONNAIRE, encoding="utf-8-sig", dtype=str).set_index("variable")
 
 
-def variables_de_la_grille():
+def variables_de_la_grille() -> list[str]:
     """Donne les variables de la grille d'évaluation (les aspects notés de 1 à 5), dans l'ordre du questionnaire."""
     dictionnaire = lire_dictionnaire()
     return list(dictionnaire.index[dictionnaire["type_formulaire"].str.startswith("Grille")])
 
 
-def intitule_question(variable):
+def intitule_question(variable: str) -> str:
     """Donne l'intitulé de la question du questionnaire ; pour la grille, l'intitulé de l'aspect noté (texte après la flèche)."""
     dictionnaire = lire_dictionnaire()
     question = dictionnaire.loc[variable, "question"]
@@ -75,16 +76,16 @@ def intitule_question(variable):
 # 2. CONTRÔLES DE LA SAISIE
 # ----------------------------------------------------------------------------------------
 
-def date_limite_12_mois(aujourdhui):
+def date_limite_12_mois(aujourdhui: date) -> date:
     """Donne la date d'il y a MOIS_COHERENCE_COMMANDE mois (12) : la limite entre une dernière commande récente et une plus ancienne."""
     return (pd.Timestamp(aujourdhui) - pd.DateOffset(months=MOIS_COHERENCE_COMMANDE)).date()
 
 
-def _est_entier(valeur):
+def _est_entier(valeur: Any) -> TypeGuard[float]:
     return not isinstance(valeur, bool) and isinstance(valeur, (int, float, np.number)) and not pd.isna(valeur) and float(valeur).is_integer()
 
 
-def verifier_saisie(saisie, aujourdhui):
+def verifier_saisie(saisie: dict[str, Any], aujourdhui: date) -> list[str]:
     """Reproduit les contrôles du dictionnaire des variables ; donne la liste des messages d'erreur (vide si la saisie est correcte).
 
     La date de référence est celle du jour : l'application n'a pas de date de soumission de questionnaire.
@@ -138,12 +139,12 @@ def verifier_saisie(saisie, aujourdhui):
 # 3. OBSERVATION TRANSMISE AU MODÈLE
 # ----------------------------------------------------------------------------------------
 
-def calculer_recence(derniere_commande, aujourdhui):
+def calculer_recence(derniere_commande: date, aujourdhui: date) -> int:
     """Calcule la récence de la dernière commande, en jours : date du jour (à la place de la date de soumission) moins date de la commande."""
     return (aujourdhui - derniere_commande).days
 
 
-def construire_observation(saisie, aujourdhui, variables):
+def construire_observation(saisie: dict[str, Any], aujourdhui: date, variables: list[str]) -> pd.DataFrame:
     """Construit l'observation d'une ligne (DataFrame) que le modèle lit, dans l'ordre de ses variables.
 
     Deux variables sont déduites des réponses : la récence de la dernière commande (calculer_recence) et la présence d'une note du service
@@ -151,7 +152,7 @@ def construire_observation(saisie, aujourdhui, variables):
     manquante, comme dans les données d'apprentissage : le modèle la remplace lui-même par 0). La saisie doit avoir été vérifiée
     (verifier_saisie).
     """
-    donnees = {}
+    donnees: dict[str, Any] = {}
     for variable in [*VARIABLES_NOMBRES, *variables_de_la_grille()]:
         donnees[variable] = float(saisie[variable])
     for variable, reponses in CODES_REPONSES.items():
@@ -168,12 +169,12 @@ def construire_observation(saisie, aujourdhui, variables):
     return pd.DataFrame([donnees])[list(variables)]
 
 
-def saisie_depuis_observation(observation, aujourdhui):
+def saisie_depuis_observation(observation: pd.Series, aujourdhui: date) -> dict[str, Any]:
     """Opération inverse de construire_observation : retrouve la saisie d'une observation (une ligne de la référence), à la date du jour.
 
     La date de la dernière commande est celle d'il y a « récence » jours.
     """
-    saisie = {variable: int(observation[variable]) for variable in [*VARIABLES_NOMBRES, *variables_de_la_grille()]}
+    saisie: dict[str, Any] = {variable: int(observation[variable]) for variable in [*VARIABLES_NOMBRES, *variables_de_la_grille()]}
     for variable, reponses in CODES_REPONSES.items():
         saisie[variable] = {code: reponse for reponse, code in reponses.items()}[observation[variable]]
     saisie[CLE_DATE_DERNIERE_COMMANDE] = aujourdhui - timedelta(days=int(observation[COLONNE_RECENCE_DERNIERE_COMMANDE]))
@@ -182,7 +183,7 @@ def saisie_depuis_observation(observation, aujourdhui):
     return saisie
 
 
-def choisir_observation_initiale(variables, reference, aujourdhui):
+def choisir_observation_initiale(variables: list[str], reference: pd.DataFrame, aujourdhui: date) -> pd.Series:
     """Choisit l'observation de référence dont partent les valeurs initiales du formulaire : la plus proche du profil médian.
 
     Le profil médian est la médiane de chaque variable numérique ou ordinale et la modalité la plus fréquente de chaque variable nominale.
@@ -216,7 +217,7 @@ def choisir_observation_initiale(variables, reference, aujourdhui):
 # 4. AFFICHAGE D'UNE VALEUR
 # ----------------------------------------------------------------------------------------
 
-def texte_valeur(variable, valeur):
+def texte_valeur(variable: str, valeur: Any) -> str:
     """Écrit la valeur d'une variable d'entrée pour un graphique ou un tableau (« 4 », « 21 jours », « non renseignée »)."""
     if pd.isna(valeur):
         return "non renseignée"
@@ -237,7 +238,7 @@ def texte_valeur(variable, valeur):
 # 5. CONTRÔLES AU DÉMARRAGE
 # ----------------------------------------------------------------------------------------
 
-def verifier_ressources(modele_enregistre, reference_enregistree):
+def verifier_ressources(modele_enregistre: dict[str, Any], reference_enregistree: dict[str, Any]) -> None:
     """Vérifie que le modèle enregistré et la référence de l'explication vont ensemble ; lève ValueError sinon.
 
     Les variables doivent être les mêmes, dans le même ordre ; le modèle doit prédire les notes de 1 à 5 et porter sa MAE de test.
@@ -256,7 +257,7 @@ def verifier_ressources(modele_enregistre, reference_enregistree):
         raise ValueError("Le fichier du modèle ne contient pas l'erreur absolue moyenne (MAE) de test.")
 
 
-def verifier_versions(versions_enregistrees, versions_installees=None):
+def verifier_versions(versions_enregistrees: dict[str, str], versions_installees: dict[str, str] | None = None) -> list[str]:
     """Compare les versions (numéro principal et secondaire) des bibliothèques du modèle enregistré à celles installées.
 
     Donne la liste des écarts, sous forme de messages (vide si tout concorde).

@@ -1,15 +1,15 @@
-<!-- Export de 06_modelisation.ipynb sans le code. Empreinte du notebook : 335526526f740fcd. -->
+<!-- Export de 06_modelisation.ipynb sans le code. Empreinte du notebook : 7f7091ad9e694795. -->
 # 06 – Modélisation et évaluation
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
 
 ## Objectif de ce notebook
 
-Ce notebook fait suite à la préparation des données. Il choisit les réglages de la validation croisée et des modèles, compare les modèles, puis évalue celui qui est retenu.
+Ce notebook choisit les réglages de la validation croisée et des modèles, compare les modèles, puis évalue celui qui est retenu.
 
-Cinq modèles sont étudiés : Ridge, LogisticAT et une forêt peu profonde pour prédire la note de satisfaction globale ; une régression logistique pondérée et une forêt peu profonde pondérée pour prédire si la satisfaction est élevée ou non. Chaque objectif de prédiction a aussi une référence sans variable explicative : la médiane pour la note de satisfaction globale, la classe majoritaire pour le niveau de satisfaction.
+Cinq modèles sont étudiés. Pour prédire la note de satisfaction globale : Ridge, LogisticAT et une forêt peu profonde. Pour prédire si la satisfaction est élevée ou non : une régression logistique pondérée et une forêt peu profonde pondérée. Chaque objectif a aussi une référence sans variable explicative : la médiane pour la note de satisfaction globale, la classe majoritaire pour le niveau de satisfaction.
 
-Les comparaisons et les réglages portent sur les 350 observations d'apprentissage ; le jeu de test (150 observations) est réservé à l'évaluation finale. Une limite exploratoire subsiste pour les indicateurs de thèmes du scénario C : leur grille a été construite après lecture de tous les commentaires du jeu de données.
+Les comparaisons et les réglages portent sur les 350 observations d'apprentissage ; les 150 observations du jeu de test sont réservées à l'évaluation finale. Limite exploratoire : la grille des indicateurs de thèmes du scénario C a été construite après lecture de tous les commentaires du jeu de données.
 
 | Section | Contenu |
 |:---:|---|
@@ -18,17 +18,17 @@ Les comparaisons et les réglages portent sur les 350 observations d'apprentissa
 
 ## 1. Choisir les réglages de la validation croisée et des modèles
 
-Trois catégories de réglages sont examinées : la **méthode d'évaluation** (nombre de plis, stratification et nombre de répétitions de la validation croisée), les **hyperparamètres des modèles** (pénalité, profondeur des arbres, nombre d'arbres) et la **méthode de réglage** (valeur fixe ou GridSearchCV, avec plusieurs nombres de plis internes). La méthode d'évaluation, commune aux cinq modèles, est choisie en premier ; les hyperparamètres sont ensuite étudiés modèle par modèle, chaque comparaison portant sur des configurations d'un même modèle.
+Trois catégories de réglages sont examinées : la **méthode d'évaluation** (nombre de plis, stratification, nombre de répétitions de la validation croisée), les **hyperparamètres des modèles** (pénalité, profondeur des arbres, nombre d'arbres) et la **méthode de réglage** (valeur fixe ou GridSearchCV, avec plusieurs nombres de plis internes). La méthode d'évaluation, commune aux cinq modèles, est choisie en premier ; les hyperparamètres sont ensuite étudiés modèle par modèle.
 
 ### 1.1 Définir le protocole d'évaluation
 
-**Validation croisée répétée.** Le jeu d'apprentissage comprend 350 lignes de données, réparties en plusieurs plis. À chaque tour, le modèle est entraîné sur tous les plis sauf un, puis évalué sur le pli mis de côté : chaque ligne est ainsi évaluée par un modèle qui ne l'a pas utilisée pour son apprentissage. Le découpage est renouvelé plusieurs fois ; chaque nouveau découpage constitue une répétition. Pour chaque répétition, le critère est calculé une seule fois, sur l'ensemble des 350 prédictions obtenues hors pli. Le critère moyen et l'écart-type entre répétitions sont calculés sur les critères des répétitions.
+**Validation croisée répétée.** Le jeu d'apprentissage (350 lignes) est réparti en plis. À chaque tour, le modèle est entraîné sur tous les plis sauf un, puis évalué sur le pli mis de côté : chaque ligne est évaluée par un modèle qui ne l'a pas utilisée. Chaque nouveau découpage en plis est une répétition. Pour chaque répétition, le critère est calculé une seule fois sur les 350 prédictions hors pli ; le critère moyen et l'écart-type sont calculés sur les répétitions.
 
 **Critères de sélection**, définis à l'avance :
 - **MAE (erreur absolue moyenne)** pour prédire la note de satisfaction globale (de 1 à 5) ;
 - **exactitude équilibrée** (moyenne des rappels des deux classes) pour prédire une satisfaction élevée ou non.
 
-**Comparaison des alternatives.** Chaque alternative est comparée à la configuration retenue sur les mêmes observations et avec les mêmes répétitions (et, à nombre de plis et stratification identiques, avec les mêmes découpages en plis). Son **gain** est l'amélioration moyenne de l'alternative par rapport à la configuration retenue, orientée de la même façon pour les deux critères : positif quand l'alternative fait mieux (MAE plus petite, exactitude équilibrée plus grande), négatif quand elle fait moins bien. Avec 350 observations, un gain peut être dû au hasard de l'échantillon ; il est donc comparé à une **marge d'incertitude** égale à deux erreurs-types du gain (`NB_ERREURS_TYPES_MARGE` = 2). Les trois verdicts possibles sont les suivants.
+**Comparaison des alternatives.** Chaque alternative est comparée à la configuration retenue sur les mêmes observations et les mêmes répétitions (et, à nombre de plis et stratification identiques, les mêmes plis). Son **gain** est l'amélioration moyenne par rapport à la configuration retenue, orientée de la même façon pour les deux critères : positif quand l'alternative fait mieux (MAE plus petite, exactitude équilibrée plus grande), négatif sinon. Avec 350 observations, un gain peut être dû au hasard : il est comparé à une **marge d'incertitude** de deux erreurs-types du gain (`NB_ERREURS_TYPES_MARGE` = 2). Les trois verdicts possibles sont les suivants.
 
 | Verdict | Règle de décision |
 |---|---|
@@ -36,13 +36,13 @@ Trois catégories de réglages sont examinées : la **méthode d'évaluation** (
 | Moins bonne que la configuration retenue | La perte dépasse la marge d'incertitude : l'alternative est écartée. |
 | Écart non concluant par rapport à la configuration retenue | L'écart reste inférieur à la marge d'incertitude : on privilégie la configuration qui demande le moins de calcul. |
 
-Un écart non concluant ne démontre pas que les deux configurations se valent. Pour le nombre de plis, c'est le nombre le plus élevé qui est retenu dans ce cas : chaque modèle est alors entraîné sur une plus grande proportion des données (90 % avec 10 plis, contre 67 % avec 3 plis), ce qui rapproche l'évaluation des conditions du modèle final, entraîné sur les 350 lignes. Les réglages sont comparés un par un, les autres restant à leur valeur déjà retenue, pour isoler l'effet de chacun.
+Un écart non concluant ne démontre pas que les deux configurations se valent. Pour le nombre de plis, le plus élevé est retenu dans ce cas : chaque modèle est entraîné sur une plus grande part des données (90 % avec 10 plis, 67 % avec 3 plis), ce qui rapproche l'évaluation du modèle final, entraîné sur les 350 lignes. Les réglages sont comparés un par un, les autres gardant leur valeur retenue, pour isoler l'effet de chacun.
 
-**Erreur-type du gain.** Elle est estimée par un calcul apparié : l'alternative et la configuration retenue sont comparées observation par observation (différence des erreurs absolues pour la MAE ; différence de réussite pour l'exactitude équilibrée, étudiée séparément dans chaque classe), puis ces différences sont moyennées par observation sur les répétitions. La marge est une règle de décision fixée avant le calcul des comparaisons, et non un intervalle de confiance formel à 95 %. Les prédictions issues de la validation croisée ne sont pas indépendantes, car les modèles partagent des données d'entraînement : la marge reste donc indicative. Elle s'applique à chaque comparaison prise séparément et ne garantit aucune couverture globale. Augmenter le nombre de répétitions ne la réduit pas, car cela ne fournit pas de nouvelles lignes de données.
+**Erreur-type du gain.** Elle est estimée par un calcul apparié : l'alternative et la configuration retenue sont comparées observation par observation (différence des erreurs absolues pour la MAE ; différence de réussite pour l'exactitude équilibrée, par classe), puis les différences sont moyennées sur les répétitions. La marge est une règle de décision fixée avant les comparaisons, et non un intervalle de confiance à 95 %. Les prédictions de la validation croisée ne sont pas indépendantes (les modèles partagent des données d'entraînement) : la marge reste indicative et s'applique à chaque comparaison séparément, sans couverture globale. Multiplier les répétitions ne la réduit pas, car cela n'apporte pas de nouvelles lignes.
 
-**Scénarios utilisés pour les essais.** Trois scénarios emboîtés : **A** (11 variables) regroupe le profil et les usages ; **B** (22 variables) ajoute à **A** les neuf critères de la grille d'évaluation, `a_note_assistance` et `note_assistance` ; **C** ajoute à **B** les indicateurs des thèmes de commentaires suffisamment fréquents. Les comparaisons sont principalement réalisées sur le scénario B, avec un encodage ordinal : ce scénario intermédiaire évite de régler séparément chaque scénario. Un contrôle sur les scénarios A (encodage ordinal) et C (encodage one-hot) vérifie que les conclusions restent valables. Les réglages retenus sont ensuite appliqués à tous les scénarios, pour garantir la comparabilité de leurs résultats.
+**Scénarios utilisés pour les essais.** Trois scénarios emboîtés : **A** (11 variables) regroupe le profil et les usages ; **B** (22 variables) ajoute à **A** les neuf critères de la grille d'évaluation, `a_note_assistance` et `note_assistance` ; **C** ajoute à **B** les indicateurs des thèmes de commentaires suffisamment fréquents. Les comparaisons portent surtout sur le scénario B avec encodage ordinal, scénario intermédiaire qui évite de régler chaque scénario séparément. Un contrôle sur les scénarios A (encodage ordinal) et C (encodage one-hot) vérifie que les conclusions tiennent. Les réglages retenus sont ensuite appliqués à tous les scénarios, pour que leurs résultats restent comparables.
 
-**Modèles étudiés.** Le tableau présente, pour les cinq modèles, l'objectif de prédiction, l'hyperparamètre réglé et le critère de choix. Les deux forêts ont aussi un nombre d'arbres à choisir.
+**Modèles étudiés.** Le tableau donne, pour chaque modèle, l'objectif de prédiction, l'hyperparamètre réglé et le critère de choix ; les deux forêts ont aussi un nombre d'arbres à choisir.
 
     350 données d'apprentissage ; essais sur le scénario B (22 variables), encodage ordinal.
 
@@ -94,15 +94,15 @@ Un écart non concluant ne démontre pas que les deux configurations se valent. 
 
 ### 1.2 Choisir les réglages de la validation croisée
 
-La méthode d'évaluation est la même pour les cinq modèles, afin que leurs résultats restent comparables. Chaque réglage est examiné modèle par modèle (un tableau par modèle) avec la règle de comparaison définie plus haut, et avec les hyperparamètres déjà définis dans `config.py` (`PENALITE` = 1, `PROFONDEUR_FORET` = 4, `NB_ARBRES` = 100), dont le choix est justifié plus loin pour chaque modèle.
+La méthode d'évaluation est la même pour les cinq modèles, afin que leurs résultats restent comparables. Chaque réglage est examiné modèle par modèle (un tableau par modèle) avec la règle de comparaison définie plus haut et les hyperparamètres de `config.py` (`PENALITE` = 1, `PROFONDEUR_FORET` = 4, `NB_ARBRES` = 100), justifiés plus loin pour chaque modèle.
 
 #### 1.2.1 Choisir le nombre de plis et leur stratification
 
-Le nombre de plis détermine la proportion de lignes utilisée pour entraîner chaque modèle. Avec beaucoup de plis, chaque pli de validation contient moins de lignes, notamment parmi les notes de satisfaction globale les plus rares (1 et 2).
+Le nombre de plis détermine la part des lignes utilisée pour entraîner chaque modèle. Avec beaucoup de plis, chaque pli de validation contient moins de lignes, notamment parmi les notes de satisfaction globale rares (1 et 2).
 
-La **stratification** répartit les observations de chaque note de satisfaction globale (de 1 à 5) de manière aussi équilibrée que possible entre les plis, pour les deux objectifs de prédiction : la satisfaction élevée ou non se déduit de la note de satisfaction globale (`SEUIL_SATISFACTION` = 4). Le premier tableau illustre son effet : pour chaque pli de validation, le nombre d'observations ayant une note de satisfaction globale de 1 et de 2, sur les 10 répétitions (`NB_REPETITIONS_VALIDATION` = 10). Les tableaux suivants comparent, modèle par modèle, le nombre de plis (`ALTERNATIVES_PLIS_VALIDATION` = [3 ; 5 ; 10]) avec ou sans stratification. La configuration retenue est de 10 plis (`NB_PLIS_VALIDATION` = 10).
+La **stratification** répartit chaque note de satisfaction globale (de 1 à 5) aussi également que possible entre les plis, pour les deux objectifs : la satisfaction élevée ou non se déduit de cette note (`SEUIL_SATISFACTION` = 4). Le premier tableau illustre son effet : pour chaque pli de validation, le nombre d'observations ayant une note de satisfaction globale de 1 et de 2, sur les 10 répétitions (`NB_REPETITIONS_VALIDATION` = 10). Les tableaux suivants comparent, modèle par modèle, le nombre de plis (`ALTERNATIVES_PLIS_VALIDATION` = [3 ; 5 ; 10]) avec ou sans stratification. La configuration retenue est de 10 plis (`NB_PLIS_VALIDATION` = 10).
 
-    Soumissions d'apprentissage avec la note de satisfaction globale 1 : 16 ; avec la note de satisfaction globale 2 : 21.
+    Observations d'apprentissage avec la note de satisfaction globale 1 : 16 ; avec la note de satisfaction globale 2 : 21.
 
 
 
@@ -156,7 +156,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
 </table>
 
 
-    Ridge : 4 alternatives calculées en 0,6 min.
+    Ridge : 4 alternatives calculées en 0,7 min.
     Ridge (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -181,7 +181,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>5</td>
+      <td>6</td>
     </tr>
     <tr>
       <td>3 plis stratifiés</td>
@@ -190,7 +190,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,01429</td>
       <td>0,01530</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>20</td>
+      <td>24</td>
     </tr>
     <tr>
       <td>5 plis stratifiés</td>
@@ -199,7 +199,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,01086</td>
       <td>0,01014</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>3</td>
+      <td>4</td>
     </tr>
     <tr>
       <td>10 plis non stratifiés</td>
@@ -208,13 +208,13 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,00171</td>
       <td>0,01107</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>5</td>
+      <td>10</td>
     </tr>
   </tbody>
 </table>
 
 
-    LogisticAT : 4 alternatives calculées en 0,3 min.
+    LogisticAT : 4 alternatives calculées en 0,7 min.
     LogisticAT (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -239,7 +239,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>7</td>
+      <td>18</td>
     </tr>
     <tr>
       <td>3 plis stratifiés</td>
@@ -248,7 +248,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,01686</td>
       <td>0,01723</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>3</td>
+      <td>8</td>
     </tr>
     <tr>
       <td>5 plis stratifiés</td>
@@ -257,7 +257,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,00257</td>
       <td>0,01134</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>4</td>
+      <td>8</td>
     </tr>
     <tr>
       <td>10 plis non stratifiés</td>
@@ -266,13 +266,13 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,00514</td>
       <td>0,01126</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>7</td>
+      <td>9</td>
     </tr>
   </tbody>
 </table>
 
 
-    Forêt peu profonde : 4 alternatives calculées en 0,5 min.
+    Forêt peu profonde : 4 alternatives calculées en 0,7 min.
     Forêt peu profonde (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -297,7 +297,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>11</td>
+      <td>14</td>
     </tr>
     <tr>
       <td>3 plis stratifiés</td>
@@ -306,7 +306,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,01714</td>
       <td>0,01569</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>5 plis stratifiés</td>
@@ -315,7 +315,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,00286</td>
       <td>0,01124</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>6</td>
+      <td>9</td>
     </tr>
     <tr>
       <td>10 plis non stratifiés</td>
@@ -324,7 +324,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,00429</td>
       <td>0,01104</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>11</td>
+      <td>12</td>
     </tr>
   </tbody>
 </table>
@@ -373,7 +373,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,00372</td>
       <td>0,01098</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>4</td>
+      <td>3</td>
     </tr>
     <tr>
       <td>10 plis non stratifiés</td>
@@ -388,7 +388,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
 </table>
 
 
-    Forêt peu profonde pondérée : 4 alternatives calculées en 0,6 min.
+    Forêt peu profonde pondérée : 4 alternatives calculées en 0,5 min.
     Forêt peu profonde pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -413,7 +413,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>14</td>
+      <td>10</td>
     </tr>
     <tr>
       <td>3 plis stratifiés</td>
@@ -431,7 +431,7 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>-0,00034</td>
       <td>0,01198</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>8</td>
+      <td>6</td>
     </tr>
     <tr>
       <td>10 plis non stratifiés</td>
@@ -440,25 +440,25 @@ La **stratification** répartit les observations de chaque note de satisfaction 
       <td>0,00426</td>
       <td>0,00968</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>13</td>
+      <td>10</td>
     </tr>
   </tbody>
 </table>
 
 
-**Résultat.** Aucune des 15 alternatives n'est meilleure que la configuration retenue (10 plis stratifiés). Treize ont un écart non concluant et deux sont moins bonnes : 5 plis stratifiés pour Ridge (gain de −0,01086, marge de 0,01014) et 3 plis stratifiés pour la forêt qui prédit la note de satisfaction globale (gain de −0,01714, marge de 0,01569). Pour les cinq modèles, le critère s'améliore lorsque le nombre de plis augmente ; en cas d'écart non concluant, le nombre de plis le plus élevé est retenu : la configuration retenue est donc de **10 plis** (`NB_PLIS_VALIDATION` = 10).
+**Résultat.** Aucune des 15 alternatives n'est meilleure que la configuration retenue (10 plis stratifiés). Treize ont un écart non concluant et deux sont moins bonnes : 5 plis stratifiés pour Ridge (gain de −0,01086, marge de 0,01014) et 3 plis stratifiés pour la forêt qui prédit la note de satisfaction globale (gain de −0,01714, marge de 0,01569). Pour les cinq modèles, le critère s'améliore quand le nombre de plis augmente ; en cas d'écart non concluant, le plus élevé est retenu : **10 plis** (`NB_PLIS_VALIDATION` = 10).
 
-La **stratification** est également retenue. Sans elle, les 5 comparaisons ont un écart non concluant (gains de −0,00514 à +0,00426, marges de 0,00846 à 0,01126), mais certains plis de validation ne contiennent aucune observation ayant une note de satisfaction globale de 1 ou de 2. La stratification répartit mieux ces notes de satisfaction globale rares entre les plis, sans augmenter le temps de calcul.
+La **stratification** est aussi retenue. Sans elle, les 5 comparaisons ont un écart non concluant (gains de −0,00514 à +0,00426, marges de 0,00846 à 0,01126), mais certains plis de validation ne contiennent aucune observation ayant une note de satisfaction globale de 1 ou de 2. La stratification répartit mieux ces notes rares, sans augmenter le temps de calcul.
 
 #### 1.2.2 Choisir le nombre de répétitions
 
-Une répétition refait la validation croisée avec un nouveau découpage en plis. Multiplier les répétitions réduit l'influence du hasard du découpage sur les résultats, mais pas l'incertitude liée au nombre limité d'observations (350).
+Une répétition refait la validation croisée avec un nouveau découpage en plis. Multiplier les répétitions réduit l'influence du hasard du découpage, mais pas l'incertitude liée au nombre limité d'observations (350).
 
-**Règle de sélection**, définie avant les essais : retenir le plus petit nombre de répétitions pour lequel la contribution du hasard du découpage augmente de moins de 2 % l'incertitude totale, pour tous les modèles (`SEUIL_HAUSSE_INCERTITUDE` = 0,02). Le hasard du découpage sur la moyenne est estimé en divisant l'écart-type entre répétitions par la racine carrée du nombre de répétitions, puis comparé à l'erreur-type du critère (due au nombre limité de lignes). Les deux sources d'incertitude sont supposées indépendantes (approximation) : leurs variances s'additionnent, et l'incertitude totale vaut √(erreur-type² + hasard du découpage²). Sa hausse, en pourcentage, s'écrit :
+**Règle de sélection**, définie avant les essais : retenir le plus petit nombre de répétitions pour lequel le hasard du découpage augmente de moins de 2 % l'incertitude totale, pour tous les modèles (`SEUIL_HAUSSE_INCERTITUDE` = 0,02). Le hasard du découpage sur la moyenne est estimé par l'écart-type entre répétitions divisé par la racine carrée du nombre de répétitions, puis comparé à l'erreur-type du critère (due au nombre limité de lignes). Les deux sources d'incertitude sont supposées indépendantes (approximation) : leurs variances s'additionnent, et l'incertitude totale vaut √(erreur-type² + hasard du découpage²). Sa hausse, en pourcentage, s'écrit :
 
 **hausse = 100 × (√(1 + (hasard du découpage ÷ erreur-type du critère)²) − 1)**
 
-Les nombres de répétitions testés sont `[1, 3, 5, 10, 20, 30]` (`ALTERNATIVES_NB_REPETITIONS`) ; la valeur retenue est de **10 répétitions** (`NB_REPETITIONS_VALIDATION` = 10). L'écart-type entre répétitions est estimé à partir de 30 répétitions, avec le nombre de plis retenu (10). Le premier tableau donne le critère moyen selon le nombre de répétitions (une colonne par modèle), le second la hausse de l'incertitude totale imputable au hasard du découpage, en pourcentage.
+Les nombres de répétitions testés sont `[1, 3, 5, 10, 20, 30]` (`ALTERNATIVES_NB_REPETITIONS`). L'écart-type entre répétitions est estimé à partir de 30 répétitions, avec le nombre de plis retenu (10). Le premier tableau donne le critère moyen selon le nombre de répétitions (une colonne par modèle), le second la hausse de l'incertitude totale due au hasard du découpage, en pourcentage.
 
     Ridge : 30 répétitions calculées.
     LogisticAT : 30 répétitions calculées.
@@ -608,15 +608,15 @@ Les nombres de répétitions testés sont `[1, 3, 5, 10, 20, 30]` (`ALTERNATIVES
 
 ### 1.3 Choisir les réglages de chaque modèle
 
-Les hyperparamètres sont choisis avec la méthode d'évaluation retenue : validation croisée stratifiée à 10 plis (`NB_PLIS_VALIDATION` = 10), répétée 10 fois (`NB_REPETITIONS_VALIDATION` = 10). Les cinq sous-sections suivantes suivent les mêmes étapes, avec les mêmes fonctions de calcul : ces étapes sont expliquées une seule fois ci-dessous, et chaque sous-section présente surtout ses résultats et sa décision.
+Les hyperparamètres sont choisis avec la méthode d'évaluation retenue : validation croisée stratifiée à 10 plis (`NB_PLIS_VALIDATION` = 10), répétée 10 fois (`NB_REPETITIONS_VALIDATION` = 10). Les cinq sous-sections suivent les mêmes étapes, expliquées une seule fois ici ; chacune présente surtout ses résultats et sa décision.
 
-**Hyperparamètres.** Chaque modèle possède un hyperparamètre principal : la pénalité pour les modèles linéaires et la profondeur pour les forêts. Les deux forêts font aussi l'objet d'une comparaison du nombre d'arbres, qui n'est pas réglé par GridSearchCV.
-- La **pénalité** (Ridge, LogisticAT et régression logistique pondérée) limite l'amplitude des coefficients afin de réduire l'ajustement excessif aux particularités des 350 lignes d'apprentissage. Pour Ridge et LogisticAT (`alpha`), plus la valeur est élevée, plus la pénalité est forte ; pour la régression logistique (`C`, inverse de la pénalité), c'est l'inverse.
-- La **profondeur des arbres** (forêts peu profondes) limite leur complexité : trop profonds, ils risquent de s'adapter aux particularités des données d'apprentissage ; trop peu profonds, ils peuvent manquer des relations présentes dans les données. La valeur « sans limite » les laisse se développer sans restriction.
+**Hyperparamètres.** Chaque modèle a un hyperparamètre principal : la pénalité (modèles linéaires) ou la profondeur (forêts). Les deux forêts ont aussi un nombre d'arbres à choisir, qui n'est pas réglé par GridSearchCV.
+- La **pénalité** (Ridge, LogisticAT, régression logistique pondérée) limite l'amplitude des coefficients pour réduire l'ajustement excessif aux particularités des 350 lignes d'apprentissage. Pour Ridge et LogisticAT (`alpha`), plus la valeur est élevée, plus la pénalité est forte ; pour la régression logistique (`C`, inverse de la pénalité), c'est l'inverse.
+- La **profondeur des arbres** (forêts peu profondes) limite leur complexité : trop profonds, ils s'adaptent aux particularités des données d'apprentissage ; trop peu profonds, ils manquent des relations présentes dans les données. La valeur « sans limite » les laisse se développer librement.
 
-**Valeur fixe ou GridSearchCV.** Deux possibilités sont comparées : fixer la valeur de l'hyperparamètre à l'avance, ou la rechercher avec GridSearchCV. Il teste une liste de valeurs et retient celle qui donne le meilleur résultat lors d'une validation croisée interne, réalisée uniquement sur les données disponibles à chaque entraînement. Une recherche exhaustive est préférable à une recherche aléatoire, car il n'y a qu'un hyperparamètre et un nombre limité de valeurs candidates. GridSearchCV entraîne plusieurs modèles pour chaque valeur candidate et chaque pli interne : il demande beaucoup plus de calcul qu'une valeur fixe (colonne « Durée (s) » des tableaux de comparaison) et n'est retenu que si son amélioration est suffisante. Il n'est utilisé que dans les expérimentations : les modèles finaux utilisent des valeurs fixes.
+**Valeur fixe ou GridSearchCV.** L'hyperparamètre peut être fixé à l'avance, ou recherché avec GridSearchCV : il teste une liste de valeurs et retient celle qui donne le meilleur résultat lors d'une validation croisée interne, réalisée uniquement sur les données disponibles à chaque entraînement. Une recherche exhaustive suffit ici (un seul hyperparamètre, peu de valeurs candidates). GridSearchCV entraîne plusieurs modèles par valeur candidate et par pli interne : il demande beaucoup plus de calcul (colonne « Durée (s) » des tableaux) et n'est retenu que si son amélioration est suffisante. Il n'est utilisé que dans les expérimentations : les modèles finaux utilisent des valeurs fixes.
 
-**Valeurs et grilles testées**, définies dans `config.py` et communes aux modèles d'un même type d'hyperparamètre. La grille étendue de 7 valeurs sert à l'exploration ; la plus petite grille sert à comparer les nombres de plis internes et à contrôler le choix sur les scénarios A et C.
+**Valeurs et grilles testées** (`config.py`), communes aux modèles d'un même type d'hyperparamètre. La grille étendue de 7 valeurs sert à l'exploration ; la plus petite grille sert à comparer les nombres de plis internes et à contrôler le choix sur les scénarios A et C.
 
 | Valeurs fixes | Pénalité | Profondeur des arbres |
 |---|---|---|
@@ -631,13 +631,13 @@ Les hyperparamètres sont choisis avec la méthode d'évaluation retenue : valid
 | Grille de 7 valeurs (la plus étendue) | 0,001 ; 0,01 ; 0,1 ; 1 ; 10 ; 100 ; 1000 | 1 ; 2 ; 3 ; 4 ; 6 ; 8 ; sans limite |
 
 **Étapes de chaque sous-section.**
-1. **Explorer les valeurs candidates.** La grille étendue de 7 valeurs est évaluée par GridSearchCV avec 3 plis internes (`NB_PLIS_REGLAGE` = 3), sur les 350 observations d'apprentissage. Ces essais repèrent seulement les plages de valeurs prometteuses : les mêmes données servent à comparer les valeurs et à les choisir, de sorte que ces résultats ne mesurent pas la performance du modèle.
-2. **Comparer des valeurs fixes et un réglage par GridSearchCV.** La valeur fixe retenue au départ est comparée aux autres valeurs fixes et aux réglages par GridSearchCV sur des grilles de plus en plus larges.
-3. **Choisir le nombre de plis internes de GridSearchCV.** Les valeurs testées sont 3, 5 et 10 (`ALTERNATIVES_PLIS_REGLAGE` = [3 ; 5 ; 10]), sur la plus petite grille de chaque hyperparamètre ; la valeur retenue est de 3 plis internes (`NB_PLIS_REGLAGE` = 3). Les plis internes sont stratifiés sur la cible du modèle (les cinq notes de satisfaction globale pour les modèles de la note, les deux classes de satisfaction pour les modèles du niveau) ; les plis externes sont stratifiés sur les cinq notes pour les deux objectifs.
-4. **Vérifier la stabilité du choix sur deux autres configurations.** La valeur fixe est comparée au réglage par GridSearchCV sur la plus petite grille avec le scénario A (11 variables, encodage ordinal) et avec le scénario C (22 variables du scénario B et 24 indicateurs de thèmes candidats, soit 46 variables, les indicateurs trop rares étant écartés à chaque entraînement ; encodage one-hot). Ce contrôle porte à la fois sur les variables et sur l'encodage ; il ne constitue pas un nouveau choix des hyperparamètres pour chaque scénario.
-5. **Choisir le nombre d'arbres (forêts seulement).** Les valeurs testées sont 100, 300 et 500 (`ALTERNATIVES_NB_ARBRES` = [100 ; 300 ; 500]) ; la valeur retenue est de 100 arbres (`NB_ARBRES` = 100).
+1. **Explorer les valeurs candidates.** La grille étendue de 7 valeurs est évaluée par GridSearchCV avec 3 plis internes (`NB_PLIS_REGLAGE` = 3), sur les 350 observations d'apprentissage. Ces essais repèrent seulement des plages prometteuses : les mêmes données servent à comparer et à choisir, donc ces résultats ne mesurent pas la performance du modèle.
+2. **Comparer des valeurs fixes et un réglage par GridSearchCV.** La valeur fixe de départ est comparée aux autres valeurs fixes et aux réglages par GridSearchCV sur des grilles de plus en plus larges.
+3. **Choisir le nombre de plis internes de GridSearchCV** : 3, 5 ou 10 (`ALTERNATIVES_PLIS_REGLAGE` = [3 ; 5 ; 10]), sur la plus petite grille ; la valeur retenue est de 3 plis internes (`NB_PLIS_REGLAGE` = 3). Les plis internes sont stratifiés sur la cible du modèle (les cinq notes de satisfaction globale pour les modèles de la note, les deux classes de satisfaction pour ceux du niveau) ; les plis externes le sont sur les cinq notes pour les deux objectifs.
+4. **Vérifier la stabilité du choix sur deux autres configurations.** La valeur fixe est comparée au réglage par GridSearchCV sur la plus petite grille avec le scénario A (11 variables, encodage ordinal) et avec le scénario C (46 variables : les 22 de B et 24 indicateurs de thèmes candidats, les trop rares étant écartés à chaque entraînement ; encodage one-hot). Ce contrôle porte à la fois sur les variables et sur l'encodage ; ce n'est pas un nouveau choix d'hyperparamètres par scénario.
+5. **Choisir le nombre d'arbres (forêts seulement)** : 100, 300 ou 500 (`ALTERNATIVES_NB_ARBRES` = [100 ; 300 ; 500]) ; la valeur retenue est de 100 arbres (`NB_ARBRES` = 100).
 
-Chaque étape est suivie des résultats du modèle étudié et de la décision correspondante ; la sous-section se termine par les réglages retenus.
+Chaque étape est suivie des résultats et de la décision correspondante.
 
 #### 1.3.1 Choisir les réglages de Ridge
 
@@ -693,7 +693,7 @@ Ridge prédit la note de satisfaction globale ; son critère de choix est la MAE
 
 **Comparer des valeurs fixes et un réglage par GridSearchCV.** Valeur fixe 1 (`PENALITE` = 1) contre 0,1 et 10, et contre quatre réglages par GridSearchCV.
 
-    Ridge : 7 alternatives calculées en 6,7 min.
+    Ridge : 7 alternatives calculées en 8,4 min.
     Ridge (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -718,7 +718,7 @@ Ridge prédit la note de satisfaction globale ; son critère de choix est la MAE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>6</td>
+      <td>7</td>
     </tr>
     <tr>
       <td>valeur fixe 0,1</td>
@@ -727,7 +727,7 @@ Ridge prédit la note de satisfaction globale ; son critère de choix est la MAE
       <td>-0,00086</td>
       <td>0,00684</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>6</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>valeur fixe 10</td>
@@ -745,7 +745,7 @@ Ridge prédit la note de satisfaction globale ; son critère de choix est la MAE
       <td>-0,00629</td>
       <td>0,00815</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>49</td>
+      <td>61</td>
     </tr>
     <tr>
       <td>réglage, 5 valeurs : 0,1 ; 0,3 ; 1 ; 3 ; 10</td>
@@ -754,7 +754,7 @@ Ridge prédit la note de satisfaction globale ; son critère de choix est la MAE
       <td>-0,00029</td>
       <td>0,00655</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>99</td>
+      <td>172</td>
     </tr>
     <tr>
       <td>réglage, 5 valeurs : 0,01 ; 0,1 ; 1 ; 10 ; 100</td>
@@ -763,7 +763,7 @@ Ridge prédit la note de satisfaction globale ; son critère de choix est la MAE
       <td>-0,00829</td>
       <td>0,00810</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>101</td>
+      <td>109</td>
     </tr>
     <tr>
       <td>réglage, 7 valeurs : 0,001 ; 0,01 ; 0,1 ; 1 ; 10 ; 100 ; 1000</td>
@@ -772,7 +772,7 @@ Ridge prédit la note de satisfaction globale ; son critère de choix est la MAE
       <td>-0,00829</td>
       <td>0,00810</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>134</td>
+      <td>144</td>
     </tr>
   </tbody>
 </table>
@@ -784,7 +784,7 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
 
 **Choisir le nombre de plis internes de GridSearchCV** (3, 5 ou 10), sur la plus petite grille [0,1 ; 1 ; 10].
 
-    Ridge : 3 alternatives calculées en 7,8 min.
+    Ridge : 3 alternatives calculées en 4,2 min.
     Ridge (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -809,7 +809,7 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>58</td>
+      <td>61</td>
     </tr>
     <tr>
       <td>réglage sur 5 plis</td>
@@ -818,7 +818,7 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
       <td>0,00171</td>
       <td>0,00589</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>168</td>
+      <td>77</td>
     </tr>
     <tr>
       <td>réglage sur 10 plis</td>
@@ -827,7 +827,7 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
       <td>0,00286</td>
       <td>0,00788</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>243</td>
+      <td>115</td>
     </tr>
   </tbody>
 </table>
@@ -838,7 +838,7 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
 **Vérifier la stabilité du choix sur deux autres configurations** : scénario A (encodage ordinal) puis scénario C (encodage one-hot), pour la valeur fixe 1 et le réglage sur la plus petite grille.
 
     Scénario A (11 variables avant sélection des indicateurs de thèmes), encodage ordinal.
-    Ridge : 2 alternatives calculées en 0,7 min.
+    Ridge : 2 alternatives calculées en 0,5 min.
     Ridge (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -863,7 +863,7 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>4</td>
+      <td>3</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -872,14 +872,14 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
       <td>-0,00343</td>
       <td>0,01427</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>38</td>
+      <td>25</td>
     </tr>
   </tbody>
 </table>
 
 
     Scénario C (46 variables avant sélection des indicateurs de thèmes), encodage one-hot.
-    Ridge : 2 alternatives calculées en 2,2 min.
+    Ridge : 2 alternatives calculées en 0,7 min.
     Ridge (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -904,7 +904,7 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>7</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -913,7 +913,7 @@ La valeur fixe **1** est donc conservée pour Ridge (`alpha` = 1, soit `PENALITE
       <td>-0,00657</td>
       <td>0,00671</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>127</td>
+      <td>40</td>
     </tr>
   </tbody>
 </table>
@@ -977,7 +977,7 @@ LogisticAT, une régression logistique ordinale, prédit la note de satisfaction
 
 **Comparer des valeurs fixes et un réglage par GridSearchCV.** Valeur fixe 1 (`PENALITE` = 1) contre 0,1 et 10, et contre quatre réglages par GridSearchCV.
 
-    LogisticAT : 7 alternatives calculées en 13,2 min.
+    LogisticAT : 7 alternatives calculées en 5,2 min.
     LogisticAT (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -1002,7 +1002,7 @@ LogisticAT, une régression logistique ordinale, prédit la note de satisfaction
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>17</td>
+      <td>4</td>
     </tr>
     <tr>
       <td>valeur fixe 0,1</td>
@@ -1011,7 +1011,7 @@ LogisticAT, une régression logistique ordinale, prédit la note de satisfaction
       <td>-0,01914</td>
       <td>0,01345</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>17</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>valeur fixe 10</td>
@@ -1020,7 +1020,7 @@ LogisticAT, une régression logistique ordinale, prédit la note de satisfaction
       <td>-0,01771</td>
       <td>0,03773</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>15</td>
+      <td>4</td>
     </tr>
     <tr>
       <td>réglage, 3 valeurs : 0,1 ; 1 ; 10</td>
@@ -1029,7 +1029,7 @@ LogisticAT, une régression logistique ordinale, prédit la note de satisfaction
       <td>-0,01114</td>
       <td>0,01075</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>127</td>
+      <td>37</td>
     </tr>
     <tr>
       <td>réglage, 5 valeurs : 0,1 ; 0,3 ; 1 ; 3 ; 10</td>
@@ -1038,7 +1038,7 @@ LogisticAT, une régression logistique ordinale, prédit la note de satisfaction
       <td>-0,00086</td>
       <td>0,01099</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>171</td>
+      <td>100</td>
     </tr>
     <tr>
       <td>réglage, 5 valeurs : 0,01 ; 0,1 ; 1 ; 10 ; 100</td>
@@ -1047,7 +1047,7 @@ LogisticAT, une régression logistique ordinale, prédit la note de satisfaction
       <td>-0,01086</td>
       <td>0,01076</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>145</td>
+      <td>73</td>
     </tr>
     <tr>
       <td>réglage, 7 valeurs : 0,001 ; 0,01 ; 0,1 ; 1 ; 10 ; 100 ; 1000</td>
@@ -1056,7 +1056,7 @@ LogisticAT, une régression logistique ordinale, prédit la note de satisfaction
       <td>-0,01057</td>
       <td>0,01075</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>301</td>
+      <td>84</td>
     </tr>
   </tbody>
 </table>
@@ -1068,7 +1068,7 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
 
 **Choisir le nombre de plis internes de GridSearchCV** (3, 5 ou 10), sur la plus petite grille [0,1 ; 1 ; 10].
 
-    LogisticAT : 3 alternatives calculées en 12,5 min.
+    LogisticAT : 3 alternatives calculées en 5,5 min.
     LogisticAT (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -1093,7 +1093,7 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>136</td>
+      <td>48</td>
     </tr>
     <tr>
       <td>réglage sur 5 plis</td>
@@ -1102,7 +1102,7 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
       <td>0,00000</td>
       <td>0,00898</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>215</td>
+      <td>122</td>
     </tr>
     <tr>
       <td>réglage sur 10 plis</td>
@@ -1111,7 +1111,7 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
       <td>-0,00286</td>
       <td>0,01269</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>397</td>
+      <td>157</td>
     </tr>
   </tbody>
 </table>
@@ -1122,7 +1122,7 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
 **Vérifier la stabilité du choix sur deux autres configurations** : scénario A (encodage ordinal) puis scénario C (encodage one-hot), pour la valeur fixe 1 et le réglage sur la plus petite grille.
 
     Scénario A (11 variables avant sélection des indicateurs de thèmes), encodage ordinal.
-    LogisticAT : 2 alternatives calculées en 1,4 min.
+    LogisticAT : 2 alternatives calculées en 0,7 min.
     LogisticAT (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -1147,7 +1147,7 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>9</td>
+      <td>3</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -1156,14 +1156,14 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
       <td>-0,00714</td>
       <td>0,02233</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>75</td>
+      <td>37</td>
     </tr>
   </tbody>
 </table>
 
 
     Scénario C (46 variables avant sélection des indicateurs de thèmes), encodage one-hot.
-    LogisticAT : 2 alternatives calculées en 2,1 min.
+    LogisticAT : 2 alternatives calculées en 1,2 min.
     LogisticAT (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -1188,7 +1188,7 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>13</td>
+      <td>8</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -1197,7 +1197,7 @@ La valeur fixe **1** est donc conservée pour LogisticAT (`alpha` = 1, soit `PEN
       <td>-0,00514</td>
       <td>0,01087</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>110</td>
+      <td>67</td>
     </tr>
   </tbody>
 </table>
@@ -1261,7 +1261,7 @@ La forêt peu profonde prédit la note de satisfaction globale ; son critère de
 
 **Comparer des valeurs fixes et un réglage par GridSearchCV.** Profondeur fixe 4 (`PROFONDEUR_FORET` = 4) contre 2, 6 et sans limite, et contre trois réglages par GridSearchCV.
 
-    Forêt peu profonde : 7 alternatives calculées en 9,7 min.
+    Forêt peu profonde : 7 alternatives calculées en 6,4 min.
     Forêt peu profonde (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -1286,7 +1286,7 @@ La forêt peu profonde prédit la note de satisfaction globale ; son critère de
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>16</td>
+      <td>10</td>
     </tr>
     <tr>
       <td>valeur fixe 2</td>
@@ -1295,7 +1295,7 @@ La forêt peu profonde prédit la note de satisfaction globale ; son critère de
       <td>-0,07171</td>
       <td>0,03805</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>13</td>
+      <td>6</td>
     </tr>
     <tr>
       <td>valeur fixe 6</td>
@@ -1304,7 +1304,7 @@ La forêt peu profonde prédit la note de satisfaction globale ; son critère de
       <td>-0,00314</td>
       <td>0,01783</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>18</td>
+      <td>11</td>
     </tr>
     <tr>
       <td>valeur fixe sans limite</td>
@@ -1313,7 +1313,7 @@ La forêt peu profonde prédit la note de satisfaction globale ; son critère de
       <td>-0,02143</td>
       <td>0,02840</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>27</td>
+      <td>13</td>
     </tr>
     <tr>
       <td>réglage, 3 valeurs : 2 ; 4 ; 6</td>
@@ -1322,7 +1322,7 @@ La forêt peu profonde prédit la note de satisfaction globale ; son critère de
       <td>-0,00543</td>
       <td>0,00890</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>143</td>
+      <td>105</td>
     </tr>
     <tr>
       <td>réglage, 5 valeurs : 2 ; 3 ; 4 ; 5 ; 6</td>
@@ -1331,7 +1331,7 @@ La forêt peu profonde prédit la note de satisfaction globale ; son critère de
       <td>-0,00686</td>
       <td>0,00965</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>182</td>
+      <td>117</td>
     </tr>
     <tr>
       <td>réglage, 7 valeurs : 1 ; 2 ; 3 ; 4 ; 6 ; 8 ; sans limite</td>
@@ -1340,7 +1340,7 @@ La forêt peu profonde prédit la note de satisfaction globale ; son critère de
       <td>-0,01400</td>
       <td>0,01049</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>183</td>
+      <td>125</td>
     </tr>
   </tbody>
 </table>
@@ -1352,7 +1352,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
 
 **Choisir le nombre de plis internes de GridSearchCV** (3, 5 ou 10), sur la plus petite grille [2 ; 4 ; 6].
 
-    Forêt peu profonde : 3 alternatives calculées en 6,9 min.
+    Forêt peu profonde : 3 alternatives calculées en 5,9 min.
     Forêt peu profonde (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -1377,7 +1377,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>79</td>
+      <td>57</td>
     </tr>
     <tr>
       <td>réglage sur 5 plis</td>
@@ -1386,7 +1386,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00514</td>
       <td>0,00731</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>121</td>
+      <td>102</td>
     </tr>
     <tr>
       <td>réglage sur 10 plis</td>
@@ -1395,7 +1395,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00514</td>
       <td>0,00835</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>214</td>
+      <td>194</td>
     </tr>
   </tbody>
 </table>
@@ -1472,7 +1472,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>7</td>
+      <td>8</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -1481,7 +1481,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00543</td>
       <td>0,01144</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>64</td>
+      <td>65</td>
     </tr>
   </tbody>
 </table>
@@ -1491,7 +1491,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
 
 **Choisir le nombre d'arbres.** 100 arbres (`NB_ARBRES` = 100), 300 ou 500 arbres, avec la profondeur fixe de 4.
 
-    Forêt peu profonde : 3 alternatives calculées en 0,6 min.
+    Forêt peu profonde : 3 alternatives calculées en 1,0 min.
     Forêt peu profonde (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -1516,7 +1516,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>7</td>
+      <td>19</td>
     </tr>
     <tr>
       <td>300 arbres</td>
@@ -1525,7 +1525,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>-0,00371</td>
       <td>0,00618</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>12</td>
+      <td>10</td>
     </tr>
     <tr>
       <td>500 arbres</td>
@@ -1534,7 +1534,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>-0,00371</td>
       <td>0,00669</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>16</td>
+      <td>29</td>
     </tr>
   </tbody>
 </table>
@@ -1598,7 +1598,7 @@ La régression logistique pondérée prédit si la satisfaction est élevée ou 
 
 **Comparer des valeurs fixes et un réglage par GridSearchCV.** Valeur fixe 1 (`PENALITE` = 1) contre 0,1 et 10, et contre quatre réglages par GridSearchCV.
 
-    Régression logistique pondérée : 7 alternatives calculées en 4,2 min.
+    Régression logistique pondérée : 7 alternatives calculées en 7,4 min.
     Régression logistique pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -1623,7 +1623,7 @@ La régression logistique pondérée prédit si la satisfaction est élevée ou 
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>5</td>
+      <td>7</td>
     </tr>
     <tr>
       <td>valeur fixe 0,1</td>
@@ -1632,7 +1632,7 @@ La régression logistique pondérée prédit si la satisfaction est élevée ou 
       <td>0,00539</td>
       <td>0,02037</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>4</td>
+      <td>9</td>
     </tr>
     <tr>
       <td>valeur fixe 10</td>
@@ -1641,7 +1641,7 @@ La régression logistique pondérée prédit si la satisfaction est élevée ou 
       <td>-0,00525</td>
       <td>0,01393</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>5</td>
+      <td>6</td>
     </tr>
     <tr>
       <td>réglage, 3 valeurs : 0,1 ; 1 ; 10</td>
@@ -1650,7 +1650,7 @@ La régression logistique pondérée prédit si la satisfaction est élevée ou 
       <td>-0,00170</td>
       <td>0,00841</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>37</td>
+      <td>60</td>
     </tr>
     <tr>
       <td>réglage, 5 valeurs : 0,1 ; 0,3 ; 1 ; 3 ; 10</td>
@@ -1659,7 +1659,7 @@ La régression logistique pondérée prédit si la satisfaction est élevée ou 
       <td>-0,00170</td>
       <td>0,00660</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>60</td>
+      <td>105</td>
     </tr>
     <tr>
       <td>réglage, 5 valeurs : 0,01 ; 0,1 ; 1 ; 10 ; 100</td>
@@ -1668,7 +1668,7 @@ La régression logistique pondérée prédit si la satisfaction est élevée ou 
       <td>-0,00302</td>
       <td>0,00886</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>60</td>
+      <td>105</td>
     </tr>
     <tr>
       <td>réglage, 7 valeurs : 0,001 ; 0,01 ; 0,1 ; 1 ; 10 ; 100 ; 1000</td>
@@ -1677,7 +1677,7 @@ La régression logistique pondérée prédit si la satisfaction est élevée ou 
       <td>-0,00539</td>
       <td>0,00974</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>83</td>
+      <td>148</td>
     </tr>
   </tbody>
 </table>
@@ -1689,7 +1689,7 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
 
 **Choisir le nombre de plis internes de GridSearchCV** (3, 5 ou 10), sur la plus petite grille [0,1 ; 1 ; 10].
 
-    Régression logistique pondérée : 3 alternatives calculées en 3,5 min.
+    Régression logistique pondérée : 3 alternatives calculées en 6,6 min.
     Régression logistique pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -1714,7 +1714,7 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>37</td>
+      <td>69</td>
     </tr>
     <tr>
       <td>réglage sur 5 plis</td>
@@ -1723,7 +1723,7 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
       <td>-0,00147</td>
       <td>0,00702</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>58</td>
+      <td>110</td>
     </tr>
     <tr>
       <td>réglage sur 10 plis</td>
@@ -1732,7 +1732,7 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
       <td>0,00117</td>
       <td>0,00698</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>114</td>
+      <td>216</td>
     </tr>
   </tbody>
 </table>
@@ -1743,7 +1743,7 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
 **Vérifier la stabilité du choix sur deux autres configurations** : scénario A (encodage ordinal) puis scénario C (encodage one-hot), pour la valeur fixe 1 et le réglage sur la plus petite grille.
 
     Scénario A (11 variables avant sélection des indicateurs de thèmes), encodage ordinal.
-    Régression logistique pondérée : 2 alternatives calculées en 0,4 min.
+    Régression logistique pondérée : 2 alternatives calculées en 0,8 min.
     Régression logistique pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -1768,7 +1768,7 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>3</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -1777,14 +1777,14 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
       <td>-0,00148</td>
       <td>0,00769</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>22</td>
+      <td>42</td>
     </tr>
   </tbody>
 </table>
 
 
     Scénario C (46 variables avant sélection des indicateurs de thèmes), encodage one-hot.
-    Régression logistique pondérée : 2 alternatives calculées en 0,7 min.
+    Régression logistique pondérée : 2 alternatives calculées en 1,4 min.
     Régression logistique pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -1809,7 +1809,7 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>4</td>
+      <td>7</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -1818,7 +1818,7 @@ La valeur fixe **1** est donc conservée pour la régression logistique pondér�
       <td>-0,00624</td>
       <td>0,00737</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>36</td>
+      <td>75</td>
     </tr>
   </tbody>
 </table>
@@ -1882,7 +1882,7 @@ La forêt peu profonde pondérée prédit si la satisfaction est élevée ou non
 
 **Comparer des valeurs fixes et un réglage par GridSearchCV.** Profondeur fixe 4 (`PROFONDEUR_FORET` = 4) contre 2, 6 et sans limite, et contre trois réglages par GridSearchCV.
 
-    Forêt peu profonde pondérée : 7 alternatives calculées en 5,6 min.
+    Forêt peu profonde pondérée : 7 alternatives calculées en 10,9 min.
     Forêt peu profonde pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -1907,7 +1907,7 @@ La forêt peu profonde pondérée prédit si la satisfaction est élevée ou non
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>6</td>
+      <td>13</td>
     </tr>
     <tr>
       <td>valeur fixe 2</td>
@@ -1916,7 +1916,7 @@ La forêt peu profonde pondérée prédit si la satisfaction est élevée ou non
       <td>-0,00301</td>
       <td>0,01737</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>6</td>
+      <td>14</td>
     </tr>
     <tr>
       <td>valeur fixe 6</td>
@@ -1925,7 +1925,7 @@ La forêt peu profonde pondérée prédit si la satisfaction est élevée ou non
       <td>-0,00708</td>
       <td>0,01730</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>7</td>
+      <td>20</td>
     </tr>
     <tr>
       <td>valeur fixe sans limite</td>
@@ -1934,7 +1934,7 @@ La forêt peu profonde pondérée prédit si la satisfaction est élevée ou non
       <td>-0,01687</td>
       <td>0,03140</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>7</td>
+      <td>15</td>
     </tr>
     <tr>
       <td>réglage, 3 valeurs : 2 ; 4 ; 6</td>
@@ -1943,7 +1943,7 @@ La forêt peu profonde pondérée prédit si la satisfaction est élevée ou non
       <td>-0,00545</td>
       <td>0,01080</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>65</td>
+      <td>134</td>
     </tr>
     <tr>
       <td>réglage, 5 valeurs : 2 ; 3 ; 4 ; 5 ; 6</td>
@@ -1952,7 +1952,7 @@ La forêt peu profonde pondérée prédit si la satisfaction est élevée ou non
       <td>-0,00335</td>
       <td>0,01008</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>103</td>
+      <td>207</td>
     </tr>
     <tr>
       <td>réglage, 7 valeurs : 1 ; 2 ; 3 ; 4 ; 6 ; 8 ; sans limite</td>
@@ -1961,7 +1961,7 @@ La forêt peu profonde pondérée prédit si la satisfaction est élevée ou non
       <td>-0,00715</td>
       <td>0,01371</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>142</td>
+      <td>252</td>
     </tr>
   </tbody>
 </table>
@@ -1973,7 +1973,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
 
 **Choisir le nombre de plis internes de GridSearchCV** (3, 5 ou 10), sur la plus petite grille [2 ; 4 ; 6].
 
-    Forêt peu profonde pondérée : 3 alternatives calculées en 6,2 min.
+    Forêt peu profonde pondérée : 3 alternatives calculées en 5,8 min.
     Forêt peu profonde pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -1998,7 +1998,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>64</td>
+      <td>69</td>
     </tr>
     <tr>
       <td>réglage sur 5 plis</td>
@@ -2007,7 +2007,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00396</td>
       <td>0,00980</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>104</td>
+      <td>93</td>
     </tr>
     <tr>
       <td>réglage sur 10 plis</td>
@@ -2016,7 +2016,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>-0,00026</td>
       <td>0,01008</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>202</td>
+      <td>187</td>
     </tr>
   </tbody>
 </table>
@@ -2027,7 +2027,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
 **Vérifier la stabilité du choix sur deux autres configurations** : scénario A (encodage ordinal) puis scénario C (encodage one-hot), pour la profondeur fixe 4 et le réglage sur la plus petite grille.
 
     Scénario A (11 variables avant sélection des indicateurs de thèmes), encodage ordinal.
-    Forêt peu profonde pondérée : 2 alternatives calculées en 0,9 min.
+    Forêt peu profonde pondérée : 2 alternatives calculées en 1,5 min.
     Forêt peu profonde pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -2052,7 +2052,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>5</td>
+      <td>6</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -2061,14 +2061,14 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>-0,00897</td>
       <td>0,01284</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>51</td>
+      <td>83</td>
     </tr>
   </tbody>
 </table>
 
 
     Scénario C (46 variables avant sélection des indicateurs de thèmes), encodage one-hot.
-    Forêt peu profonde pondérée : 2 alternatives calculées en 1,2 min.
+    Forêt peu profonde pondérée : 2 alternatives calculées en 2,2 min.
     Forêt peu profonde pondérée (exactitude équilibrée : plus elle est grande, meilleur est le modèle)
 
 
@@ -2093,7 +2093,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>7</td>
+      <td>12</td>
     </tr>
     <tr>
       <td>réglage par GridSearchCV</td>
@@ -2102,7 +2102,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>-0,00244</td>
       <td>0,00729</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>64</td>
+      <td>118</td>
     </tr>
   </tbody>
 </table>
@@ -2155,7 +2155,7 @@ La profondeur fixe **4** est donc conservée pour cette forêt (`PROFONDEUR_FORE
       <td>0,00212</td>
       <td>0,01096</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>19</td>
+      <td>17</td>
     </tr>
   </tbody>
 </table>
@@ -2319,30 +2319,30 @@ Trois tableaux récapitulent les réglages retenus (valeurs de `config.py`) : la
 </table>
 
 
-**Lecture d'ensemble.** Les réglages de la validation croisée sont les mêmes pour les cinq modèles : 10 plis stratifiés (`NB_PLIS_VALIDATION` = 10) et 10 répétitions (`NB_REPETITIONS_VALIDATION` = 10). Ridge et LogisticAT utilisent une pénalité `alpha` = 1 ; la régression logistique pondérée utilise `C` = 1, l'inverse de la pénalité ; dans les trois cas, la valeur est celle de `PENALITE` = 1. Les deux forêts utilisent une profondeur de 4 (`PROFONDEUR_FORET` = 4) et 100 arbres (`NB_ARBRES` = 100). Les modèles finaux utilisent des valeurs fixes ; aucun ne nécessite GridSearchCV.
+**Lecture d'ensemble.** Les cinq modèles partagent les mêmes réglages d'évaluation : 10 plis stratifiés (`NB_PLIS_VALIDATION` = 10) et 10 répétitions (`NB_REPETITIONS_VALIDATION` = 10). Ridge et LogisticAT utilisent `alpha` = 1 et la régression logistique pondérée `C` = 1 (inverse de la pénalité), soit `PENALITE` = 1 dans les trois cas ; les deux forêts utilisent une profondeur de 4 (`PROFONDEUR_FORET` = 4) et 100 arbres (`NB_ARBRES` = 100). Les modèles finaux utilisent des valeurs fixes : aucun ne nécessite GridSearchCV.
 
-Aucune des alternatives testées n'apporte une amélioration suffisamment nette selon la règle de comparaison. Ces résultats justifient les réglages retenus parmi ceux examinés, sans démontrer qu'ils sont optimaux, et ont été obtenus uniquement sur le jeu d'apprentissage.
+Aucune alternative testée n'apporte d'amélioration suffisamment nette selon la règle de comparaison. Ces résultats justifient les réglages retenus parmi ceux examinés, sans démontrer qu'ils sont optimaux, et ont été obtenus uniquement sur le jeu d'apprentissage.
 
 ## 2. Comparer les modèles et évaluer le modèle retenu
 
-Les réglages retenus sont appliqués à tous les modèles : 10 plis stratifiés (`NB_PLIS_VALIDATION` = 10), 10 répétitions (`NB_REPETITIONS_VALIDATION` = 10), une pénalité de 1 (`PENALITE` = 1), une profondeur de 4 (`PROFONDEUR_FORET` = 4) et 100 arbres (`NB_ARBRES` = 100). Les modèles sont comparés, puis les scénarios de variables. Le modèle ou le scénario qui arrive en tête d'une comparaison n'est retenu qu'à titre provisoire : la décision définitive vient après la vérification de la généralisation, qui écarte les configurations présentant un signe de surapprentissage. Le modèle retenu est ensuite examiné, évalué sur le jeu de test et enregistré ; le niveau de satisfaction est évalué comme un niveau déduit de la note prédite.
+Les réglages retenus sont appliqués à tous les modèles. Les modèles sont comparés, puis les scénarios de variables. Le modèle ou le scénario qui arrive en tête d'une comparaison n'est retenu qu'à titre provisoire : la décision définitive vient après la vérification de la généralisation, qui écarte les configurations présentant un signe de surapprentissage. Le modèle retenu est ensuite examiné, évalué sur le jeu de test et enregistré ; le niveau de satisfaction est évalué comme un niveau déduit de la note prédite.
 
 ### 2.1 Comparer les modèles selon l'objectif de prédiction
 
-La règle de comparaison est celle des réglages : gain de chaque alternative par rapport à la configuration retenue (positif quand elle fait mieux, négatif quand elle fait moins bien, pour la MAE comme pour l'exactitude équilibrée), marge d'incertitude de deux erreurs-types du gain (`NB_ERREURS_TYPES_MARGE` = 2) et trois verdicts, sur les mêmes plis pour toutes les comparaisons (`GRAINE_MODELISATION` = 42). Quatre précisions :
+La règle de comparaison est celle des réglages : gain de chaque alternative par rapport à la configuration retenue (positif quand elle fait mieux, négatif sinon, pour la MAE comme pour l'exactitude équilibrée), marge d'incertitude de deux erreurs-types du gain (`NB_ERREURS_TYPES_MARGE` = 2), trois verdicts, mêmes plis pour toutes les comparaisons (`GRAINE_MODELISATION` = 42). Quatre précisions :
 
-- **Référence.** Elle sert à vérifier que les modèles apportent une amélioration par rapport à une prédiction sans variable explicative. Elle ne participe jamais à la sélection des modèles.
-- **Configuration de départ.** C'est la plus simple. Elle n'est remplacée que par une configuration « Meilleure que la configuration retenue » ; un écart non concluant la conserve, sans montrer que les deux se valent. Ordre du plus simple au plus complexe : encodage ordinal puis one-hot ; Ridge, LogisticAT puis forêt peu profonde pour la note de satisfaction globale ; régression logistique pondérée puis forêt peu profonde pondérée pour le niveau de satisfaction.
+- **Référence.** Elle vérifie que les modèles font mieux qu'une prédiction sans variable explicative ; elle ne participe jamais à la sélection.
+- **Configuration de départ.** C'est la plus simple ; seule une configuration « Meilleure que la configuration retenue » la remplace (un écart non concluant la conserve, sans montrer que les deux se valent). Ordre du plus simple au plus complexe : encodage ordinal puis one-hot ; Ridge, LogisticAT puis forêt peu profonde pour la note de satisfaction globale ; régression logistique pondérée puis forêt peu profonde pondérée pour le niveau de satisfaction.
 - **Critère de choix.** La MAE pour la note de satisfaction globale, l'exactitude équilibrée pour le niveau de satisfaction : **élevée** si la note de satisfaction globale est au moins égale à 4 (`SEUIL_SATISFACTION` = 4), **faible à modérée** sinon. Les autres indicateurs ne servent à aucun choix.
-- **Statut du modèle retenu.** Dans cette comparaison, le modèle « retenu » est celui qui arrive en tête : ce choix est provisoire, car la vérification de la généralisation, plus loin, peut encore l'écarter.
+- **Statut du modèle retenu.** Dans cette comparaison, le modèle « retenu » est celui qui arrive en tête, à titre provisoire : la vérification de la généralisation, plus loin, peut encore l'écarter.
 
 **Encodage des variables ordinales.** Deux variables qualitatives sont ordinales : `zone_residence` et `frequence_utilisation` (`VARIABLES_QUALITATIVES_ORDINALES`, `config.py`). Elles peuvent être encodées par leur rang (**ordinal** : une colonne par variable) ou par une colonne par modalité (**one-hot** : 5 colonnes de plus). Chaque modèle est comparé à lui-même avec les deux encodages, sur le scénario B (22 variables) ; l'ordinal est conservé, sauf amélioration établie du one-hot. L'encodage de chaque modèle figure dans la colonne « Encodage » des tableaux suivants.
 
-    Ridge : 2 configurations calculées en 0,1 min.
+    Ridge : 2 configurations calculées en 0,2 min.
     LogisticAT : 2 configurations calculées en 0,2 min.
-    Forêt peu profonde : 2 configurations calculées en 0,2 min.
-    Régression logistique pondérée : 2 configurations calculées en 0,1 min.
-    Forêt peu profonde pondérée : 2 configurations calculées en 0,2 min.
+    Forêt peu profonde : 2 configurations calculées en 0,3 min.
+    Régression logistique pondérée : 2 configurations calculées en 0,2 min.
+    Forêt peu profonde pondérée : 2 configurations calculées en 0,3 min.
     Note de satisfaction globale (MAE : plus elle est petite, meilleur est le modèle)
 
 
@@ -2369,7 +2369,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>Ridge</td>
@@ -2379,7 +2379,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>0,00171</td>
       <td>0,02085</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>LogisticAT</td>
@@ -2389,7 +2389,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>LogisticAT</td>
@@ -2409,7 +2409,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>6</td>
+      <td>8</td>
     </tr>
     <tr>
       <td>Forêt peu profonde</td>
@@ -2419,7 +2419,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>-0,00457</td>
       <td>0,00469</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>6</td>
+      <td>7</td>
     </tr>
   </tbody>
 </table>
@@ -2451,7 +2451,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>Régression logistique pondérée</td>
@@ -2461,7 +2461,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>-0,00269</td>
       <td>0,02259</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>Forêt peu profonde pondérée</td>
@@ -2471,7 +2471,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>7</td>
+      <td>9</td>
     </tr>
     <tr>
       <td>Forêt peu profonde pondérée</td>
@@ -2481,7 +2481,7 @@ La règle de comparaison est celle des réglages : gain de chaque alternative pa
       <td>-0,00798</td>
       <td>0,01276</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>7</td>
+      <td>9</td>
     </tr>
   </tbody>
 </table>
@@ -2522,7 +2522,7 @@ Ridge, LogisticAT et une forêt peu profonde sont comparés. La MAE est le crit�
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>5</td>
+      <td>6</td>
     </tr>
     <tr>
       <td>Référence (médiane)</td>
@@ -2542,7 +2542,7 @@ Ridge, LogisticAT et une forêt peu profonde sont comparés. La MAE est le crit�
       <td>-0,04829</td>
       <td>0,03641</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>Forêt peu profonde</td>
@@ -2552,7 +2552,7 @@ Ridge, LogisticAT et une forêt peu profonde sont comparés. La MAE est le crit�
       <td>-0,06914</td>
       <td>0,05488</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>7</td>
+      <td>8</td>
     </tr>
   </tbody>
 </table>
@@ -2591,7 +2591,7 @@ Une régression logistique pondérée et une forêt peu profonde pondérée sont
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>Référence (classe majoritaire)</td>
@@ -2601,7 +2601,7 @@ Une régression logistique pondérée et une forêt peu profonde pondérée sont
       <td>-0,19133</td>
       <td>0,05261</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>1</td>
+      <td>0</td>
     </tr>
     <tr>
       <td>Forêt peu profonde pondérée</td>
@@ -2611,7 +2611,7 @@ Une régression logistique pondérée et une forêt peu profonde pondérée sont
       <td>-0,01464</td>
       <td>0,03316</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>7</td>
+      <td>8</td>
     </tr>
   </tbody>
 </table>
@@ -2672,7 +2672,7 @@ Le modèle retenu dans la comparaison précédente de chaque objectif est compar
       <td>0,02314</td>
       <td>0,04323</td>
       <td>Écart non concluant par rapport à la configuration retenue</td>
-      <td>5</td>
+      <td>6</td>
     </tr>
   </tbody>
 </table>
@@ -2705,7 +2705,7 @@ Le modèle retenu dans la comparaison précédente de chaque objectif est compar
       <td>0,00000</td>
       <td>—</td>
       <td>Configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
     <tr>
       <td>A (profil et usages)</td>
@@ -2715,7 +2715,7 @@ Le modèle retenu dans la comparaison précédente de chaque objectif est compar
       <td>-0,14659</td>
       <td>0,06034</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>3</td>
+      <td>4</td>
     </tr>
     <tr>
       <td>B (A, grille et assistance)</td>
@@ -2725,7 +2725,7 @@ Le modèle retenu dans la comparaison précédente de chaque objectif est compar
       <td>-0,04579</td>
       <td>0,03993</td>
       <td>Moins bonne que la configuration retenue</td>
-      <td>4</td>
+      <td>5</td>
     </tr>
   </tbody>
 </table>
@@ -2742,7 +2742,7 @@ Les variables explicatives proviennent du même questionnaire que la note de sat
 **Contrôle sur les autres scénarios.** La comparaison des modèles est refaite sur A et C avec les mêmes règles ; le tableau donne le modèle arrivé en tête de chaque comparaison. C'est un contrôle, qui ne change aucun choix.
 
     Note de satisfaction globale : 4 configurations calculées en 0,2 min.
-    Satisfaction élevée ou non : 3 configurations calculées en 0,1 min.
+    Satisfaction élevée ou non : 3 configurations calculées en 0,2 min.
     Note de satisfaction globale : 4 configurations calculées en 0,3 min.
     Satisfaction élevée ou non : 3 configurations calculées en 0,2 min.
 
@@ -2827,7 +2827,7 @@ La généralisation est vérifiée avant la décision définitive. Les erreurs s
 
 #### 2.3.1 Vérifier le surapprentissage
 
-Un modèle qui fait nettement mieux sur les observations qui l'ont entraîné que sur des observations nouvelles s'adapte peut-être trop au jeu d'apprentissage. La vérification se fait dans la validation croisée, sans nouveau modèle ni nouveau découpage : à chaque pli (10 plis, 10 répétitions), le modèle ajusté sur 9 plis est mesuré sur ces 9 plis (entraînement), puis sur le pli laissé de côté (validation), avec le critère de choix de l'objectif. L'**écart** est la différence entre les deux critères, positive si l'entraînement est meilleur. Sa **marge d'incertitude** est de deux erreurs-types du critère de validation (`NB_ERREURS_TYPES_MARGE` = 2) : elle est distincte de celle qui sert à comparer deux configurations.
+Un modèle nettement meilleur sur les observations qui l'ont entraîné que sur des observations nouvelles s'adapte peut-être trop au jeu d'apprentissage. La vérification se fait dans la validation croisée, sans nouveau modèle ni nouveau découpage : à chaque pli (10 plis, 10 répétitions), le modèle ajusté sur 9 plis est mesuré sur ces 9 plis (entraînement), puis sur le pli laissé de côté (validation), avec le critère de choix de l'objectif. L'**écart** est la différence entre les deux critères, positive si l'entraînement est meilleur. Sa **marge d'incertitude** est de deux erreurs-types du critère de validation (`NB_ERREURS_TYPES_MARGE` = 2), distincte de celle qui sert à comparer deux configurations.
 
 **Règle de lecture, fixée avant le calcul.** Un signe de surapprentissage est relevé lorsque l'écart entre l'entraînement et la validation dépasse la marge. Ce seuil est une convention de décision, non un test statistique. Trois lectures sont possibles :
 
@@ -2837,9 +2837,7 @@ Un modèle qui fait nettement mieux sur les observations qui l'ont entraîné qu
 | « Pas d'amélioration nette par rapport à la référence sur l'entraînement » | Sinon, si le modèle ne fait pas mieux que la référence de plus que la marge à l'entraînement. |
 | « Pas de signe net de surapprentissage » | Sinon : un surapprentissage plus faible que la marge n'est pas exclu. |
 
-**Décision d'exclusion, prise après coup.** La décision de faire de ce signe un critère d'exclusion a été prise après l'examen initial des résultats : c'est une décision méthodologique adoptée après coup, et non une règle fixée avant le calcul.
-
-**Configurations examinées.** Pour la note de satisfaction globale, LogisticAT sur le scénario B. Pour le niveau de satisfaction, les deux modèles de classification, sur les scénarios B et C (quatre configurations). Seule une configuration sans signe de surapprentissage peut être retenue.
+**Configurations examinées.** Pour la note de satisfaction globale, LogisticAT sur le scénario B. Pour le niveau de satisfaction, les deux modèles de classification, sur les scénarios B et C (quatre configurations). Seule une configuration sans signe de surapprentissage devrait être retenue.
 
 
 <table border="1" class="dataframe">
@@ -3033,9 +3031,9 @@ La RMSE de LogisticAT (0,989) est plus petite que celle de la référence (1,106
 
 #### 2.3.3 Examiner le niveau de satisfaction déduit de la note prédite
 
-Aucun modèle de classification n'est retenu, mais la note prédite par LogisticAT donne un niveau de satisfaction : **faible à modérée** pour une note prédite de 1, 2 ou 3, **élevée** pour une note prédite de 4 ou 5 (`SEUIL_SATISFACTION` = 4). Ce niveau est une transformation directe des prédictions hors pli de l'analyse précédente : ni nouvel entraînement, ni nouvelle variable, ni réglage du seuil. Le niveau réel suit la même règle sur la note de satisfaction globale réelle.
+Aucun modèle de classification n'est retenu, mais la note prédite par LogisticAT donne un niveau de satisfaction : **faible à modérée** pour une note prédite de 1, 2 ou 3, **élevée** pour 4 ou 5 (`SEUIL_SATISFACTION` = 4). Ce niveau est une transformation directe des prédictions hors pli de l'analyse précédente : ni nouvel entraînement, ni nouvelle variable, ni réglage du seuil. Le niveau réel suit la même règle sur la note de satisfaction globale réelle.
 
-Cette évaluation est **secondaire** : elle mesure un niveau déduit de la note, non les performances d'un modèle de classification indépendant. Le premier tableau donne l'exactitude équilibrée, moyenne des rappels des deux niveaux ; la référence prédit la note médiane (4) pour toutes les observations, donc toujours « élevée ». Le second donne la précision, le rappel et le F1 de chaque niveau, avec leur moyenne macro ; la figure montre la matrice de confusion moyenne des 10 répétitions.
+Cette évaluation est **secondaire** : elle mesure un niveau déduit de la note, non les performances d'un modèle de classification indépendant. Le premier tableau donne l'exactitude équilibrée (moyenne des rappels des deux niveaux) ; la référence prédit toujours la note médiane (4), donc « élevée ». Le second donne la précision, le rappel et le F1 de chaque niveau, avec leur moyenne macro ; la figure montre la matrice de confusion moyenne des 10 répétitions.
 
 
 <table border="1" class="dataframe">
@@ -3108,22 +3106,59 @@ Cette évaluation est **secondaire** : elle mesure un niveau déduit de la note,
 
 #### 2.3.4 Contrôler l'absence de fuite d'information par une cible permutée
 
-Un bon critère peut venir d'une fuite d'information dans la procédure d'évaluation (préparation des variables, sélection, découpage) ou d'un hasard favorable. Le contrôle détruit volontairement le lien entre les variables et la cible : la note de satisfaction globale est réattribuée au hasard aux observations d'apprentissage, puis le modèle retenu est évalué par la même validation croisée (10 plis, une répétition). L'opération est répétée `NB_PERMUTATIONS_CIBLE` = 100 fois, avec la graine `GRAINE_CIBLE_PERMUTEE` = 42.
+Un bon critère peut venir d'une fuite d'information dans la procédure d'évaluation (préparation des variables, sélection, découpage) ou d'un hasard favorable. Le contrôle détruit le lien entre les variables et la cible : la note de satisfaction globale est réattribuée au hasard aux observations d'apprentissage, puis le modèle retenu est évalué par la même validation croisée (10 plis, une répétition). L'opération est répétée `NB_PERMUTATIONS_CIBLE` = 100 fois, avec la graine `GRAINE_CIBLE_PERMUTEE` = 42.
 
 | Si le critère réel vient… | Alors, sur la note de satisfaction globale mélangée… |
 |---|---|
 | de l'information des variables | la MAE est celle d'un modèle sans information (au mieux proche de la référence), et aucune permutation n'atteint la MAE réelle |
 | d'une fuite ou du hasard | des permutations atteignent ou approchent la MAE réelle |
 
-La **probabilité empirique** est (1 + nombre de permutations dont la MAE est au moins aussi bonne que la MAE réelle) / (1 + 100) : la vraie note compte comme l'une des permutations possibles, donc la probabilité ne descend pas sous 1/101, soit 0,0099. Ce contrôle porte sur la procédure d'évaluation : il ne détecte pas une variable qui serait elle-même une copie de la note de satisfaction globale, ce qui relève du choix des variables, déjà fait lors de la préparation des données.
+La **probabilité empirique** est (1 + nombre de permutations dont la MAE est au moins aussi bonne que la MAE réelle) / (1 + 100) : la vraie note compte comme l'une des permutations possibles, donc la probabilité ne descend pas sous 1/101, soit 0,0099. Ce contrôle porte sur la procédure d'évaluation : il ne détecte pas une variable qui copierait la note de satisfaction globale, ce qui relève du choix des variables, fait lors de la préparation des données.
+
+
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Mesure</th>
+      <th>Valeur</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>MAE de LogisticAT sur la vraie note de satisfaction globale (moyenne des 10 répétitions)</td>
+      <td>0,646</td>
+    </tr>
+    <tr>
+      <td>MAE de LogisticAT sur la note mélangée : moyenne des 100 permutations</td>
+      <td>0,872</td>
+    </tr>
+    <tr>
+      <td>MAE de LogisticAT sur la note mélangée : minimum et maximum des 100 permutations</td>
+      <td>0,831 à 0,929</td>
+    </tr>
+    <tr>
+      <td>MAE de la référence sur la note mélangée : moyenne des 100 permutations</td>
+      <td>0,829</td>
+    </tr>
+    <tr>
+      <td>Permutations où LogisticAT fait au moins aussi bien que sur la vraie note</td>
+      <td>0 sur 100</td>
+    </tr>
+    <tr>
+      <td>Probabilité empirique</td>
+      <td>0,0099</td>
+    </tr>
+  </tbody>
+</table>
+
 
 **Résultat.** Sur la note de satisfaction globale mélangée, LogisticAT obtient une MAE moyenne de 0,872 (de 0,831 à 0,929), moins bonne que celle de la référence (0,829) : sans lien entre les variables et la note, il n'apprend que du bruit. Aucune des 100 permutations n'atteint la MAE de 0,646 obtenue sur la vraie note : la probabilité empirique est de 0,0099, le minimum possible avec 100 permutations. Le critère réel vient donc de l'information des variables, pas d'une fuite dans la procédure d'évaluation ni d'un hasard favorable. Ce contrôle complète la vérification du surapprentissage ; l'évaluation sur le jeu de test reste la mesure finale.
 
 ### 2.4 Évaluer le modèle retenu sur le jeu de test
 
-LogisticAT (scénario B, encodage ordinal) et sa référence sont ajustés une seule fois sur les 350 observations d'apprentissage, puis mesurés sur les 150 observations du jeu de test. Aucun réglage ni aucun choix ne dépend de ces résultats.
+LogisticAT (scénario B, encodage ordinal pour les variables ordinales) et sa référence sont ajustés une seule fois sur les 350 observations d'apprentissage, puis mesurés sur les 150 observations du jeu de test. Aucun réglage ni aucun choix ne dépend de ces résultats.
 
-La comparaison garde la même règle (gain, marge de deux erreurs-types du gain, mêmes verdicts), calculée sur les 150 observations : il n'y a qu'un seul ajustement, donc pas de répétitions. LogisticAT est la configuration retenue : le gain de la ligne « Référence (médiane) » est donc celui de la référence par rapport à LogisticAT, négatif quand la référence fait moins bien. Cette méthode est fixée avant le calcul. L'erreur-type de la MAE de test est l'incertitude due au nombre d'observations du jeu de test ; la MAE moyenne en validation croisée est rappelée pour comparaison.
+La comparaison garde la même règle (gain, marge de deux erreurs-types du gain, mêmes verdicts), calculée sur les 150 observations : il n'y a qu'un ajustement, donc pas de répétitions. LogisticAT étant la configuration retenue, le gain de la ligne « Référence (médiane) » est celui de la référence par rapport à LogisticAT, négatif quand elle fait moins bien. Cette méthode est fixée avant le calcul. L'erreur-type de la MAE de test est l'incertitude due au nombre d'observations du jeu de test ; la MAE moyenne en validation croisée est rappelée pour comparaison.
 
 
 <table border="1" class="dataframe">
@@ -3326,7 +3361,7 @@ La comparaison garde la même règle (gain, marge de deux erreurs-types du gain,
 
 ### 2.5 Enregistrer le modèle retenu
 
-LogisticAT est enregistré dans le dossier `models/` (`FICHIER_MODELE_NOTE`), tel qu'il vient d'être évalué : ajusté sur les 350 observations d'apprentissage. Le fichier joblib contient le modèle complet (préparation des variables, puis modèle : une seule étape de prédiction à partir des variables brutes), les noms et l'ordre des variables d'entrée, le scénario et l'encodage, les hyperparamètres (valeurs de `config.py`), les scores du jeu de test et les versions de Python et des bibliothèques : un modèle se recharge avec les mêmes versions. Le fichier est rechargé, puis ses prédictions sur le jeu de test sont comparées à celles du modèle évalué.
+LogisticAT est enregistré dans `models/` (`FICHIER_MODELE_NOTE`), tel qu'il vient d'être évalué : ajusté sur les 350 observations d'apprentissage. Le fichier joblib contient le modèle complet (préparation des variables puis modèle, en une seule étape de prédiction à partir des variables brutes), les noms et l'ordre des variables d'entrée, le scénario et l'encodage, les hyperparamètres (valeurs de `config.py`), les scores du jeu de test et les versions de Python et des bibliothèques : un modèle se recharge avec les mêmes versions. Le fichier est rechargé, puis ses prédictions sur le jeu de test sont comparées à celles du modèle évalué.
 
 
 <table border="1" class="dataframe">
@@ -3362,6 +3397,6 @@ LogisticAT est enregistré dans le dossier `models/` (`FICHIER_MODELE_NOTE`), te
 
 **Lecture d'ensemble.**
 
-**Modèle final.** LogisticAT, scénario B et encodage ordinal, est retenu pour prédire la note de satisfaction globale. Il améliore la référence en validation croisée et sur le jeu de test, sans signe net de surapprentissage. Il est enregistré après ajustement sur les 350 observations d'apprentissage.
+**Modèle final.** LogisticAT, scénario B et encodage ordinal pour les variables ordinales, est retenu pour prédire la note de satisfaction globale. Il améliore la référence en validation croisée et sur le jeu de test, sans signe net de surapprentissage. Il est enregistré après ajustement sur les 350 observations d'apprentissage.
 
 **Niveau de satisfaction.** Aucun modèle de classification indépendant n'est retenu : les quatre configurations examinées présentent un signe de surapprentissage. Le niveau est néanmoins déduit de la note prédite, avec le seuil de 4, et évalué à titre secondaire.

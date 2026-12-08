@@ -1,0 +1,545 @@
+{
+  "genere_par": "scripts/generer_rapports.py",
+  "empreintes_des_notebooks": {
+    "01_collecte": "6ae7e8636109a1a9",
+    "02_exploration_initiale": "482bdf40552adcd0",
+    "03_nettoyage": "5b15db6e244a22e3",
+    "04_analyse_descriptive": "ee29480a6141bf11",
+    "05_preparation_ml": "a3f7b42ed5cf26d0",
+    "06_modelisation": "7f7091ad9e694795",
+    "07_explicabilite": "a276d95ce2df2790"
+  },
+  "collecte": {
+    "fichier": "soumissions_anonymisees.csv",
+    "nb_observations_lues": 501,
+    "nb_colonnes": 26,
+    "taille": {
+      "taille_collecte": 501,
+      "taille_minimale": 100,
+      "taille_cible": 200,
+      "taille_minimale_atteinte": true,
+      "taille_cible_atteinte": true,
+      "manque_pour_taille_minimale": 0,
+      "manque_pour_taille_cible": 0
+    },
+    "periode": {
+      "debut": "2026-11-09",
+      "fin": "2026-11-22",
+      "nb_jours": 14
+    },
+    "diversite": {
+      "abonnement": {
+        "avec_abonnement": {
+          "nombre": 292,
+          "part": 0.5828343313373253,
+          "part_minimale": 0.25,
+          "condition_respectee": true
+        },
+        "sans_abonnement": {
+          "nombre": 209,
+          "part": 0.4171656686626746,
+          "part_minimale": 0.25,
+          "condition_respectee": true
+        }
+      },
+      "non_etudiants": {
+        "nombre": 363,
+        "part": 0.7245508982035929,
+        "part_minimale": 0.3,
+        "condition_respectee": true
+      }
+    },
+    "conditions_non_respectees": []
+  },
+  "modele_retenu": {
+    "nom_modele": "LogisticAT",
+    "scenario": "B",
+    "encodage": "ordinal",
+    "nb_variables": 22,
+    "hyperparametres": {
+      "penalite": 1,
+      "profondeur": 4,
+      "nb_arbres": 100,
+      "graine": 42
+    },
+    "mae_test": 0.62,
+    "rmse_test": 0.9055385138137416,
+    "versions": {
+      "python": "3.12.10",
+      "scikit-learn": "1.9.1",
+      "mord": "0.7",
+      "pandas": "3.1.1",
+      "numpy": "2.5.4",
+      "joblib": "1.6.0"
+    }
+  },
+  "tableaux": {
+    "comparaison_modeles_note": {
+      "titre": "Note de satisfaction globale : comparaison des modèles (scénario B, validation croisée sur 350 observations)",
+      "lignes": [
+        {
+          "Modèle": "LogisticAT",
+          "Encodage": "ordinal",
+          "MAE moyenne en validation croisée": 0.646,
+          "Écart-type entre répétitions": 0.01,
+          "Gain": 0.0,
+          "Marge d'incertitude du gain": null,
+          "Verdict par rapport à la configuration retenue": "Configuration retenue"
+        },
+        {
+          "Modèle": "Référence (médiane)",
+          "Encodage": null,
+          "MAE moyenne en validation croisée": 0.829,
+          "Écart-type entre répétitions": 0.0,
+          "Gain": -0.18257,
+          "Marge d'incertitude du gain": 0.0797,
+          "Verdict par rapport à la configuration retenue": "Moins bonne que la configuration retenue"
+        },
+        {
+          "Modèle": "Ridge",
+          "Encodage": "ordinal",
+          "MAE moyenne en validation croisée": 0.694,
+          "Écart-type entre répétitions": 0.007,
+          "Gain": -0.04829,
+          "Marge d'incertitude du gain": 0.03641,
+          "Verdict par rapport à la configuration retenue": "Moins bonne que la configuration retenue"
+        },
+        {
+          "Modèle": "Forêt peu profonde",
+          "Encodage": "ordinal",
+          "MAE moyenne en validation croisée": 0.715,
+          "Écart-type entre répétitions": 0.017,
+          "Gain": -0.06914,
+          "Marge d'incertitude du gain": 0.05488,
+          "Verdict par rapport à la configuration retenue": "Moins bonne que la configuration retenue"
+        }
+      ]
+    },
+    "comparaison_modeles_niveau": {
+      "titre": "Niveau de satisfaction (élevée ou non) : comparaison des modèles (scénario B, validation croisée sur 350 observations)",
+      "lignes": [
+        {
+          "Modèle": "Régression logistique pondérée",
+          "Encodage": "ordinal",
+          "Exactitude équilibrée moyenne en validation croisée": 0.691,
+          "Écart-type entre répétitions": 0.012,
+          "Gain": 0.0,
+          "Marge d'incertitude du gain": null,
+          "Verdict par rapport à la configuration retenue": "Configuration retenue"
+        },
+        {
+          "Modèle": "Référence (classe majoritaire)",
+          "Encodage": null,
+          "Exactitude équilibrée moyenne en validation croisée": 0.5,
+          "Écart-type entre répétitions": 0.0,
+          "Gain": -0.19133,
+          "Marge d'incertitude du gain": 0.05261,
+          "Verdict par rapport à la configuration retenue": "Moins bonne que la configuration retenue"
+        },
+        {
+          "Modèle": "Forêt peu profonde pondérée",
+          "Encodage": "ordinal",
+          "Exactitude équilibrée moyenne en validation croisée": 0.677,
+          "Écart-type entre répétitions": 0.019,
+          "Gain": -0.01464,
+          "Marge d'incertitude du gain": 0.03316,
+          "Verdict par rapport à la configuration retenue": "Écart non concluant par rapport à la configuration retenue"
+        }
+      ]
+    },
+    "comparaison_scenarios_note": {
+      "titre": "Note de satisfaction globale : comparaison des scénarios A, B et C (LogisticAT, validation croisée)",
+      "lignes": [
+        {
+          "Scénario": "B (A, grille et assistance)",
+          "Variables avant sélection des indicateurs de thèmes": 22.0,
+          "MAE moyenne en validation croisée": 0.646,
+          "Écart-type entre répétitions": 0.01,
+          "Gain": 0.0,
+          "Marge d'incertitude du gain": null,
+          "Verdict par rapport à la configuration retenue": "Configuration retenue"
+        },
+        {
+          "Scénario": "A (profil et usages)",
+          "Variables avant sélection des indicateurs de thèmes": 11.0,
+          "MAE moyenne en validation croisée": 0.831,
+          "Écart-type entre répétitions": 0.009,
+          "Gain": -0.18514,
+          "Marge d'incertitude du gain": 0.07175,
+          "Verdict par rapport à la configuration retenue": "Moins bonne que la configuration retenue"
+        },
+        {
+          "Scénario": "C (B, indicateurs de thèmes)",
+          "Variables avant sélection des indicateurs de thèmes": 46.0,
+          "MAE moyenne en validation croisée": 0.623,
+          "Écart-type entre répétitions": 0.012,
+          "Gain": 0.02314,
+          "Marge d'incertitude du gain": 0.04323,
+          "Verdict par rapport à la configuration retenue": "Écart non concluant par rapport à la configuration retenue"
+        }
+      ]
+    },
+    "comparaison_scenarios_niveau": {
+      "titre": "Niveau de satisfaction (élevée ou non) : comparaison des scénarios A, B et C (régression logistique pondérée, validation croisée)",
+      "lignes": [
+        {
+          "Scénario": "C (B, indicateurs de thèmes)",
+          "Variables avant sélection des indicateurs de thèmes": 46.0,
+          "Exactitude équilibrée moyenne en validation croisée": 0.737,
+          "Écart-type entre répétitions": 0.012,
+          "Gain": 0.0,
+          "Marge d'incertitude du gain": null,
+          "Verdict par rapport à la configuration retenue": "Configuration retenue"
+        },
+        {
+          "Scénario": "A (profil et usages)",
+          "Variables avant sélection des indicateurs de thèmes": 11.0,
+          "Exactitude équilibrée moyenne en validation croisée": 0.591,
+          "Écart-type entre répétitions": 0.007,
+          "Gain": -0.14659,
+          "Marge d'incertitude du gain": 0.06034,
+          "Verdict par rapport à la configuration retenue": "Moins bonne que la configuration retenue"
+        },
+        {
+          "Scénario": "B (A, grille et assistance)",
+          "Variables avant sélection des indicateurs de thèmes": 22.0,
+          "Exactitude équilibrée moyenne en validation croisée": 0.691,
+          "Écart-type entre répétitions": 0.012,
+          "Gain": -0.04579,
+          "Marge d'incertitude du gain": 0.03993,
+          "Verdict par rapport à la configuration retenue": "Moins bonne que la configuration retenue"
+        }
+      ]
+    },
+    "surapprentissage": {
+      "titre": "Vérification du surapprentissage : entraînement contre validation",
+      "lignes": [
+        {
+          "Objectif de prédiction": "Note de satisfaction globale",
+          "Modèle": "LogisticAT",
+          "Scénario": "B",
+          "Critère": "MAE",
+          "Critère moyen sur l'entraînement": 0.587,
+          "Critère moyen sur la validation": 0.646,
+          "Écart (positif si l'entraînement est meilleur)": 0.05851,
+          "Marge d'incertitude de l'écart": 0.08023,
+          "Lecture": "Pas de signe net de surapprentissage",
+          "Décision": "Retenue"
+        },
+        {
+          "Objectif de prédiction": "Satisfaction élevée ou non",
+          "Modèle": "Régression logistique pondérée",
+          "Scénario": "C",
+          "Critère": "Exactitude équilibrée",
+          "Critère moyen sur l'entraînement": 0.806,
+          "Critère moyen sur la validation": 0.737,
+          "Écart (positif si l'entraînement est meilleur)": 0.06913,
+          "Marge d'incertitude de l'écart": 0.05382,
+          "Lecture": "Signe de surapprentissage",
+          "Décision": "Écartée"
+        },
+        {
+          "Objectif de prédiction": "Satisfaction élevée ou non",
+          "Modèle": "Régression logistique pondérée",
+          "Scénario": "B",
+          "Critère": "Exactitude équilibrée",
+          "Critère moyen sur l'entraînement": 0.753,
+          "Critère moyen sur la validation": 0.691,
+          "Écart (positif si l'entraînement est meilleur)": 0.06187,
+          "Marge d'incertitude de l'écart": 0.05633,
+          "Lecture": "Signe de surapprentissage",
+          "Décision": "Écartée"
+        },
+        {
+          "Objectif de prédiction": "Satisfaction élevée ou non",
+          "Modèle": "Forêt peu profonde pondérée",
+          "Scénario": "C",
+          "Critère": "Exactitude équilibrée",
+          "Critère moyen sur l'entraînement": 0.851,
+          "Critère moyen sur la validation": 0.7,
+          "Écart (positif si l'entraînement est meilleur)": 0.15104,
+          "Marge d'incertitude de l'écart": 0.05606,
+          "Lecture": "Signe de surapprentissage",
+          "Décision": "Écartée"
+        },
+        {
+          "Objectif de prédiction": "Satisfaction élevée ou non",
+          "Modèle": "Forêt peu profonde pondérée",
+          "Scénario": "B",
+          "Critère": "Exactitude équilibrée",
+          "Critère moyen sur l'entraînement": 0.856,
+          "Critère moyen sur la validation": 0.677,
+          "Écart (positif si l'entraînement est meilleur)": 0.1792,
+          "Marge d'incertitude de l'écart": 0.05707,
+          "Lecture": "Signe de surapprentissage",
+          "Décision": "Écartée"
+        }
+      ]
+    },
+    "jeu_de_test_note": {
+      "titre": "Note de satisfaction globale : erreur moyenne (MAE) du modèle retenu et de la référence, sur le jeu de test",
+      "lignes": [
+        {
+          "Modèle": "LogisticAT",
+          "MAE moyenne en validation croisée (350 observations)": 0.646,
+          "MAE sur le jeu de test (150 observations)": 0.62,
+          "Erreur-type de la MAE de test": 0.054,
+          "Gain": 0.0,
+          "Marge d'incertitude du gain": null,
+          "Verdict par rapport à la configuration retenue": "Configuration retenue"
+        },
+        {
+          "Modèle": "Référence (médiane)",
+          "MAE moyenne en validation croisée (350 observations)": 0.829,
+          "MAE sur le jeu de test (150 observations)": 0.84,
+          "Erreur-type de la MAE de test": 0.061,
+          "Gain": -0.22,
+          "Marge d'incertitude du gain": 0.12673,
+          "Verdict par rapport à la configuration retenue": "Moins bonne que la configuration retenue"
+        }
+      ]
+    },
+    "jeu_de_test_rmse": {
+      "titre": "Note de satisfaction globale : RMSE sur le jeu de test",
+      "lignes": [
+        {
+          "Indicateur": "RMSE (en points de note)",
+          "LogisticAT": 0.906,
+          "Référence (médiane)": 1.12
+        }
+      ]
+    },
+    "jeu_de_test_niveau": {
+      "titre": "Niveau de satisfaction déduit de la note prédite : exactitude équilibrée sur le jeu de test",
+      "lignes": [
+        {
+          "Note prédite par": "LogisticAT",
+          "Exactitude équilibrée moyenne en validation croisée (350 observations)": 0.653,
+          "Exactitude équilibrée sur le jeu de test (150 observations)": 0.692,
+          "Erreur-type de l'exactitude équilibrée de test": 0.04
+        },
+        {
+          "Note prédite par": "Référence (médiane)",
+          "Exactitude équilibrée moyenne en validation croisée (350 observations)": 0.5,
+          "Exactitude équilibrée sur le jeu de test (150 observations)": 0.5,
+          "Erreur-type de l'exactitude équilibrée de test": 0.0
+        }
+      ]
+    },
+    "jeu_de_test_par_note": {
+      "titre": "Précision, rappel et F1 pour chaque note de satisfaction globale réelle, sur le jeu de test",
+      "lignes": [
+        {
+          "Note de satisfaction globale réelle": 1.0,
+          "Effectif": 7.0,
+          "Précision": 1.0,
+          "Rappel": 0.143,
+          "F1": 0.25
+        },
+        {
+          "Note de satisfaction globale réelle": 2.0,
+          "Effectif": 10.0,
+          "Précision": 0.4,
+          "Rappel": 0.2,
+          "F1": 0.267
+        },
+        {
+          "Note de satisfaction globale réelle": 3.0,
+          "Effectif": 24.0,
+          "Précision": 0.333,
+          "Rappel": 0.25,
+          "F1": 0.286
+        },
+        {
+          "Note de satisfaction globale réelle": 4.0,
+          "Effectif": 48.0,
+          "Précision": 0.347,
+          "Rappel": 0.521,
+          "F1": 0.417
+        },
+        {
+          "Note de satisfaction globale réelle": 5.0,
+          "Effectif": 61.0,
+          "Précision": 0.667,
+          "Rappel": 0.59,
+          "F1": 0.626
+        },
+        {
+          "Note de satisfaction globale réelle": "Moyenne macro",
+          "Effectif": null,
+          "Précision": 0.549,
+          "Rappel": 0.341,
+          "F1": 0.369
+        }
+      ]
+    },
+    "jeu_de_test_par_niveau": {
+      "titre": "Précision, rappel et F1 pour chaque niveau de satisfaction réel, sur le jeu de test",
+      "lignes": [
+        {
+          "Niveau de satisfaction réel": "Faible à modérée",
+          "Effectif": 41.0,
+          "Précision": 0.75,
+          "Rappel": 0.439,
+          "F1": 0.554
+        },
+        {
+          "Niveau de satisfaction réel": "Élevée",
+          "Effectif": 109.0,
+          "Précision": 0.817,
+          "Rappel": 0.945,
+          "F1": 0.877
+        },
+        {
+          "Niveau de satisfaction réel": "Moyenne macro",
+          "Effectif": null,
+          "Précision": 0.784,
+          "Rappel": 0.692,
+          "F1": 0.715
+        }
+      ]
+    },
+    "validation_croisee_par_note": {
+      "titre": "Précision, rappel et F1 moyens pour chaque note de satisfaction globale réelle, en validation croisée",
+      "lignes": [
+        {
+          "Note de satisfaction globale réelle": 1.0,
+          "Effectif": 16.0,
+          "Précision moyenne": 0.483,
+          "Rappel moyen": 0.088,
+          "F1 moyen": 0.147
+        },
+        {
+          "Note de satisfaction globale réelle": 2.0,
+          "Effectif": 21.0,
+          "Précision moyenne": 0.493,
+          "Rappel moyen": 0.143,
+          "F1 moyen": 0.221
+        },
+        {
+          "Note de satisfaction globale réelle": 3.0,
+          "Effectif": 57.0,
+          "Précision moyenne": 0.287,
+          "Rappel moyen": 0.253,
+          "F1 moyen": 0.269
+        },
+        {
+          "Note de satisfaction globale réelle": 4.0,
+          "Effectif": 113.0,
+          "Précision moyenne": 0.385,
+          "Rappel moyen": 0.56,
+          "F1 moyen": 0.456
+        },
+        {
+          "Note de satisfaction globale réelle": 5.0,
+          "Effectif": 143.0,
+          "Précision moyenne": 0.676,
+          "Rappel moyen": 0.598,
+          "F1 moyen": 0.635
+        },
+        {
+          "Note de satisfaction globale réelle": "Moyenne macro",
+          "Effectif": null,
+          "Précision moyenne": 0.465,
+          "Rappel moyen": 0.328,
+          "F1 moyen": 0.345
+        }
+      ]
+    },
+    "validation_croisee_par_niveau": {
+      "titre": "Précision, rappel et F1 moyens pour chaque niveau de satisfaction réel, en validation croisée",
+      "lignes": [
+        {
+          "Niveau de satisfaction réel": "Faible à modérée",
+          "Effectif": 94.0,
+          "Précision moyenne": 0.624,
+          "Rappel moyen": 0.393,
+          "F1 moyen": 0.481
+        },
+        {
+          "Niveau de satisfaction réel": "Élevée",
+          "Effectif": 256.0,
+          "Précision moyenne": 0.804,
+          "Rappel moyen": 0.912,
+          "F1 moyen": 0.855
+        },
+        {
+          "Niveau de satisfaction réel": "Moyenne macro",
+          "Effectif": null,
+          "Précision moyenne": 0.714,
+          "Rappel moyen": 0.653,
+          "F1 moyen": 0.668
+        }
+      ]
+    },
+    "modele_explique": {
+      "titre": "Modèle expliqué et observations utilisées",
+      "lignes": [
+        {
+          "Modèle": "LogisticAT",
+          "Scénario": "B",
+          "Encodage": "ordinal",
+          "Variables d'entrée": 22.0,
+          "Observations d'apprentissage": 350.0,
+          "Observations de test": 150.0,
+          "MAE sur les 150 observations de test": 0.62
+        }
+      ]
+    },
+    "importance_variables": {
+      "titre": "Variables les plus importantes pour la note de satisfaction globale prédite (valeurs SHAP, jeu de test)",
+      "lignes": [
+        {
+          "Variable": "Qualité du service rendu",
+          "Importance (150 observations de test)": 0.235,
+          "Association observée avec la satisfaction globale (500 observations)": "corrélation positive modérée (rho = 0,49)"
+        },
+        {
+          "Variable": "Nombre de problèmes",
+          "Importance (150 observations de test)": 0.234,
+          "Association observée avec la satisfaction globale (500 observations)": "corrélation négative modérée (rho = -0,32)"
+        },
+        {
+          "Variable": "Note du service client",
+          "Importance (150 observations de test)": 0.173,
+          "Association observée avec la satisfaction globale (500 observations)": "corrélation positive modérée (rho = 0,43)"
+        },
+        {
+          "Variable": "Sécurité perçue",
+          "Importance (150 observations de test)": 0.164,
+          "Association observée avec la satisfaction globale (500 observations)": "corrélation positive modérée (rho = 0,40)"
+        },
+        {
+          "Variable": "Présence d'une note du service client",
+          "Importance (150 observations de test)": 0.128,
+          "Association observée avec la satisfaction globale (500 observations)": "écart de 5,2 points entre groupes"
+        },
+        {
+          "Variable": "Disponibilité",
+          "Importance (150 observations de test)": 0.119,
+          "Association observée avec la satisfaction globale (500 observations)": "corrélation positive modérée (rho = 0,37)"
+        },
+        {
+          "Variable": "Statut professionnel",
+          "Importance (150 observations de test)": 0.093,
+          "Association observée avec la satisfaction globale (500 observations)": "écart de 2,1 points entre groupes"
+        },
+        {
+          "Variable": "Zone de résidence",
+          "Importance (150 observations de test)": 0.092,
+          "Association observée avec la satisfaction globale (500 observations)": "corrélation négative faible (rho = -0,01)"
+        },
+        {
+          "Variable": "Équipement numérique",
+          "Importance (150 observations de test)": 0.078,
+          "Association observée avec la satisfaction globale (500 observations)": "écart de 1,8 point entre groupes"
+        },
+        {
+          "Variable": "Durée d'une session",
+          "Importance (150 observations de test)": 0.07,
+          "Association observée avec la satisfaction globale (500 observations)": "corrélation positive faible (rho = 0,06)"
+        }
+      ]
+    }
+  }
+}

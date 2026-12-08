@@ -1,4 +1,4 @@
-<!-- Export de 01_collecte.ipynb sans le code. Empreinte du notebook : 9491fd19fafb7a1c. -->
+<!-- Export de 01_collecte.ipynb sans le code. Empreinte du notebook : 6ae7e8636109a1a9. -->
 # 01 – Collecte et chargement des données brutes
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -50,9 +50,9 @@ L'aperçu présente trois lignes du DataFrame, sans les commentaires libres susc
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>Soumission 1</th>
-      <th>Soumission 2</th>
-      <th>Soumission 3</th>
+      <th>Observation 1</th>
+      <th>Observation 2</th>
+      <th>Observation 3</th>
     </tr>
   </thead>
   <tbody>
@@ -212,15 +212,15 @@ Cette section compare les résultats de la collecte aux conditions définies ava
 
 ### 2.1 Vérifier la taille de la collecte
 
-    Taille de la collecte : 501 soumissions (lignes du DataFrame)
-    Taille minimale définie : 100 soumissions -> atteinte
-    Taille cible souhaitée : 200 soumissions -> atteinte
+    Taille de la collecte : 501 observations (lignes du DataFrame)
+    Taille minimale définie : 100 observations -> atteinte
+    Taille cible souhaitée : 200 observations -> atteinte
 
 
 ### 2.2 Décrire la période de collecte
 
-    Première soumission : 09/11/2026 à 12:36
-    Dernière soumission : 22/11/2026 à 01:17
+    Première observation : 09/11/2026 à 12:36
+    Dernière observation : 22/11/2026 à 01:17
     Durée de la collecte : 14 jours (premier et dernier jour inclus)
 
 
@@ -301,7 +301,7 @@ Deux conditions de répartition ont été définies avant la collecte : chaque g
     <tr>
       <td>Taille de la collecte</td>
       <td>Taille minimale définie : 100 ; taille cible souhaitée : 200</td>
-      <td>501 soumissions collectées</td>
+      <td>501 observations collectées</td>
       <td>Taille minimale et taille cible atteintes</td>
     </tr>
     <tr>

@@ -19,9 +19,11 @@ utilisée par les autres modules et par les notebooks.
 """
 
 import csv
+import logging
 import re
 import unicodedata
 from pathlib import Path
+from typing import Any, SupportsFloat
 
 import pandas as pd
 
@@ -39,8 +41,10 @@ from src.config import (
     VARIABLES_GRILLE_EVALUATION,
 )
 
+logger = logging.getLogger(__name__)
 
-def charger_soumissions_brutes(chemin=FICHIER_SOUMISSIONS_BRUTES):
+
+def charger_soumissions_brutes(chemin: Path | str = FICHIER_SOUMISSIONS_BRUTES) -> pd.DataFrame:
     """Charge soumissions_brutes.csv dans un DataFrame pandas.
 
     Toutes les colonnes du CSV sont lues comme du texte dans le DataFrame.
@@ -56,7 +60,7 @@ def charger_soumissions_brutes(chemin=FICHIER_SOUMISSIONS_BRUTES):
     if not chemin.exists():
         raise FileNotFoundError(
             f"Fichier introuvable : {chemin}\n"
-            "Exporter les soumissions Google Sheets au format CSV et enregistrer "
+            "Exporter les observations Google Sheets au format CSV et enregistrer "
             "le fichier sous le nom soumissions_brutes.csv, ou générer un fichier "
             "de test avec : python tests/generer_exemple_factice.py "
             "(puis copier data/raw/exemple_factice.csv sous le nom soumissions_brutes.csv)"
@@ -81,7 +85,7 @@ def charger_soumissions_brutes(chemin=FICHIER_SOUMISSIONS_BRUTES):
 
     if soumissions.empty:
         raise ValueError(
-            f"Le fichier soumissions_brutes.csv ne contient aucune soumission : {chemin}"
+            f"Le fichier soumissions_brutes.csv ne contient aucune observation : {chemin}"
         )
 
     if soumissions.shape[1] != NB_COLONNES_ATTENDU:
@@ -92,10 +96,11 @@ def charger_soumissions_brutes(chemin=FICHIER_SOUMISSIONS_BRUTES):
             "vérifier la structure du questionnaire et l'exportation."
         )
 
+    logger.info("Lecture de %s : %d lignes, %d colonnes", chemin.name, *soumissions.shape)
     return soumissions
 
 
-def noms_colonnes_csv_attendus():
+def noms_colonnes_csv_attendus() -> list[str]:
     """Construit les en-têtes attendus dans soumissions_brutes.csv
     à partir des variables définies dans questionnaire/dictionnaire_variables.csv.
     """
@@ -127,7 +132,7 @@ def noms_colonnes_csv_attendus():
     return noms
 
 
-def _normaliser_texte(texte):
+def _normaliser_texte(texte: str) -> str:
     """Harmonise les apostrophes, les espaces et la forme Unicode afin
     d'ignorer les différences typographiques sans ignorer les différences de contenu.
     """
@@ -139,7 +144,7 @@ def _normaliser_texte(texte):
     return re.sub(r"\s+", " ", texte).strip()
 
 
-def verifier_noms_colonnes_csv(soumissions):
+def verifier_noms_colonnes_csv(soumissions: pd.DataFrame) -> None:
     """Vérifie que les en-têtes du CSV correspondent au questionnaire, dans le même ordre.
 
     S'applique au DataFrame tel qu'il vient d'être lu : ses colonnes portent encore les en-têtes du CSV.
@@ -169,7 +174,7 @@ def verifier_noms_colonnes_csv(soumissions):
         )
 
 
-def renommer_colonnes_dataframe(soumissions):
+def renommer_colonnes_dataframe(soumissions: pd.DataFrame) -> pd.DataFrame:
     """Renvoie une copie du DataFrame dont les colonnes sont renommées avec les noms courts définis dans config.py."""
     verifier_noms_colonnes_csv(soumissions)
 
@@ -179,7 +184,7 @@ def renommer_colonnes_dataframe(soumissions):
     return soumissions_renommees
 
 
-def convertir_dates(soumissions):
+def convertir_dates(soumissions: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, list[Any]]]:
     """Convertit les colonnes horodateur et date_derniere_commande au format datetime.
 
     Renvoie un tuple contenant le DataFrame converti
@@ -224,7 +229,7 @@ def convertir_dates(soumissions):
 # BILAN DE LA COLLECTE
 # ----------------------------------------------------------------------------------------
 
-def bilan_taille_collecte(soumissions):
+def bilan_taille_collecte(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Compare la taille de la collecte à la taille minimale et à la taille cible souhaitée."""
     nombre = len(soumissions)
     taille_minimale = CONDITIONS_COLLECTE["taille_minimale_collecte"]
@@ -241,7 +246,7 @@ def bilan_taille_collecte(soumissions):
     }
 
 
-def convertir_reponses_en_codes(soumissions, variable):
+def convertir_reponses_en_codes(soumissions: pd.DataFrame, variable: str) -> pd.Series:
     """Convertit les réponses de la colonne indiquée du DataFrame en codes définis dans config.py."""
     table = {
         _normaliser_texte(texte): code
@@ -257,7 +262,7 @@ def convertir_reponses_en_codes(soumissions, variable):
     )
 
 
-def detecter_ecarts_choix_questionnaire(soumissions):
+def detecter_ecarts_choix_questionnaire(soumissions: pd.DataFrame) -> dict[str, dict[Any, int]]:
     """Repère, dans le DataFrame, les réponses qui ne correspondent pas aux choix du questionnaire diffusé."""
     ecarts = {}
 
@@ -278,7 +283,7 @@ def detecter_ecarts_choix_questionnaire(soumissions):
     return ecarts
 
 
-def bilan_diversite(soumissions):
+def bilan_diversite(soumissions: pd.DataFrame) -> dict[str, Any]:
     """Compare la répartition des observations du DataFrame aux proportions minimales attendues."""
     nombre = len(soumissions)
 
@@ -331,7 +336,7 @@ def bilan_diversite(soumissions):
     }
 
 
-def periode_collecte(soumissions_converties):
+def periode_collecte(soumissions_converties: pd.DataFrame) -> dict[str, Any]:
     """Renvoie la première et la dernière observation du DataFrame ainsi que la durée de collecte.
 
     Le calcul s'appuie sur la colonne horodateur.
@@ -354,17 +359,17 @@ def periode_collecte(soumissions_converties):
 # ÉCRITURE DES NOMBRES
 # ----------------------------------------------------------------------------------------
 
-def formater_decimal(valeur, decimales):
+def formater_decimal(valeur: float, decimales: int) -> str:
     """Écrit un nombre avec la virgule décimale et le nombre de décimales demandé (« 3,50 »)."""
     valeur = round(valeur, decimales) + 0  # un zéro ne s'écrit jamais « -0,00 »
     return f"{valeur:.{decimales}f}".replace(".", ",")
 
 
-def formater_pourcentage(part, decimales=1):
+def formater_pourcentage(part: float, decimales: int = 1) -> str:
     """Écrit une part (entre 0 et 1) en pourcentage (« 73,0 % »)."""
     return f"{formater_decimal(100 * part, decimales)} %"
 
 
-def formater_nombre(valeur):
+def formater_nombre(valeur: SupportsFloat | None) -> str:
     """Écrit un nombre sans zéro inutile (« 4 » ou « 3,5 »), et « — » s'il est manquant."""
     return "—" if pd.isna(valeur) else f"{valeur:g}".replace(".", ",")

@@ -1,0 +1,4 @@
+﻿Modèle;Encodage;Exactitude équilibrée moyenne en validation croisée;Écart-type entre répétitions;Gain;Marge d'incertitude du gain;Verdict par rapport à la configuration retenue
+Régression logistique pondérée;ordinal;0,691;0,012;0,00000;—;Configuration retenue
+Référence (classe majoritaire);—;0,500;0,000;-0,19133;0,05261;Moins bonne que la configuration retenue
+Forêt peu profonde pondérée;ordinal;0,677;0,019;-0,01464;0,03316;Écart non concluant par rapport à la configuration retenue

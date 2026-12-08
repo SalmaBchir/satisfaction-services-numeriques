@@ -1,0 +1,4 @@
+﻿Scénario;Variables avant sélection des indicateurs de thèmes;MAE moyenne en validation croisée;Écart-type entre répétitions;Gain;Marge d'incertitude du gain;Verdict par rapport à la configuration retenue
+B (A, grille et assistance);22;0,646;0,010;0,00000;—;Configuration retenue
+A (profil et usages);11;0,831;0,009;-0,18514;0,07175;Moins bonne que la configuration retenue
+C (B, indicateurs de thèmes);46;0,623;0,012;0,02314;0,04323;Écart non concluant par rapport à la configuration retenue

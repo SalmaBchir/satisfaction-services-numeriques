@@ -6,6 +6,8 @@ generer_figures.py : met à jour les figures de reports/figures/ : celles qui vi
   (rien n'est recalculé : si le notebook est rejoué, relancer ce script remet les figures à jour) ;
 - probabilites_cinq_notes.png : tracé avec le modèle enregistré (models/modele_note_satisfaction.joblib) sur une observation d'apprentissage
   du fichier de référence de l'explication (models/reference_explication.joblib), choisie parce que sa note prédite diffère de sa note la plus probable.
+- chaine_de_traitement.png : schéma des neuf étapes, du questionnaire à l'application ; les nombres viennent de questionnaire/questionnaire.md,
+  du fichier anonymisé de la collecte (data/raw/) et du tableau « Modèle expliqué » du notebook 07.
 
 Utilisation, depuis le dossier du projet, avec l'environnement du projet (matplotlib, scikit-learn, mord) :
     python reports/generer_figures.py
@@ -13,6 +15,7 @@ Utilisation, depuis le dossier du projet, avec l'environnement du projet (matplo
 
 import base64
 import json
+import re
 import sys
 import textwrap
 from html.parser import HTMLParser
@@ -26,10 +29,10 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
-from matplotlib.patches import Patch  # noqa: E402
+from matplotlib.patches import FancyBboxPatch, Patch, Rectangle  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
-from src.collecte import formater_decimal, formater_pourcentage  # noqa: E402
+from src.collecte import charger_soumissions_brutes, formater_decimal, formater_pourcentage  # noqa: E402
 
 DOSSIER_NOTEBOOKS = RACINE / "notebooks"
 NOTEBOOK_MODELISATION = DOSSIER_NOTEBOOKS / "06_modelisation.ipynb"
@@ -479,6 +482,87 @@ def tracer_probabilites(probabilites, classes, note_predite, fichier):
         plt.close(fig)
 
 
+FICHIER_QUESTIONNAIRE = RACINE / "questionnaire" / "questionnaire.md"
+FICHIER_ANONYMISE = RACINE / "data" / "raw" / "soumissions_anonymisees.csv"
+NOTEBOOK_EXPLICABILITE = DOSSIER_NOTEBOOKS / "07_explicabilite.ipynb"
+
+
+def valeurs_de_la_chaine():
+    """Nombres du schéma de la chaîne de traitement : questions (questionnaire.md), observations lues (CSV), puis apprentissage, test, variables, modèle (notebook 07)."""
+    correspondance = re.search(r"(\d+) questions affichées", FICHIER_QUESTIONNAIRE.read_text(encoding="utf-8"))
+    assert correspondance, "questionnaire/questionnaire.md ne dit plus « N questions affichées »."
+    candidats = [(entetes, lignes) for _, entetes, lignes in tableaux_du_notebook(NOTEBOOK_EXPLICABILITE) if entetes[:1] == ["Modèle"] and "Observations d'apprentissage" in entetes]
+    assert len(candidats) == 1, f"{len(candidats)} tableaux « Modèle expliqué » trouvés dans le notebook 07 (1 attendu) : le notebook a-t-il été rejoué ?"
+    entetes, lignes = candidats[0]
+    ligne = dict(zip(entetes, lignes[0]))
+    apprentissage, test = int(ligne["Observations d'apprentissage"]), int(ligne["Observations de test"])
+    return {
+        "nb_questions": int(correspondance.group(1)),
+        "nb_lues": len(charger_soumissions_brutes(FICHIER_ANONYMISE)),
+        "nb_conservees": apprentissage + test,
+        "nb_apprentissage": apprentissage,
+        "nb_test": test,
+        "nb_variables": int(ligne["Variables d'entrée"]),
+        "modele": ligne["Modèle"],
+        "scenario": ligne["Scénario"],
+    }
+
+
+def tracer_chaine_de_traitement(valeurs, fichier):
+    """Schéma des neuf étapes, du questionnaire à l'application ; en bleu les étapes réalisées dans un notebook, en orange les autres."""
+    etapes = [
+        ("1. Questionnaire", f"Google Forms\n{valeurs['nb_questions']} questions", ORANGE),
+        ("2. Collecte", f"notebook 01\n{valeurs['nb_lues']} observations", BLEU),
+        ("3. Exploration", "notebook 02\nanomalies repérées", BLEU),
+        ("4. Nettoyage", f"notebook 03\n{valeurs['nb_conservees']} observations", BLEU),
+        ("5. Analyse", "notebook 04\nfacteurs associés", BLEU),
+        ("6. Préparation", f"notebook 05\n{valeurs['nb_apprentissage']} apprentissage, {valeurs['nb_test']} test", BLEU),
+        ("7. Modélisation", f"notebook 06\n{valeurs['modele']}, scénario {valeurs['scenario']}", BLEU),
+        ("8. SHAP", f"notebook 07\ncontribution de {valeurs['nb_variables']} variables", BLEU),
+        ("9. Application", "app/ : Streamlit\nnote prédite + explication", ORANGE),
+    ]
+    largeur_figure, hauteur_figure = 13.75, 4.97
+    largeur, hauteur, hauteur_entete, pas, marge = 2.41, 1.2, 0.45, 2.62, 0.32
+    haut_des_lignes = (1.25, 3.12)  # distance entre le haut de la figure et le haut de chaque rangée de boîtes
+    fleche = {"arrowstyle": "-|>", "color": TEXTE_SECONDAIRE, "lw": 2.4, "shrinkA": 0, "shrinkB": 0, "mutation_scale": 13}
+
+    def boite(indice):
+        """(x gauche, y bas) de la boîte de l'étape ; cinq étapes sur la première rangée, quatre sur la seconde."""
+        return marge + pas * (indice % 5), hauteur_figure - haut_des_lignes[indice // 5] - hauteur
+
+    with plt.rc_context(STYLE):
+        fig = plt.figure(figsize=(largeur_figure, hauteur_figure))
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.set_xlim(0, largeur_figure)
+        ax.set_ylim(0, hauteur_figure)
+        ax.axis("off")
+        ax.text(0.33, hauteur_figure - 0.38, "Chaîne de traitement du projet", fontsize=15, fontweight="bold", va="center", ha="left")
+        for x_carre, couleur, texte in ((6.71, BLEU, "étape réalisée dans un notebook"), (10.1, ORANGE, "étape hors notebook")):
+            ax.add_patch(FancyBboxPatch((x_carre, hauteur_figure - 0.59), 0.25, 0.25, boxstyle="round,pad=0,rounding_size=0.05", facecolor=couleur, edgecolor="none"))
+            ax.text(x_carre + 0.33, hauteur_figure - 0.465, texte, fontsize=10.5, va="center", ha="left")
+        for indice, (titre, texte, couleur) in enumerate(etapes):
+            x, y = boite(indice)
+            cadre = FancyBboxPatch((x, y), largeur, hauteur, boxstyle="round,pad=0,rounding_size=0.1", facecolor="white", edgecolor=couleur, linewidth=2.2, zorder=2)
+            ax.add_patch(cadre)
+            entete = Rectangle((x, y + hauteur - hauteur_entete), largeur, hauteur_entete, facecolor=couleur, edgecolor="none", zorder=3)
+            ax.add_patch(entete)
+            entete.set_clip_path(cadre)
+            ax.text(x + largeur / 2, y + hauteur - hauteur_entete / 2, titre, color="white", fontsize=12.5, fontweight="bold", ha="center", va="center", zorder=4)
+            ax.text(x + largeur / 2, y + (hauteur - hauteur_entete) / 2, texte, fontsize=10, ha="center", va="center", linespacing=1.5, zorder=4)
+        for indice in (0, 1, 2, 3, 5, 6, 7):  # flèches horizontales à l'intérieur d'une rangée
+            x, y = boite(indice)
+            milieu = y + (hauteur - hauteur_entete) / 2
+            ax.annotate("", xy=(x + pas - 0.03, milieu), xytext=(x + largeur + 0.03, milieu), arrowprops=fleche, zorder=1)
+        # De l'étape 5 (fin de la première rangée) à l'étape 6 (début de la seconde).
+        x_cinq, y_cinq = boite(4)
+        x_six, y_six = boite(5)
+        niveau = (y_cinq + y_six + hauteur) / 2
+        ax.plot([x_cinq + largeur / 2, x_cinq + largeur / 2, x_six + largeur / 2], [y_cinq - 0.02, niveau, niveau], color=TEXTE_SECONDAIRE, lw=2.4, solid_capstyle="butt", zorder=1)
+        ax.annotate("", xy=(x_six + largeur / 2, y_six + hauteur + 0.03), xytext=(x_six + largeur / 2, niveau), arrowprops=fleche, zorder=1)
+        fig.savefig(fichier, dpi=RESOLUTION)
+        plt.close(fig)
+
+
 def images_du_notebook(nom_notebook):
     """Images PNG des sorties du notebook (octets), dans l'ordre d'apparition."""
     notebook = json.loads((DOSSIER_NOTEBOOKS / f"{nom_notebook}.ipynb").read_text(encoding="utf-8"))
@@ -504,12 +588,15 @@ def copier_figures_des_notebooks():
 def main():
     copier_figures_des_notebooks()
     valeurs = valeurs_du_notebook()
-    valeurs = valeurs_du_notebook()
     tracer_comparaison_modeles(valeurs, DOSSIER_FIGURES / "comparaison_modeles.png")
     tracer_comparaison_scenarios(valeurs, DOSSIER_FIGURES / "comparaison_scenarios.png")
     probabilites, classes, note_predite = probabilites_de_l_exemple()
     tracer_probabilites(probabilites, classes, note_predite, DOSSIER_FIGURES / "probabilites_cinq_notes.png")
-    print(f"Figures à jour dans reports/figures/ : {len(FIGURES_DES_NOTEBOOKS)} copiées des notebooks, 3 tracées (comparaison_modeles, comparaison_scenarios, probabilites_cinq_notes).")
+    tracer_chaine_de_traitement(valeurs_de_la_chaine(), DOSSIER_FIGURES / "chaine_de_traitement.png")
+    print(
+        f"Figures à jour dans reports/figures/ : {len(FIGURES_DES_NOTEBOOKS)} copiées des notebooks, 4 tracées "
+        "(comparaison_modeles, comparaison_scenarios, probabilites_cinq_notes, chaine_de_traitement)."
+    )
 
 
 if __name__ == "__main__":

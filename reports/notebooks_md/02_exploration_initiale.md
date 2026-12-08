@@ -1,4 +1,4 @@
-<!-- Export de 02_exploration_initiale.ipynb sans le code. Empreinte du notebook : 651da337ae0f32cd. -->
+<!-- Export de 02_exploration_initiale.ipynb sans le code. Empreinte du notebook : 482bdf40552adcd0. -->
 # 02 – Exploration initiale des données brutes
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -238,7 +238,7 @@ Une cellule vide du CSV dans une question **obligatoire** est une **anomalie** :
 Une valeur non convertible est une cellule non vide du CSV dont le contenu ne peut pas être converti en nombre ou en date.
 Exemple : « abc » dans une colonne numérique.
 
-    Valeurs non convertibles (index des soumissions dans le DataFrame) :
+    Valeurs non convertibles (index des observations dans le DataFrame) :
       Aucune.
 
 
@@ -296,8 +296,8 @@ Une incohérence est une contradiction entre plusieurs colonnes d'une même obse
   <thead>
     <tr style="text-align: right;">
       <th>Règle d'incohérence</th>
-      <th>Nombre de soumissions concernées</th>
-      <th>Part des soumissions</th>
+      <th>Nombre d'observations concernées</th>
+      <th>Part des observations</th>
       <th>Index des lignes dans le DataFrame</th>
     </tr>
   </thead>
@@ -334,8 +334,8 @@ Une incohérence est une contradiction entre plusieurs colonnes d'une même obse
 
 Deux observations sont **identiques** si toutes les colonnes du DataFrame, à l'exception de l'horodateur, sont égales. Elles forment un **doublon probable** si, en plus, au moins un **commentaire libre** est renseigné : il s'agit probablement d'un envoi répété.
 
-    Doublons probables : 2 soumissions sur 501 (0,4 %), réparties en 1 ensemble de soumissions identiques.
-      Ensemble 1 : soumissions 34, 35 (index du DataFrame)
+    Doublons probables : 2 observations sur 501 (0,4 %), réparties en 1 ensemble d'observations identiques.
+      Ensemble 1 : observations 34, 35 (index du DataFrame)
 
 
 ## 3. Signaler les points de vigilance
@@ -456,7 +456,7 @@ Une observation est signalée lorsque la satisfaction globale et l'intention de 
 
 Une observation est signalée lorsque les **neuf notes de la grille d'évaluation sont identiques**. Ce profil peut traduire un manque d'attention comme une réponse sincère : c'est un point de vigilance, et non une erreur.
 
-    Soumissions dont les neuf notes de la grille sont identiques : 24 sur 501 (4,8 %).
+    Observations dont les neuf notes de la grille sont identiques : 24 sur 501 (4,8 %).
     Index dans le DataFrame : 19, 26, 95, 97, 108, 129, 147, 164, 199, 213 … (+14)
 
 
@@ -471,7 +471,7 @@ Les commentaires libres sont analysés à la recherche de trois types d'élémen
       <th>Commentaire (colonne du DataFrame)</th>
       <th>Type de donnée personnelle</th>
       <th>Nombre d'éléments détectés</th>
-      <th>Nombre de soumissions concernées</th>
+      <th>Nombre d'observations concernées</th>
     </tr>
   </thead>
   <tbody>
@@ -522,7 +522,7 @@ Les commentaires libres sont analysés à la recherche de trois types d'élémen
 
 
     Éléments détectés dans les commentaires : 1.
-    Soumissions concernées : 1 sur 501 (0,2 %).
+    Observations concernées : 1 sur 501 (0,2 %).
     Index dans le DataFrame : 22
 
 
@@ -545,8 +545,8 @@ Chaque point repéré est classé selon sa nature (anomalie, point de vigilance 
     <tr style="text-align: right;">
       <th>Catégorie</th>
       <th>Point repéré</th>
-      <th>Nombre de soumissions concernées</th>
-      <th>Part des soumissions</th>
+      <th>Nombre d'observations concernées</th>
+      <th>Part des observations</th>
       <th>Index des lignes dans le DataFrame</th>
     </tr>
   </thead>
@@ -580,8 +580,8 @@ Chaque point repéré est classé selon sa nature (anomalie, point de vigilance 
       <td>31, 262, 276, 279, 362, 451</td>
     </tr>
     <tr>
-      <td>Soumissions atypiques ou répétées</td>
-      <td>Soumissions identiques avec au moins un commentaire libre renseigné (doublon probable)</td>
+      <td>Observations atypiques ou répétées</td>
+      <td>Observations identiques avec au moins un commentaire libre renseigné (doublon probable)</td>
       <td>2</td>
       <td>0,4 %</td>
       <td>34, 35</td>
@@ -600,8 +600,8 @@ Chaque point repéré est classé selon sa nature (anomalie, point de vigilance 
     <tr style="text-align: right;">
       <th>Catégorie</th>
       <th>Point repéré</th>
-      <th>Nombre de soumissions concernées</th>
-      <th>Part des soumissions</th>
+      <th>Nombre d'observations concernées</th>
+      <th>Part des observations</th>
       <th>Index des lignes dans le DataFrame</th>
     </tr>
   </thead>
@@ -614,14 +614,14 @@ Chaque point repéré est classé selon sa nature (anomalie, point de vigilance 
       <td>44, 96, 175, 222, 240, 250, 311, 365, 460</td>
     </tr>
     <tr>
-      <td>Soumissions atypiques ou répétées</td>
+      <td>Observations atypiques ou répétées</td>
       <td>Écart d'au moins 3 points entre la satisfaction globale et l'intention de réutilisation</td>
       <td>4</td>
       <td>0,8 %</td>
       <td>67, 129, 153, 412</td>
     </tr>
     <tr>
-      <td>Soumissions atypiques ou répétées</td>
+      <td>Observations atypiques ou répétées</td>
       <td>Même note attribuée aux neuf critères de la grille d'évaluation (profil à examiner)</td>
       <td>24</td>
       <td>4,8 %</td>
@@ -641,8 +641,8 @@ Chaque point repéré est classé selon sa nature (anomalie, point de vigilance 
     <tr style="text-align: right;">
       <th>Catégorie</th>
       <th>Point repéré</th>
-      <th>Nombre de soumissions concernées</th>
-      <th>Part des soumissions</th>
+      <th>Nombre d'observations concernées</th>
+      <th>Part des observations</th>
       <th>Index des lignes dans le DataFrame</th>
     </tr>
   </thead>
@@ -659,9 +659,9 @@ Chaque point repéré est classé selon sa nature (anomalie, point de vigilance 
 
 
 
-#### Soumissions distinctes concernées
+#### Observations distinctes concernées
 
-Une soumission présentant plusieurs points n'est comptée qu'une fois (données personnelles non comptées).
+Une observation présentant plusieurs points n'est comptée qu'une fois (données personnelles non comptées).
 
 
 
@@ -670,11 +670,11 @@ Une soumission présentant plusieurs points n'est comptée qu'une fois (données
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>Nombre de soumissions concernées</th>
-      <th>Part des soumissions</th>
+      <th>Nombre d'observations concernées</th>
+      <th>Part des observations</th>
     </tr>
     <tr>
-      <th>Soumissions présentant</th>
+      <th>Observations présentant</th>
       <th></th>
       <th></th>
     </tr>
@@ -711,7 +711,7 @@ Pour chaque point, les colonnes de satisfaction globale (de 1 à 5) indiquent le
     <tr style="text-align: right;">
       <th></th>
       <th>Nature</th>
-      <th>Soumissions théoriquement retirées</th>
+      <th>Observations théoriquement retirées</th>
       <th>Note de satisfaction globale = 1</th>
       <th>2</th>
       <th>3</th>
@@ -781,7 +781,7 @@ Pour chaque point, les colonnes de satisfaction globale (de 1 à 5) indiquent le
       <td>3 (1,5 %)</td>
     </tr>
     <tr>
-      <th>Soumissions identiques avec au moins un commentaire libre renseigné (doublon probable)</th>
+      <th>Observations identiques avec au moins un commentaire libre renseigné (doublon probable)</th>
       <td>Anomalie</td>
       <td>1</td>
       <td>0</td>

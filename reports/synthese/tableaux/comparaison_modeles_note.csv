@@ -1,0 +1,5 @@
+﻿Modèle;Encodage;MAE moyenne en validation croisée;Écart-type entre répétitions;Gain;Marge d'incertitude du gain;Verdict par rapport à la configuration retenue
+LogisticAT;ordinal;0,646;0,010;0,00000;—;Configuration retenue
+Référence (médiane);—;0,829;0,000;-0,18257;0,07970;Moins bonne que la configuration retenue
+Ridge;ordinal;0,694;0,007;-0,04829;0,03641;Moins bonne que la configuration retenue
+Forêt peu profonde;ordinal;0,715;0,017;-0,06914;0,05488;Moins bonne que la configuration retenue

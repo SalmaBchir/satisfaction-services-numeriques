@@ -54,7 +54,7 @@ def libelle(variable, code):
 
 
 def ligne_valide(numero):
-    """Une soumission valide, sous forme de dictionnaire {variable: texte tel qu'exporté dans le CSV}."""
+    """Une observation valide, sous forme de dictionnaire {variable: texte tel qu'exporté dans le CSV}."""
     horodateur = datetime(2026, 11, 10, 9, 0, 0) + timedelta(hours=numero)
     valeurs = {
         "horodateur": horodateur.strftime(FORMAT_HORODATEUR),
@@ -91,7 +91,7 @@ def ecrire_csv(chemin, lignes, intitules=None, encodage=ENCODAGE_CSV):
 
 
 def valeurs_de(soumission):
-    """Les 26 valeurs d'une soumission, dans l'ordre des colonnes du CSV."""
+    """Les 26 valeurs d'une observation, dans l'ordre des colonnes du CSV."""
     return [soumission[nom] for nom in NOMS_COLONNES_DATAFRAME]
 
 
@@ -122,7 +122,7 @@ def exiger_erreur(fonction, type_erreur, morceau_message, explication):
 
 
 def exiger_dataframe_inchange(fonction, soumissions, explication):
-    """Vérifie que fonction(soumissions) ne modifie pas le DataFrame reçu."""
+    """Vérifie que fonction(observations) ne modifie pas le DataFrame reçu."""
     avant = soumissions.copy(deep=True)
     resultat = fonction(soumissions)
     assert soumissions.equals(avant), f"{explication} : le DataFrame reçu a été modifié."
@@ -161,14 +161,14 @@ def test_chargement(tmp_path):
     # CSV avec les en-têtes mais sans aucune soumission.
     sans_soumission = dossier / "sans_soumission.csv"
     ecrire_csv(sans_soumission, [])
-    exiger_erreur(lambda: charger_soumissions_brutes(sans_soumission), ValueError, "aucune soumission", "CSV sans soumission")
+    exiger_erreur(lambda: charger_soumissions_brutes(sans_soumission), ValueError, "aucune observation", "CSV sans observation")
 
     # CSV dont les seules lignes de soumission sont entièrement vides.
     que_des_vides = dossier / "que_des_vides.csv"
     ecrire_csv(que_des_vides, [[""] * NB_COLONNES_ATTENDU] * 2)
     exiger_erreur(
-        lambda: charger_soumissions_brutes(que_des_vides), ValueError, "aucune soumission",
-        "CSV dont les lignes de soumission sont toutes vides",
+        lambda: charger_soumissions_brutes(que_des_vides), ValueError, "aucune observation",
+        "CSV dont les lignes d'observation sont toutes vides",
     )
 
     # Une colonne en moins, une colonne en trop.
@@ -218,7 +218,7 @@ def test_chargement(tmp_path):
             "(BOM ou accents mal lus)."
         )
 
-    print("OK : chargement du CSV (absent, vide, sans soumission, 25 ou 27 colonnes, NA et null, ligne vide, BOM).")
+    print("OK : chargement du CSV (absent, vide, sans observation, 25 ou 27 colonnes, NA et null, ligne vide, BOM).")
 
 
 # ----------------------------------------------------------------------------------------
@@ -296,7 +296,7 @@ def test_en_tetes(tmp_path):
     assert list(soumissions.columns) == attendus and soumissions.equals(avant), (
         "Le renommage a modifié le DataFrame reçu."
     )
-    assert renommees.to_numpy().tolist() == soumissions.to_numpy().tolist(), "Le renommage a modifié les soumissions du DataFrame."
+    assert renommees.to_numpy().tolist() == soumissions.to_numpy().tolist(), "Le renommage a modifié les observations du DataFrame."
     exiger_erreur(
         lambda: renommer_colonnes_dataframe(soumissions_modifiees), ValueError,
         "colonne 5 du CSV", "Renommage avec un en-tête modifié (doit vérifier avant de renommer)",
@@ -420,7 +420,7 @@ def test_taille():
             "manque_pour_taille_minimale": manque_minimale,
             "manque_pour_taille_cible": manque_cible,
         }
-        assert bilan == attendu, f"Bilan de taille pour {nombre} soumissions du DataFrame :\n  obtenu  {bilan}\n  attendu {attendu}"
+        assert bilan == attendu, f"Bilan de taille pour {nombre} observations du DataFrame :\n  obtenu  {bilan}\n  attendu {attendu}"
 
     print("OK : taille de la collecte (taille minimale et taille cible, bornes comprises).")
 
@@ -544,7 +544,7 @@ def test_diversite():
 
 
 def test_periode():
-    """Période de collecte : première et dernière soumission du DataFrame, nombre de jours (premier et dernier jours inclus)."""
+    """Période de collecte : première et dernière observation du DataFrame, nombre de jours (premier et dernier jours inclus)."""
     def periode(horodateurs):
         soumissions = dataframe_renomme(nombre=len(horodateurs), horodateur=horodateurs)
         converties, _ = convertir_dates(soumissions)
@@ -559,7 +559,7 @@ def test_periode():
 
     assert periode(["10/11/2026 09:00:00", "10/11/2026 18:30:00"])["nb_jours"] == 1, "Un seul jour de collecte : 1 jour."
     assert periode(["10/11/2026 23:59:00", "11/11/2026 00:01:00"])["nb_jours"] == 2, (
-        "Deux soumissions du DataFrame à deux minutes d'écart, de part et d'autre de minuit : 2 jours."
+        "Deux observations du DataFrame à deux minutes d'écart, de part et d'autre de minuit : 2 jours."
     )
 
     # Les horodateurs non convertibles en date (NaT dans le DataFrame) ne comptent pas dans la période.

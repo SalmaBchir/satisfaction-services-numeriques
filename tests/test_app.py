@@ -1,7 +1,7 @@
 """
 test_app.py : vérifie l'application de prédiction (app/app.py) et son module de saisie (src/saisie.py).
 
-Les contrôles utilisent le modèle et la référence construits à partir des 100 soumissions de test_preparation_ml, enregistrés dans un
+Les contrôles utilisent le modèle et la référence construits à partir des 100 observations de test_preparation_ml, enregistrés dans un
 dossier temporaire : ils fonctionnent partout et ne lisent ni le CSV réel ni le texte des commentaires. Un dernier contrôle lance
 l'application sur les fichiers réels du dossier models/ ; il est ignoré s'ils sont absents.
 L'interface est testée avec le test intégré de Streamlit (AppTest), qui exécute app/app.py sans navigateur.
@@ -96,7 +96,7 @@ def modifiee(**changements):
 
 @lru_cache(maxsize=1)
 def ressources_de_test():
-    """Modèle (LogisticAT, scénario B, encodage ordinal) et référence construits sur les 100 soumissions de test."""
+    """Modèle (LogisticAT, scénario B, encodage ordinal) et référence construits sur les 100 observations de test."""
     modele, variables, apprentissage, _ = modele_et_donnees()
     return modele, list(variables), apprentissage[list(variables)].reset_index(drop=True)
 

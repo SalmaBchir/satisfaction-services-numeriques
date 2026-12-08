@@ -1,4 +1,4 @@
-<!-- Export de 03_nettoyage.ipynb sans le code. Empreinte du notebook : 94cfd617897ea46a. -->
+<!-- Export de 03_nettoyage.ipynb sans le code. Empreinte du notebook : 5b15db6e244a22e3. -->
 # 03 – Nettoyage des données
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -32,7 +32,7 @@ Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame de départ** no
       <th class="col_heading level0 col0" >Point concerné</th>
       <th class="col_heading level0 col1" >Décision de nettoyage</th>
       <th class="col_heading level0 col2" >Justification</th>
-      <th class="col_heading level0 col3" >Nombre de soumissions concernées</th>
+      <th class="col_heading level0 col3" >Nombre d'observations concernées</th>
     </tr>
   </thead>
   <tbody>
@@ -40,7 +40,7 @@ Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame de départ** no
       <td class="data row0 col0" >Valeur numérique valide, mais supérieure au seuil de vigilance (valeur inhabituelle ou rare)</td>
       <td class="data row0 col1" >Conservation en l'état</td>
       <td class="data row0 col2" >Une valeur inhabituelle n'est pas forcément fausse.
-Retirer ces soumissions appauvrirait un échantillon déjà petit.</td>
+Retirer ces observations appauvrirait un échantillon déjà petit.</td>
       <td class="data row0 col3" >9 (1,8 %)</td>
     </tr>
     <tr>
@@ -77,7 +77,7 @@ On ne dispose d'aucun élément permettant de privilégier l'une des deux valeur
       <td class="data row5 col0" >Écart d'au moins 3 points entre la satisfaction globale et l'intention de réutilisation</td>
       <td class="data row5 col1" >Conservation en l'état</td>
       <td class="data row5 col2" >Les deux réponses peuvent être sincères :
- on peut être peu satisfait et vouloir quand même réutiliser le service. Retirer ces soumissions appauvrirait un échantillon déjà petit.</td>
+ on peut être peu satisfait et vouloir quand même réutiliser le service. Retirer ces observations appauvrirait un échantillon déjà petit.</td>
       <td class="data row5 col3" >4 (0,8 %)</td>
     </tr>
     <tr>
@@ -88,9 +88,9 @@ On ne dispose d'aucun élément permettant de privilégier l'une des deux valeur
       <td class="data row6 col3" >24 (4,8 %)</td>
     </tr>
     <tr>
-      <td class="data row7 col0" >Soumissions identiques avec au moins un commentaire libre renseigné (doublon probable)</td>
-      <td class="data row7 col1" >Conservation de la première soumission et retrait de la seconde</td>
-      <td class="data row7 col2" >Deux soumissions identiques, commentaires compris, apportent deux fois la même information.
+      <td class="data row7 col0" >Observations identiques avec au moins un commentaire libre renseigné (doublon probable)</td>
+      <td class="data row7 col1" >Conservation de la première observation et retrait de la seconde</td>
+      <td class="data row7 col2" >Deux observations identiques, commentaires compris, apportent deux fois la même information.
  Les garder toutes les deux risquerait de placer une copie dans les données d'entraînement et l'autre dans les données de test.</td>
       <td class="data row7 col3" >2 (0,4 %)</td>
     </tr>
@@ -117,7 +117,7 @@ Si l'une d'elles était détectée, le nettoyage s'arrêterait pour demander une
   <thead>
     <tr>
       <th class="col_heading level0 col0" >Point concerné</th>
-      <th class="col_heading level0 col1" >Nombre de soumissions concernées</th>
+      <th class="col_heading level0 col1" >Nombre d'observations concernées</th>
     </tr>
   </thead>
   <tbody>
@@ -164,7 +164,7 @@ Quand une ligne est retirée, les autres gardent leur **index d'origine** : la n
       <th>Nombre de lignes</th>
     </tr>
     <tr>
-      <th>Soumissions</th>
+      <th>Observations</th>
       <th></th>
     </tr>
   </thead>
@@ -286,8 +286,8 @@ La dernière colonne de chaque tableau indique la variation, en pourcentage, du 
 
 ## 4. Synthétiser le nettoyage
 
-    Soumissions conservées : 500 sur 501 (doublons probables retirés : 1).
-    Valeurs contradictoires neutralisées : 25, réparties dans 16 soumissions sur 501 (3,2 %). Aucune valeur n'est corrigée ni inventée.
+    Observations conservées : 500 sur 501 (doublons probables retirés : 1).
+    Valeurs contradictoires neutralisées : 25, réparties dans 16 observations sur 501 (3,2 %). Aucune valeur n'est corrigée ni inventée.
     Éléments personnels masqués dans les commentaires : 1.
     Les valeurs valides inhabituelles ou rares, les écarts importants entre la satisfaction globale et l'intention de réutilisation, ainsi que les notes uniformes sont conservés sans modification.
     Part de satisfaction élevée (note d'au moins 4) : 73,1 % avant nettoyage et 73,0 % après nettoyage.

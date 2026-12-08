@@ -1,0 +1,11 @@
+﻿Variable;Importance (150 observations de test);Association observée avec la satisfaction globale (500 observations)
+Qualité du service rendu;0,235;corrélation positive modérée (rho = 0,49)
+Nombre de problèmes;0,234;corrélation négative modérée (rho = -0,32)
+Note du service client;0,173;corrélation positive modérée (rho = 0,43)
+Sécurité perçue;0,164;corrélation positive modérée (rho = 0,40)
+Présence d'une note du service client;0,128;écart de 5,2 points entre groupes
+Disponibilité;0,119;corrélation positive modérée (rho = 0,37)
+Statut professionnel;0,093;écart de 2,1 points entre groupes
+Zone de résidence;0,092;corrélation négative faible (rho = -0,01)
+Équipement numérique;0,078;écart de 1,8 point entre groupes
+Durée d'une session;0,070;corrélation positive faible (rho = 0,06)

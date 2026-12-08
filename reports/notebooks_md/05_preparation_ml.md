@@ -1,4 +1,4 @@
-<!-- Export de 05_preparation_ml.ipynb sans le code. Empreinte du notebook : 30fed8dc34aad967. -->
+<!-- Export de 05_preparation_ml.ipynb sans le code. Empreinte du notebook : a3f7b42ed5cf26d0. -->
 # 05 – Préparation des données pour le machine learning
 
 **Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
@@ -16,7 +16,7 @@ Ce notebook fait suite à l'analyse descriptive. Il prépare les données **nett
 | 5 | Préparer les variables |
 | 6 | Vérifier les données préparées |
 
-    500 soumissions nettoyées à préparer.
+    500 observations nettoyées à préparer.
 
 
 ## 1. Présenter les choix de préparation et les modèles candidats
@@ -75,7 +75,7 @@ Cinq éléments ont guidé le choix des modèles à comparer : un effectif d'app
     <tr style="text-align: right;">
       <th>Variable</th>
       <th>Règle de construction</th>
-      <th>Résultat sur les 500 soumissions</th>
+      <th>Résultat sur les 500 observations</th>
     </tr>
   </thead>
   <tbody>
@@ -163,8 +163,8 @@ Cinq éléments ont guidé le choix des modèles à comparer : un effectif d'app
 </table>
 
 
-    Apprentissage : 350 soumissions, dont 256 à satisfaction élevée (73,1 %).
-    Test : 150 soumissions, dont 109 à satisfaction élevée (72,7 %).
+    Apprentissage : 350 observations, dont 256 à satisfaction élevée (73,1 %).
+    Test : 150 observations, dont 109 à satisfaction élevée (72,7 %).
     Note de satisfaction globale en apprentissage : médiane 4, note la plus fréquente 5.
 
 
@@ -274,7 +274,7 @@ Un indicateur est retenu s'il est présent dans au moins 10 observations sur 350
 </table>
 
 
-    Effectifs comptés sur les 350 soumissions d'apprentissage.
+    Effectifs comptés sur les 350 observations d'apprentissage.
     11 indicateurs gardés sur 24.
     Après cette sélection, le scénario C compte 33 variables
     (11 variables du scénario A + 11 variables ajoutées par le scénario B + 11 indicateurs retenus sur 24).

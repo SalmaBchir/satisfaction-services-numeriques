@@ -1,0 +1,3 @@
+﻿Modèle;MAE moyenne en validation croisée (350 observations);MAE sur le jeu de test (150 observations);Erreur-type de la MAE de test;Gain;Marge d'incertitude du gain;Verdict par rapport à la configuration retenue
+LogisticAT;0,646;0,620;0,054;0,00000;—;Configuration retenue
+Référence (médiane);0,829;0,840;0,061;-0,22000;0,12673;Moins bonne que la configuration retenue
