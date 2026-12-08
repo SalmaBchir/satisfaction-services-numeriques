@@ -1,15 +1,11 @@
-<!-- Export de 07_explicabilite.ipynb sans le code. Empreinte du notebook : a2d758259d021958. -->
+<!-- Export de 07_explicabilite.ipynb sans le code. Empreinte du notebook : bcdaba8cf9fc2207. -->
 # 07 – Explicabilité des prédictions
 
-**Service étudié :** Amazon France (site amazon.fr et application).
-
-**Projet :** prédire et expliquer la satisfaction des utilisateurs.
+**Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
 
 ## Objectif de ce notebook
 
-Ce notebook fait suite à la modélisation.
-
-Expliquer les prédictions du modèle retenu pour la note de satisfaction globale (LogisticAT, scénario B), puis préparer ce dont l'application a besoin pour expliquer chaque prédiction.
+Ce notebook fait suite à la modélisation. Il explique les prédictions du modèle retenu pour la note de satisfaction globale (LogisticAT, scénario B), puis prépare ce dont l'application a besoin pour expliquer chaque prédiction.
 
 La méthode SHAP attribue à chacune des 22 variables une contribution positive, négative ou nulle à la note de satisfaction globale prédite par le modèle, par rapport à une valeur de référence. Les contributions sont calculées sur les 150 observations de test ; les 350 observations d'apprentissage servent de référence.
 
@@ -26,11 +22,9 @@ Cette section permet de recharger le modèle retenu, de justifier la méthode SH
 
 ### 1.1 Recharger le modèle retenu et les données
 
-Le modèle est rechargé depuis le fichier enregistré lors de la modélisation. Les données sont préparées de la même façon, avec le même découpage reproductible : les 350 lignes de données d'apprentissage et les 150 lignes de données de test sont donc les mêmes.
+Le modèle est rechargé depuis le fichier enregistré lors de la modélisation. Les données sont préparées de la même façon, avec le même découpage reproductible : les 350 observations d'apprentissage et les 150 observations de test sont les mêmes.
 
-Deux encodages des variables ordinales (la zone de résidence et la fréquence d'utilisation) ont été évalués lors de la modélisation : l'encodage ordinal, qui attribue des codes numériques croissants aux modalités et conserve leur ordre, et l'encodage one-hot, qui crée une colonne par modalité sans imposer de relation ordonnée entre elles. L'encodage ordinal ayant été retenu pour LogisticAT, les explications de ce notebook correspondent à ce choix et décrivent le comportement du modèle avec cette représentation des variables.
-
-Ce choix suppose que le modèle traite ces codes comme une progression régulière : chaque passage à la modalité suivante modifie son score du même pas. Pour la zone de résidence, l'ordre (rural, ville moyenne, grande ville) suit la taille de l'agglomération ; c'est un choix de modélisation, car ces modalités décrivent aussi des types de territoires.
+Deux encodages des variables ordinales (la zone de résidence et la fréquence d'utilisation) ont été évalués lors de la modélisation : l'encodage **ordinal**, qui attribue des codes numériques croissants aux modalités en conservant leur ordre, et l'encodage **one-hot**, qui crée une colonne par modalité sans imposer d'ordre. L'encodage ordinal ayant été retenu pour LogisticAT, les explications correspondent à ce choix. Il suppose que le modèle traite ces codes comme une progression régulière : chaque passage à la modalité suivante modifie son score du même pas. Pour la zone de résidence, l'ordre (rural, ville moyenne, grande ville) suit la taille de l'agglomération ; c'est un choix de modélisation, car ces modalités décrivent aussi des types de territoires.
 
 
 <table border="1" class="dataframe">
@@ -63,9 +57,9 @@ Ce choix suppose que le modèle traite ces codes comme une progression réguliè
 
 Le modèle retenu prédit une probabilité pour chacune des cinq notes de satisfaction globale, puis en déduit la note de satisfaction globale prédite. Ses coefficients portent sur des variables préparées (mises à l'échelle, transformées en indicatrices) : ils ne se lisent pas directement en points de note de satisfaction globale.
 
-La méthode **SHAP** répond à la question utile à l'application : pour une observation donnée, quelle contribution, positive ou négative, chaque variable apporte-t-elle à la note de satisfaction globale prédite par le modèle, par rapport à une valeur de référence ? Elle peut s'appliquer à différents types de modèles, à partir de leurs prédictions, et fournit une explication pour chaque observation ainsi qu'une mesure de l'importance globale des variables, qui est la moyenne de leurs contributions en valeur absolue.
+La méthode **SHAP** répond à la question utile à l'application : pour une observation donnée, quelle contribution, positive ou négative, chaque variable apporte-t-elle à la note de satisfaction globale prédite, par rapport à une valeur de référence ? Elle s'applique à différents types de modèles à partir de leurs prédictions, explique chaque observation et mesure l'importance globale des variables, qui est la moyenne de leurs contributions en valeur absolue.
 
-L'explicateur utilisé est `shap.PermutationExplainer`. Pour une observation, il ajoute les variables une à une, dans un ordre aléatoire (une permutation), en remplaçant celles qui ne sont pas encore ajoutées par les valeurs d'observations de référence ; la contribution d'une variable est la variation de la note de satisfaction globale prédite qui lui est attribuée, moyennée sur plusieurs permutations. Il n'a besoin que des prédictions du modèle.
+L'explicateur utilisé est `shap.PermutationExplainer`. Pour une observation, il ajoute les variables une à une, dans un ordre aléatoire (une permutation), en remplaçant celles qui ne sont pas encore ajoutées par les valeurs d'observations de référence ; la contribution d'une variable est la variation de la note prédite qui lui est attribuée, moyennée sur plusieurs permutations. Il n'a besoin que des prédictions du modèle.
 
 ### 1.3 Définir la note de satisfaction globale prédite et la valeur de référence
 
@@ -121,7 +115,7 @@ note de satisfaction globale prédite pour une observation = valeur de référen
 
 ## 2. Calculer les contributions des variables
 
-Cette section permet de calculer la contribution de chaque variable à la prédiction de chaque observation de test, puis de vérifier que la valeur de référence et ces contributions retrouvent la note de satisfaction globale prédite.
+Cette section calcule la contribution de chaque variable à la prédiction de chaque observation de test, puis vérifie que la valeur de référence et ces contributions retrouvent la note de satisfaction globale prédite.
 
 ### 2.1 Estimer les contributions pour les 150 observations de test
 
@@ -134,7 +128,7 @@ Les variables qualitatives sont remplacées par le rang de leur modalité le tem
 
 ### 2.2 Vérifier l'additivité des contributions
 
-Pour chaque observation de test, vérifier que la valeur de référence et la somme des contributions retrouvent la note de satisfaction globale prédite par le modèle, à la précision numérique près (écart inférieur à 10⁻⁹). La valeur de référence calculée par SHAP doit aussi correspondre à celle définie plus haut, soit la moyenne des notes prédites des 350 observations d'apprentissage : cela confirme que toutes servent de référence (le masqueur de SHAP n'en utilise que 100 par défaut).
+Pour chaque observation de test, la valeur de référence et la somme des contributions doivent retrouver la note de satisfaction globale prédite par le modèle, à la précision numérique près (écart inférieur à 10⁻⁹). La valeur de référence calculée par SHAP doit aussi correspondre à celle définie plus haut, soit la moyenne des notes prédites des 350 observations d'apprentissage : cela confirme que toutes servent de référence (le masqueur de SHAP n'en utilise que 100 par défaut).
 
     Écart maximal entre la note de satisfaction globale prédite et « valeur de référence + somme des contributions » : 4,4e-16 (sur 150 observations de test).
 
@@ -143,7 +137,7 @@ Pour chaque observation de test, vérifier que la valeur de référence et la so
 
 ## 3. Interpréter les prédictions
 
-Cette section permet de lire les contributions : quelles variables comptent le plus et dans quel sens, comment se lit l'explication de trois prédictions individuelles, et ce que donne la comparaison avec l'analyse descriptive, puis de contrôler que le classement des variables est stable.
+Cette section lit les contributions : quelles variables comptent le plus et dans quel sens, comment se lit l'explication de trois prédictions individuelles, ce que donne la comparaison avec l'analyse descriptive, puis si le classement des variables est stable.
 
 ### 3.1 Mesurer l'importance et le sens des contributions
 
@@ -192,7 +186,7 @@ Trois observations de test montrent comment lire une explication individuelle : 
 
 ### 3.3 Comparer avec l'analyse descriptive
 
-Trois notions sont à distinguer : l'**association observée**, qui montre ce que révèlent les réponses variable par variable (analyse descriptive) ; l'**importance pour le modèle**, qui tient compte des autres variables ; la **contribution à une prédiction individuelle**. Pour savoir si le modèle s'appuie sur les mêmes signaux que ceux observés dans les données, le tableau place l'importance des 10 premières variables à côté de leur association avec la satisfaction globale, mesurée lors de l'analyse descriptive : corrélation de Spearman pour les variables ordonnées, écart de part de satisfaction élevée entre groupes pour les variables sans ordre.
+Trois notions sont à distinguer : l'**association observée** (analyse descriptive, variable par variable), l'**importance pour le modèle** (qui tient compte des autres variables) et la **contribution à une prédiction individuelle**. Le tableau place l'importance des 10 premières variables à côté de leur association avec la satisfaction globale, mesurée lors de l'analyse descriptive : corrélation de Spearman pour les variables ordonnées, écart de part de satisfaction élevée entre groupes pour les variables sans ordre. Il permet de voir si le modèle s'appuie sur les mêmes signaux que ceux observés dans les données.
 
 
 <table border="1" class="dataframe">
@@ -268,7 +262,7 @@ Ces écarts ne permettent pas de conclure qu'une variable détermine la satisfac
 
 ### 3.4 Contrôler la stabilité du classement des variables
 
-Le classement des variables repose sur `NB_PERMUTATIONS` = 20 permutations et sur une graine. Pour vérifier que ce classement ne dépend pas du hasard du calcul dans les conditions testées, les contributions des mêmes 150 observations de test sont recalculées avec une autre graine (`GRAINE_EXPLICATION` + 1 = 43) et le même nombre de permutations, puis les importances sont comparées. Ce calcul dure aussi longtemps que le premier.
+Le classement des variables repose sur `NB_PERMUTATIONS` = 20 permutations et sur une graine. Pour vérifier qu'il ne dépend pas du hasard du calcul dans les conditions testées, les contributions des mêmes 150 observations de test sont recalculées avec une autre graine (`GRAINE_EXPLICATION` + 1 = 43) et le même nombre de permutations (calcul aussi long que le premier), puis les importances sont comparées.
 
 
 <table border="1" class="dataframe">
@@ -345,13 +339,15 @@ Cette section permet de rappeler ce que l'explication ne dit pas, puis d'enregis
 
 ### 4.1 Rappeler les limites de l'explication
 
-- **Associations, pas causes.** Une contribution décrit le comportement du modèle. Elle ne prouve pas qu'améliorer une variable ferait augmenter la satisfaction réelle d'un utilisateur.
-- **Note entière.** SHAP explique la note de satisfaction globale prédite par le modèle, un nombre entier de 1 à 5. Les contributions indiquent la part attribuée à chaque variable dans l'écart entre la prédiction et la valeur de référence ; elles sont décimales parce qu'elles sont estimées en moyenne sur plusieurs permutations et sur les 350 observations de référence, et une contribution peut être nulle. Elles décrivent ce qui conduit le modèle à prédire cette note, pas comment chaque variable déplace les probabilités des cinq notes : une variable peut modifier ces probabilités sans changer la note prédite.
-- **Estimation.** Les contributions sont estimées avec `NB_PERMUTATIONS` = 20 permutations et la graine `GRAINE_EXPLICATION` = 42, ce qui rend le résultat reproductible. Une autre graine ne change pas l'ordre des 6 premières variables, mais modifie légèrement les contributions individuelles (de 0,090 point au plus dans le contrôle effectué).
-- **Variables corrélées.** Lorsque plusieurs variables portent une information proche (qualité du service rendu, sécurité perçue, fiabilité, disponibilité), leur contribution peut être répartie entre elles. Le calcul considère également des combinaisons de réponses parfois peu réalistes, car les variables sont masquées indépendamment.
-- **Petites contributions.** Les variables de rang bas et celles dont l'association observée est quasi nulle (zone de résidence, statut professionnel) ont des contributions faibles, sur lesquelles il vaut mieux ne pas tirer de conclusion : elles peuvent refléter des particularités des 350 observations d'apprentissage.
-- **Commentaires libres.** Ils ont été étudiés dans l'analyse descriptive. Des indicateurs construits à partir des thèmes identifiés dans ces commentaires ont ensuite été testés comme variables candidates dans le scénario C, mais n'ont pas été retenus dans le modèle final. Ils ne figurent donc pas parmi les 22 variables expliquées ici. La troisième observation illustre une limite possible du modèle : les variables dont il dispose ne suffisent pas à retrouver la note de satisfaction globale réelle.
-- **Portée.** L'explication vaut pour ce modèle, dont la MAE sur le jeu de test est de 0,620, avec ses 22 variables et l'encodage ordinal des variables ordinales.
+| Limite | Ce qu'elle implique |
+|---|---|
+| **Associations, pas causes** | Une contribution décrit le comportement du modèle. Elle ne prouve pas qu'améliorer une variable ferait augmenter la satisfaction réelle d'un utilisateur. |
+| **Note entière** | SHAP explique la note de satisfaction globale prédite par le modèle, un nombre entier de 1 à 5. Les contributions indiquent la part attribuée à chaque variable dans l'écart entre la prédiction et la valeur de référence ; elles sont décimales parce qu'elles sont estimées en moyenne sur plusieurs permutations et sur les 350 observations de référence, et une contribution peut être nulle. Elles décrivent ce qui conduit le modèle à prédire cette note, pas comment chaque variable déplace les probabilités des cinq notes : une variable peut modifier ces probabilités sans changer la note prédite. |
+| **Estimation** | Les contributions sont estimées avec `NB_PERMUTATIONS` = 20 permutations et la graine `GRAINE_EXPLICATION` = 42, ce qui rend le résultat reproductible. Une autre graine ne change pas l'ordre des 6 premières variables, mais modifie légèrement les contributions individuelles (de 0,090 point au plus dans le contrôle effectué). |
+| **Variables corrélées** | Lorsque plusieurs variables portent une information proche (qualité du service rendu, sécurité perçue, fiabilité, disponibilité), leur contribution peut être répartie entre elles. Le calcul considère aussi des combinaisons de réponses parfois peu réalistes, car les variables sont masquées indépendamment. |
+| **Petites contributions** | Les variables de rang bas et celles dont l'association observée est quasi nulle (zone de résidence, statut professionnel) ont des contributions faibles, qui peuvent refléter des particularités des 350 observations d'apprentissage : il vaut mieux ne pas en tirer de conclusion. |
+| **Commentaires libres** | Des indicateurs construits à partir de leurs thèmes ont été testés comme variables candidates dans le scénario C, mais n'ont pas été retenus dans le modèle final : ils ne figurent pas parmi les 22 variables expliquées. La troisième observation illustre une limite possible du modèle : les variables dont il dispose ne suffisent pas à retrouver la note de satisfaction globale réelle. |
+| **Portée** | L'explication vaut pour ce modèle, dont la MAE sur le jeu de test est de 0,620, avec ses 22 variables et l'encodage ordinal des variables ordinales. |
 
 ### 4.2 Enregistrer les observations de référence
 

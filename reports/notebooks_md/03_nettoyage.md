@@ -1,17 +1,13 @@
-<!-- Export de 03_nettoyage.ipynb sans le code. Empreinte du notebook : 9c01f476c88329a0. -->
+<!-- Export de 03_nettoyage.ipynb sans le code. Empreinte du notebook : 94cfd617897ea46a. -->
 # 03 – Nettoyage des données
 
-**Service étudié :** Amazon France (site amazon.fr et application).
-
-**Projet :** prédire et expliquer la satisfaction des utilisateurs.
+**Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
 
 ## Objectif de ce notebook
 
-Appliquer au DataFrame les décisions de nettoyage prises après l'exploration initiale.
+Appliquer au DataFrame les décisions de nettoyage prises après l'exploration initiale. La collecte compte peu d'observations : le nettoyage en retire donc **le moins possible**.
 
-La collecte compte peu de soumissions : le nettoyage en retire donc **le moins possible**.
-
-Les soumissions sont repérées par leur **index dans le DataFrame** (ligne du CSV = index + 2).
+Les observations sont repérées par leur **index dans le DataFrame** (ligne du CSV = index + 2).
 
 | Section | Contenu |
 |:---:|---|
@@ -20,7 +16,7 @@ Les soumissions sont repérées par leur **index dans le DataFrame** (ligne du C
 | 3 | Dresser le bilan du nettoyage |
 | 4 | Synthétiser le nettoyage |
 
-Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame de départ** non plus : le nettoyage s'applique à une **copie du DataFrame** et chaque modification est notée dans un **journal**. Les fonctions sont dans `src/nettoyage.py`.
+Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame de départ** non plus : le nettoyage s'applique à une **copie du DataFrame** et chaque modification est notée dans un **journal** (fonctions de `src/nettoyage.py`).
 
     501 lignes et 26 colonnes dans le DataFrame.
 
@@ -157,7 +153,7 @@ Quand une ligne est retirée, les autres gardent leur **index d'origine** : la n
 
 ## 3. Dresser le bilan du nettoyage
 
-### 3.1 Compter les soumissions retirées et modifiées
+### 3.1 Compter les observations retirées et modifiées
 
 
 <div>
@@ -196,11 +192,9 @@ Quand une ligne est retirée, les autres gardent leur **index d'origine** : la n
 
 ### 3.2 Comparer la distribution de la satisfaction globale avant et après nettoyage
 
-Le nettoyage ne doit pas déformer la variable à prédire. Les tableaux comparent sa distribution avant et après nettoyage selon deux niveaux de détail :
-- Pour chacune des cinq notes de satisfaction globale (de 1 à 5).
-- Pour les deux niveaux de satisfaction : faible à modérée (notes 1 à 3) et élevée (notes 4 à 5).
+Le nettoyage ne doit pas déformer la variable à prédire. Les tableaux comparent sa distribution avant et après nettoyage selon deux niveaux de détail : pour chacune des cinq notes de satisfaction globale (de 1 à 5), puis pour les deux niveaux de satisfaction (faible à modérée : notes 1 à 3 ; élevée : notes 4 à 5).
 
-La dernière colonne de chaque tableau indique la variation, en pourcentage, du nombre de soumissions de chaque ligne après nettoyage : 0 % signifie qu'aucune soumission n'a été retirée.
+La dernière colonne de chaque tableau indique la variation, en pourcentage, du nombre d'observations de chaque ligne après nettoyage : 0 % signifie qu'aucune observation n'a été retirée.
 
 
 <div>

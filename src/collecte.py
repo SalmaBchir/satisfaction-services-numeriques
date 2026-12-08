@@ -48,7 +48,7 @@ def charger_soumissions_brutes(chemin=FICHIER_SOUMISSIONS_BRUTES):
     Seules les cellules vides du CSV deviennent des valeurs manquantes dans le DataFrame.
     Les textes « NA » et « null » du CSV sont conservés comme des valeurs ordinaires.
 
-    Lève une erreur si le fichier CSV est absent, vide, ne contient aucune ligne de soumission
+    Lève une erreur si le fichier CSV est absent, vide, ne contient aucune ligne d'observation
     ou ne comporte pas les 26 colonnes attendues.
     """
     chemin = Path(chemin)
@@ -279,7 +279,7 @@ def detecter_ecarts_choix_questionnaire(soumissions):
 
 
 def bilan_diversite(soumissions):
-    """Compare la répartition des soumissions du DataFrame aux proportions minimales attendues."""
+    """Compare la répartition des observations du DataFrame aux proportions minimales attendues."""
     nombre = len(soumissions)
 
     part_minimale_groupe = CONDITIONS_COLLECTE[
@@ -332,7 +332,7 @@ def bilan_diversite(soumissions):
 
 
 def periode_collecte(soumissions_converties):
-    """Renvoie la première et la dernière soumission du DataFrame ainsi que la durée de collecte.
+    """Renvoie la première et la dernière observation du DataFrame ainsi que la durée de collecte.
 
     Le calcul s'appuie sur la colonne horodateur.
     """

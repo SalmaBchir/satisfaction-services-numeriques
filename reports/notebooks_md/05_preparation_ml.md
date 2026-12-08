@@ -1,17 +1,11 @@
-<!-- Export de 05_preparation_ml.ipynb sans le code. Empreinte du notebook : 8020fd5034f8a646. -->
+<!-- Export de 05_preparation_ml.ipynb sans le code. Empreinte du notebook : 30fed8dc34aad967. -->
 # 05 – Préparation des données pour le machine learning
 
-**Service étudié :** Amazon France (site amazon.fr et application).
-
-**Projet :** prédire et expliquer la satisfaction des utilisateurs.
+**Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
 
 ## Objectif de ce notebook
 
-Ce notebook fait suite à l'analyse descriptive.
-
-Préparer les données **nettoyées** pour entraîner et évaluer des modèles : fixer les choix, séparer les données d'apprentissage et de test, choisir les indicateurs de thèmes puis transformer les variables.
-
-Aucun modèle n'est entraîné ici.
+Ce notebook fait suite à l'analyse descriptive. Il prépare les données **nettoyées** pour entraîner et évaluer des modèles : fixer les choix, séparer les données d'apprentissage et de test, sélectionner les indicateurs de thèmes, puis transformer les variables. Aucun modèle n'est entraîné ici.
 
 | Section | Contenu |
 |:---:|---|
@@ -31,59 +25,47 @@ Aucun modèle n'est entraîné ici.
 
 Sauf mention contraire, les constats portent sur les 500 lignes de données.
 
-| Choix retenu | Constats |
+| Choix retenu | Justification et constats |
 |---|---|
-| Variable cible : la note de satisfaction globale, de 1 à 5, traitée comme une note ordonnée. | L'échelle comporte cinq niveaux ordonnés. Les notes 1 et 2 sont peu représentées (respectivement 23 et 31 soumissions sur 500). |
-| Variable cible complémentaire : satisfaction élevée >= 4 ou faible à modérée (`SEUIL_SATISFACTION` = 4). | Le seuil regroupe les notes 4 et 5 dans la classe « satisfaction élevée », et les notes 1 à 3 dans la classe « satisfaction faible à modérée ». Les classes sont déséquilibrées : 365 soumissions (73,0 %) pour la satisfaction élevée et 135 (27,0 %) pour l'autre classe. |
-| Colonnes exclues des variables explicatives : `satisfaction_globale`, `horodateur`, `intention_reutilisation`. | `satisfaction_globale` est la variable à prédire. `horodateur` indique le moment de la soumission et n'est pas retenu comme caractéristique explicative. `intention_reutilisation` renseignée dans le même questionnaire, est étroitement associée à la satisfaction globale (corrélation de Spearman : 0,63) : son utilisation risquerait de fournir au modèle une information très proche de la cible. |
-| Commentaires : le texte brut n'est pas utilisé directement dans les modèles ; seuls des indicateurs de thèmes sont retenus. | Les commentaires sont facultatifs : 321 soumissions sur 500 en comportent au moins un. Les indicateurs thématiques offrent une représentation plus synthétique et interprétable que le texte brut, dont l'exploitation serait peu adaptée à cet effectif. |
-| Trois scénarios emboîtés : **A** (11 variables) regroupe le profil et les usages ; **B** (22 variables) ajoute à **A** les neuf critères de la grille d'évaluation, `a_note_assistance` et `note_assistance` ; **C** ajoute à **B** les indicateurs des thèmes de commentaires suffisamment fréquents. | Cette progression permet de mesurer l'apport des évaluations du service étudié et des commentaires à l'estimation de la satisfaction. Le scénario **A** repose sur le profil et les usages, sans intégrer les évaluations du service étudié. Il ne constitue toutefois pas un véritable scénario d'anticipation : toutes les informations proviennent du même questionnaire et les questions sur les usages sont posées après celle sur la satisfaction globale. Le scénario **B** permet d'évaluer l'apport des critères et de la note du service client ; le scénario **C** mesure l'apport supplémentaire des indicateurs de thèmes. |
-| Indicateurs de thèmes des commentaires : Lors de l'étape d'analyse descriptive, les commentaires ont été regroupés en **douze thèmes**, identifiés à l'aide de mots-clés. Chaque thème est représenté par deux indicateurs : l'un correspondant à sa présence dans les commentaires « points forts », l'autre à sa présence dans les commentaires « points faibles ». Seuls les indicateurs présents dans au moins 10 soumissions sur 350 sont retenus. La sélection est répétée dans chaque pli de validation croisée. | Un indicateur rare donne peu d'exemples au modèle. Le seuil écarte les indicateurs considérés comme trop rares pour être retenus. La sélection est effectuée uniquement à partir des données d'ajustement de chaque pli, sans utiliser les données réservées à la validation. |
-| Encodage one-hot des variables nominales ; encodage ordinal **et** one-hot pour `zone_residence` et `frequence_utilisation`. | Les niveaux de ces deux variables sont ordonnés, sans garantie d'écarts égaux : la modélisation comparera les deux encodages. |
-| Valeurs manquantes remplacées par la médiane : nombre de commandes, nombre de problèmes et récence de la dernière commande. | Les valeurs manquantes sont peu nombreuses (respectivement 9, 5 et 11). La médiane est moins sensible aux valeurs extrêmes que la moyenne. |
-| La variable `note_assistance` contient la note du service client ou prend la valeur 0 en l'absence de cette note. Une seconde variable `a_note_assistance` indique si cette note a été renseignée : elle vaut 1 si oui, 0 sinon. | La question du service client est facultative : 301 soumissions sur 500 ne comportent pas de note du service client. L'indicateur `a_note_assistance` évite qu'un modèle linéaire interprète l'absence de note comme une note très basse (« Très mauvaise »).|
-| La transformation `log(1 + x)` appliquée au nombre de commandes, à la durée des sessions, au nombre de problèmes et à la récence. Les valeurs extrêmes sont conservées. | Les distributions sont très asymétriques dans le jeu d'apprentissage (asymétries avant transformation : 5,5 ; 13,4 ; 2,5 ; 2,7). La transformation réduit cette asymétrie et comprime les grandes valeurs, sans supprimer les valeurs extrêmes jugées plausibles. |
-| Mise à l'échelle Min-Max, entre 0 et 1. | Les variables ont des unités et des amplitudes différentes (années, minutes, jours, notes de 1 à 5). Cette mise à l'échelle les ramène sur une plage commune et convient notamment aux modèles avec pénalisation (Ridge, logistique), sensibles à l'échelle des variables. |
-| Aucun regroupement de réponses, pas de tranches d'âge, aucune réduction de dimension. | Pour le statut, la zone, l'abonnement, l'appareil et la fréquence d'utilisation, chaque modalité a été choisie au moins 63 fois, ce qui ne justifie pas de regrouper les catégories. Garder les variables séparées facilite l'interprétation des facteurs associés à la satisfaction. |
-| Critères principaux de comparaison : erreur absolue moyenne (MAE) pour la prédiction de la note de satisfaction globale ; exactitude équilibrée pour les configurations de classification candidates. | La MAE mesure l'écart moyen entre les notes de satisfaction globale prédites et réelles, en points sur l'échelle de 1 à 5. Pour la classification, l'exactitude équilibrée évite de favoriser la classe majoritaire : prédire systématiquement « satisfaction élevée » donnerait 73,0 % d'exactitude classique, mais seulement 50 % d'exactitude équilibrée. |
-| En complément : RMSE pour la prédiction de la note ; précision, rappel et F1 pour examiner les erreurs de classification. Ces indicateurs sont également calculés pour le niveau de satisfaction déduit de la note prédite. | La RMSE pénalise davantage les erreurs importantes que la MAE. La précision, le rappel et le F1 permettent de mieux évaluer la détection de la classe « faible à modérée », minoritaire dans le jeu de données. |
+| **Variable cible** : la note de satisfaction globale, de 1 à 5, traitée comme une note ordonnée. | Cinq niveaux ordonnés ; les notes 1 et 2 sont peu représentées (23 et 31 observations sur 500). |
+| **Variable cible complémentaire** : satisfaction élevée (note supérieure ou égale à 4) ou faible à modérée (`SEUIL_SATISFACTION` = 4). | Les classes sont déséquilibrées : 365 observations (73,0 %) pour la satisfaction élevée et 135 (27,0 %) pour l'autre classe. |
+| **Colonnes exclues des variables explicatives** : `satisfaction_globale`, `horodateur`, `intention_reutilisation`. | `satisfaction_globale` est la variable à prédire ; `horodateur` indique le moment de la soumission ; `intention_reutilisation`, renseignée dans le même questionnaire, est étroitement associée à la satisfaction globale (corrélation de Spearman : 0,63) et fournirait au modèle une information très proche de la cible. |
+| **Commentaires** : seuls des indicateurs de thèmes sont retenus, pas le texte brut. | Les commentaires sont facultatifs (321 observations sur 500 en comportent au moins un). Les indicateurs sont plus synthétiques et interprétables que le texte brut, dont l'exploitation serait peu adaptée à cet effectif. |
+| **Trois scénarios emboîtés** : **A** (11 variables) regroupe le profil et les usages ; **B** (22 variables) ajoute à **A** les neuf critères de la grille, `a_note_assistance` et `note_assistance` ; **C** ajoute à **B** les indicateurs des thèmes de commentaires suffisamment fréquents. | Cette progression mesure l'apport des évaluations du service étudié (B) puis des commentaires (C). **A** ne constitue pas un véritable scénario d'anticipation : toutes les informations proviennent du même questionnaire, et les questions sur les usages sont posées après celle sur la satisfaction globale. |
+| **Indicateurs de thèmes** : les douze thèmes de l'analyse descriptive, identifiés par mots-clés, donnent chacun deux indicateurs (présence dans les « points forts », présence dans les « points faibles »). Seuls ceux présents dans au moins 10 observations sur 350 sont retenus, sélection répétée dans chaque pli de validation croisée. | Un indicateur rare donne peu d'exemples au modèle. La sélection se fait uniquement sur les données d'ajustement de chaque pli, sans utiliser les données réservées à la validation. |
+| **Encodage** : one-hot pour les variables nominales ; encodage ordinal **et** one-hot pour `zone_residence` et `frequence_utilisation`. | Les niveaux de ces deux variables sont ordonnés, sans garantie d'écarts égaux : la modélisation comparera les deux encodages. |
+| **Valeurs manquantes** : remplacées par la médiane pour le nombre de commandes, le nombre de problèmes et la récence de la dernière commande. | Elles sont peu nombreuses (respectivement 9, 5 et 11) et la médiane est moins sensible aux valeurs extrêmes que la moyenne. |
+| **Note du service client** : `note_assistance` contient la note ou prend la valeur 0 en l'absence de note ; `a_note_assistance` vaut 1 si la note est renseignée, 0 sinon. | La question est facultative : 301 observations sur 500 n'ont pas de note du service client. L'indicateur évite qu'un modèle linéaire lise l'absence de note comme une note très basse (« Très mauvaise »). |
+| **Transformation `log(1 + x)`** : appliquée au nombre de commandes, à la durée des sessions, au nombre de problèmes et à la récence. Les valeurs extrêmes sont conservées. | Ces distributions sont très asymétriques dans le jeu d'apprentissage (asymétries avant transformation : 5,5 ; 13,4 ; 2,5 ; 2,7). La transformation réduit l'asymétrie et comprime les grandes valeurs, sans supprimer les valeurs extrêmes jugées plausibles. |
+| **Mise à l'échelle Min-Max**, entre 0 et 1. | Les variables ont des unités et des amplitudes différentes (années, minutes, jours, notes de 1 à 5) : la mise à l'échelle les ramène sur une plage commune, ce qui convient aux modèles avec pénalisation (Ridge, logistique), sensibles à l'échelle. |
+| **Aucun regroupement de réponses**, pas de tranches d'âge, aucune réduction de dimension. | Chaque modalité du statut, de la zone, de l'abonnement, de l'appareil et de la fréquence d'utilisation a été choisie au moins 63 fois : regrouper n'est pas justifié, et garder les variables séparées facilite l'interprétation. |
+| **Critères principaux de comparaison** : erreur absolue moyenne (MAE) pour la note de satisfaction globale ; exactitude équilibrée pour les configurations de classification candidates. | La MAE mesure l'écart moyen entre notes prédites et réelles, en points sur l'échelle de 1 à 5. L'exactitude équilibrée évite de favoriser la classe majoritaire : prédire toujours « satisfaction élevée » donnerait 73,0 % d'exactitude classique, mais 50 % d'exactitude équilibrée. |
+| **Critères complémentaires** : RMSE pour la note ; précision, rappel et F1 pour les erreurs de classification, aussi calculés pour le niveau de satisfaction déduit de la note prédite. | La RMSE pénalise davantage les erreurs importantes que la MAE. La précision, le rappel et le F1 évaluent mieux la détection de la classe « faible à modérée », minoritaire. |
 
-Tout ce qui s'apprend sur les données (médianes, minimums et maximums, indicateurs de thèmes gardés) est appris sur le **jeu d'apprentissage seul** (pendant la validation croisée, sur la partie d'apprentissage de chaque pli). Après le découpage, le jeu de test ne sert qu'à la fin. Une association observée n'est pas une cause.
-
-L'analyse descriptive a toutefois porté sur les 500 soumissions, avant le découpage, et a orienté certains choix de préparation : le jeu de test n'est pas entièrement indépendant de ces choix exploratoires.
+Tout ce qui s'apprend sur les données (médianes, minimums et maximums, indicateurs de thèmes gardés) est appris sur le **jeu d'apprentissage seul** (pendant la validation croisée, sur la partie d'apprentissage de chaque pli). Après le découpage, le jeu de test ne sert qu'à la fin. L'analyse descriptive a toutefois porté sur les 500 observations, avant le découpage, et a orienté certains choix de préparation : le jeu de test n'est pas entièrement indépendant de ces choix exploratoires.
 
 ### 1.2 Présenter les modèles candidats
 
-Nous avons :
-
-* un effectif d'apprentissage restreint (350 soumissions, soit 70 % des 500) ;
-* une faible représentation des notes de satisfaction globale 1 et 2 ;
-* un caractère ordinal de la satisfaction globale ;
-* des critères d'évaluation corrélés entre eux (corrélations de Spearman de 0,22 à 0,41) ;
-* le besoin de disposer de modèles dont les prédictions peuvent être interprétées.
-
-Ces éléments ont guidé le choix des modèles candidats à comparer.
-
-Les expérimentations du notebook 06 permettent de comparer ces modèles sur les différents scénarios et de vérifier leur généralisation avant de décider lesquels conserver.
+Cinq éléments ont guidé le choix des modèles à comparer : un effectif d'apprentissage restreint (350 observations, soit 70 % des 500), une faible représentation des notes de satisfaction globale 1 et 2, le caractère ordinal de la satisfaction globale, des critères d'évaluation corrélés entre eux (corrélations de Spearman de 0,22 à 0,41) et le besoin de modèles dont les prédictions s'interprètent. Le notebook 06 compare ces modèles sur les différents scénarios et vérifie leur généralisation avant de décider lesquels conserver.
 
 | Cible de prédiction | Modèle | Justification | Limites du modèle |
 |---|---|---|---|
 | **Note de satisfaction globale (1 à 5)** | **Modèle de référence : prédiction systématique de la médiane** | **Un modèle n'est utile que s'il fait mieux.** | **N'explique rien.** |
-| Note de satisfaction globale (1 à 5) | Régression Ridge | Modèle linéaire simple, adapté aux critères corrélés grâce à la régularisation, qui stabilise les coefficients. | Suppose que les écarts entre deux notes successives sont équivalents ; rend difficile l'identification de l'effet propre de critères corrélés. |
-| Note de satisfaction globale (1 à 5) | Régression logistique ordinale (`LogisticAT`, bibliothèque `mord`) | Prend en compte l'ordre des notes sans supposer que les écarts entre deux notes successives sont égaux. | Suppose que l'effet d'un critère reste constant quelle que soit la note de satisfaction considérée ; distingue difficilement les effets de critères corrélés.|
-| Note de satisfaction globale (1 à 5) | Forêt aléatoire peu profonde | Permet de détecter des relations non linéaires et des interactions entre variables. | Les importances des variables donnent une vision globale, mais n'expliquent pas directement pourquoi une personne reçoit une prédiction donnée. Une méthode complémentaire comme SHAP est nécessaire.|
+| Note de satisfaction globale (1 à 5) | Régression Ridge | Modèle linéaire simple, adapté aux critères corrélés grâce à la régularisation, qui stabilise les coefficients. | Suppose des écarts équivalents entre deux notes successives ; identifie difficilement l'effet propre de critères corrélés. |
+| Note de satisfaction globale (1 à 5) | Régression logistique ordinale (`LogisticAT`, bibliothèque `mord`) | Prend en compte l'ordre des notes sans supposer d'écarts égaux entre deux notes successives. | Suppose que l'effet d'un critère reste constant quelle que soit la note considérée ; distingue difficilement les effets de critères corrélés. |
+| Note de satisfaction globale (1 à 5) | Forêt aléatoire peu profonde | Détecte des relations non linéaires et des interactions entre variables. | Les importances des variables donnent une vision globale, mais n'expliquent pas une prédiction individuelle : une méthode complémentaire comme SHAP est nécessaire. |
 | **Satisfaction élevée ou non** | **Modèle de référence : prédiction systématique de la classe majoritaire** | **Un modèle n'est utile que s'il fait mieux.** | **N'explique rien.** |
-| Satisfaction élevée ou non | Régression logistique pondérée | Modèle linéaire simple, adapté à une classification en deux classes. La pondération des classes limite le risque de négliger la classe « faible à modérée ». | Ne capte pas seule les effets non linéaires ni les interactions entre variables. |
-| Satisfaction élevée ou non | Forêt aléatoire peu profonde et pondérée | Permet de détecter les effets non linéaires et les interactions entre variables, tout en tenant compte du déséquilibre entre les classes grâce à la pondération. | Les importances des variables donnent une vision globale, mais n'expliquent pas directement pourquoi une personne reçoit une prédiction donnée. Une méthode complémentaire comme SHAP est nécessaire pour interpréter les prédictions individuelles. |
+| Satisfaction élevée ou non | Régression logistique pondérée | Modèle linéaire simple, adapté à une classification en deux classes ; la pondération limite le risque de négliger la classe « faible à modérée ». | Ne capte pas seule les effets non linéaires ni les interactions entre variables. |
+| Satisfaction élevée ou non | Forêt aléatoire peu profonde et pondérée | Détecte les effets non linéaires et les interactions, en tenant compte du déséquilibre entre les classes grâce à la pondération. | Même limite d'interprétation que la forêt de la note : SHAP est nécessaire pour les prédictions individuelles. |
 
 | Modèle écarté | Justification |
 |---|---|
-| Plus proches voisins (kNN) | La méthode repose sur le calcul de distances entre observations, qui peuvent être influencées par des variables peu pertinentes. Avec un effectif limité, les observations les plus proches ne sont pas nécessairement suffisamment similaires. Elle offre également peu de possibilités d'interprétation des facteurs associés aux prédictions. |
-| Classification à cinq classes | Elle ne modélise pas explicitement l'ordre des notes de satisfaction globale ; les notes 1 et 2 sont trop rares. |
-| Arbre de décision seul | Peut être instable sur un échantillon de petite taille : de faibles variations des données peuvent modifier fortement sa structure. La forêt aléatoire limite cette instabilité en combinant plusieurs arbres. |
-| Régression linéaire sans pénalisation| Donne des coefficients potentiellement moins stables lorsque plusieurs variables explicatives sont corrélées. La régularisation de Ridge permet de limiter ce problème. |
-| Lasso | En présence de variables corrélées, tend à privilégier certaines variables au détriment des autres. La sélection obtenue peut donc varier selon l'échantillon. |
-| SVM, boosting, réseaux de neurones | Plus de réglages pour peu de données et présentent un risque de surapprentissage avec un effectif limité. Leur interprétation est également moins directe. |
+| Plus proches voisins (kNN) | Repose sur des distances entre observations, influencées par les variables peu pertinentes ; avec peu de données, les plus proches voisins ne sont pas forcément très similaires. Peu interprétable. |
+| Classification à cinq classes | Ne modélise pas l'ordre des notes de satisfaction globale ; les notes 1 et 2 sont trop rares. |
+| Arbre de décision seul | Instable sur un petit échantillon : de faibles variations des données peuvent modifier fortement sa structure. La forêt aléatoire limite cette instabilité en combinant plusieurs arbres. |
+| Régression linéaire sans pénalisation | Coefficients potentiellement moins stables quand plusieurs variables sont corrélées ; la régularisation de Ridge limite ce problème. |
+| Lasso | Avec des variables corrélées, privilégie certaines variables au détriment des autres : la sélection varie selon l'échantillon. |
+| SVM, boosting, réseaux de neurones | Nombreux réglages pour peu de données, risque de surapprentissage avec un effectif limité, interprétation moins directe. |
 
 ## 2. Construire les variables dérivées
 
@@ -123,13 +105,12 @@ Les expérimentations du notebook 06 permettent de comparer ces modèles sur les
 
 ## 3. Séparer les données en jeux d'apprentissage et de test
 
-- **Répartition :** 70 % pour l'apprentissage (350 soumissions) et 30 % pour le test (150 soumissions). Une répartition 80/20 aurait limité le test à 100 soumissions, dont environ cinq avec une note de satisfaction de 1.
-
-- **Validation :** aucun jeu de validation distinct n'est créé. Les modèles sont comparés par validation croisée répétée sur les 350 soumissions d'apprentissage. Le nombre de plis et de répétitions est déterminé dans le notebook 06.
-
-- **Découpage stratifié** sur la note de satisfaction globale : chaque note garde presque la même part en apprentissage et en test, y compris les notes rares.
-
-- **Graine fixée** (`GRAINE_DECOUPAGE` = 42) : valeur choisie pour garantir la reproductibilité du découpage. Elle n'a pas de signification statistique particulière.
+| Choix | Détail |
+|---|---|
+| **Répartition** | 70 % pour l'apprentissage (350 observations) et 30 % pour le test (150 observations). Une répartition 80/20 aurait limité le test à 100 observations, dont environ cinq avec une note de satisfaction globale de 1. |
+| **Validation** | Aucun jeu de validation distinct : les modèles sont comparés par validation croisée répétée sur les 350 observations d'apprentissage (nombre de plis et de répétitions déterminés dans le notebook 06). |
+| **Stratification** | Le découpage est stratifié sur la note de satisfaction globale : chaque note garde presque la même part en apprentissage et en test, notes rares comprises. |
+| **Graine** | `GRAINE_DECOUPAGE` = 42, choisie pour la reproductibilité du découpage ; elle n'a pas de signification statistique particulière. |
 
 
 <table border="1" class="dataframe">
@@ -189,11 +170,9 @@ Les expérimentations du notebook 06 permettent de comparer ces modèles sur les
 
 ## 4. Sélectionner les indicateurs de thèmes des commentaires
 
-Les douze thèmes identifiés lors de l'analyse descriptive donnent 24 indicateurs candidats : un pour les commentaires « points forts » et un pour les commentaires « points faibles » de chaque thème.
+Les douze thèmes de l'analyse descriptive donnent 24 indicateurs candidats : un pour les commentaires « points forts » et un pour les commentaires « points faibles » de chaque thème.
 
-Un indicateur est retenu s'il est présent dans au moins 10 soumissions sur 350. Cette règle est appliquée séparément dans chaque pli de validation croisée, sur les seules données d'apprentissage du pli. Les indicateurs retenus sont ensuite appliqués à la partie de validation. Pour le modèle final, la sélection est effectuée sur les 350 soumissions d'apprentissage avant d'être appliquée au jeu de test.
-
-Le tableau montre ce que la règle donne sur les 350 soumissions d'apprentissage.
+Un indicateur est retenu s'il est présent dans au moins 10 observations sur 350. Cette règle est appliquée dans chaque pli de validation croisée, sur les seules données d'apprentissage du pli, puis les indicateurs retenus sont appliqués à la partie de validation. Pour le modèle final, la sélection est effectuée sur les 350 observations d'apprentissage avant d'être appliquée au jeu de test. Le tableau montre ce que la règle donne sur ces 350 observations.
 
 
 <table border="1" class="dataframe">
@@ -361,10 +340,12 @@ Deux limites :
 
 **Trois variables sont encodées en one-hot seulement** : `statut_professionnel`, `abonnement` et `equipement_numerique`. Leurs modalités n'ont pas d'ordre naturel : leur donner un nombre reviendrait à inventer un ordre.
 
-**Deux variables sont préparées avec les deux encodages** : `zone_residence` (rural, ville moyenne, grande ville) et `frequence_utilisation`. Leurs modalités sont ordonnées, mais rien ne garantit que l'écart est le même entre deux niveaux successifs. Aucun des deux encodages n'est sûr d'être le meilleur :
+**Deux variables sont préparées avec les deux encodages** : `zone_residence` (rural, ville moyenne, grande ville) et `frequence_utilisation`. Leurs modalités sont ordonnées, mais rien ne garantit que l'écart est le même entre deux niveaux successifs : aucun des deux encodages n'est sûr d'être le meilleur.
 
-- l'ordinal respecte l'ordre et ajoute peu de colonnes, ce qui compte avec 350 soumissions d'apprentissage, mais il impose des écarts égaux ;
-- le one-hot n'impose ni écarts égaux ni ordre, mais il ajoute des colonnes (3 pour `zone_residence`, 4 pour `frequence_utilisation`, au lieu d'une chacune).
+| Encodage | Avantage | Inconvénient |
+|---|---|---|
+| Ordinal | Respecte l'ordre et ajoute peu de colonnes, ce qui compte avec 350 observations d'apprentissage | Impose des écarts égaux |
+| One-hot | N'impose ni écarts égaux ni ordre | Ajoute des colonnes (3 pour `zone_residence`, 4 pour `frequence_utilisation`, au lieu d'une chacune) |
 
 Le choix se fera à la modélisation, en comparant les deux sur le jeu d'apprentissage.
 
@@ -427,17 +408,9 @@ Le choix se fera à la modélisation, en comparant les deux sur le jeu d'apprent
 
 ### 5.3 Réduire l'asymétrie des variables quantitatives
 
-La transformation `log(1 + x)` s'applique à **quatre variables** : le nombre de commandes, la durée des sessions, le nombre de problèmes et la récence de la dernière commande. Chacune a surtout des valeurs petites et quelques valeurs très grandes : en apprentissage, la durée d'une session a pour médiane 10 minutes et pour maximum 480.
+La transformation `log(1 + x)` s'applique à **quatre variables** : le nombre de commandes, la durée des sessions, le nombre de problèmes et la récence de la dernière commande. Chacune a surtout des valeurs petites et quelques valeurs très grandes : en apprentissage, la durée d'une session a pour médiane 10 minutes et pour maximum 480. Ces valeurs très grandes sont plausibles et conservées, mais elles pèsent fortement dans les modèles linéaires (Ridge, régressions logistiques) et écrasent les autres valeurs lors de la mise à l'échelle qui suit.
 
-Ces valeurs très grandes sont plausibles : elles sont conservées. Mais telles quelles, elles posent deux problèmes :
-
-- elles pèsent fortement dans les modèles linéaires (Ridge, régressions logistiques) ;
-- elles écrasent les autres valeurs lors de la mise à l'échelle qui suit.
-
-Le logarithme rapproche les grandes valeurs sans les supprimer. Le « + 1 » permet de garder les valeurs égales à 0, pour lesquelles le logarithme n'existe pas.
-
-L'âge, moins étiré (asymétrie de 1,0), et les notes de 1 à 5, qui sont bornées, ne sont pas transformés.
-
+Le logarithme rapproche les grandes valeurs sans les supprimer ; le « + 1 » permet de garder les valeurs égales à 0, pour lesquelles le logarithme n'existe pas. L'âge, moins étiré (asymétrie de 1,0), et les notes de 1 à 5, qui sont bornées, ne sont pas transformés.
 
 
 <table border="1" class="dataframe">
@@ -481,15 +454,17 @@ L'asymétrie du nombre de problèmes baisse mais reste la plus forte : plus de l
 
 ### 5.4 Mettre les variables à l'échelle
 
-La **mise à l'échelle Min-Max** ramène chaque variable entre 0 et 1, pour qu'elles aient toutes la même échelle. Le minimum et le maximum sont appris sur le jeu d'apprentissage seul : la plus petite valeur devient 0 et la plus grande 1. Le jeu de test est transformé avec ces mêmes bornes. Sans transformation préalable, les valeurs très grandes écraseraient les autres : la médiane de la durée des sessions serait ramenée à 0,02, contre 0,26 après `log(1 + x)`.
+La **mise à l'échelle Min-Max** ramène chaque variable entre 0 et 1 : la plus petite valeur devient 0 et la plus grande 1. Le minimum et le maximum sont appris sur le jeu d'apprentissage seul, et le jeu de test est transformé avec ces mêmes bornes. Sans transformation préalable, les valeurs très grandes écraseraient les autres : la médiane de la durée des sessions serait ramenée à 0,02, contre 0,26 après `log(1 + x)`.
 
-- Le nombre de commandes, la durée des sessions, le nombre de problèmes et la récence : ces variables ont d'abord subi `log(1 + x)`, puis Min-Max. Pour ces quatre variables, le minimum et le maximum sont donc ceux des valeurs après le logarithme.
-- `age` : Min-Max seulement.
-- L'aisance numérique et les neuf critères (1 à 5) sont aussi ramenés entre 0 et 1.
-- La note du service client va de 0 (non renseignée) à 1 : les notes 1 à 5 deviennent 0,2 à 1.
-- `a_note_assistance` et les indicateurs de thèmes gardés, déjà en 0 ou 1, ne changent pas.
+| Variables | Traitement |
+|---|---|
+| Nombre de commandes, durée des sessions, nombre de problèmes, récence | `log(1 + x)` puis Min-Max ; le minimum et le maximum sont ceux des valeurs après le logarithme |
+| `age` | Min-Max seulement |
+| Aisance numérique et neuf critères (1 à 5) | Min-Max (ramenés entre 0 et 1) |
+| Note du service client | Min-Max : elle va de 0 (non renseignée) à 1, les notes 1 à 5 devenant 0,2 à 1 |
+| `a_note_assistance` et indicateurs de thèmes gardés | Inchangés (déjà en 0 ou 1) |
 
-Le tableau donne l'étendue de l'âge et des quatre variables transformées par le logarithme, avant et après préparation.
+Le tableau suivant donne l'étendue de l'âge et des quatre variables transformées par le logarithme, avant et après préparation.
 
 
 <table border="1" class="dataframe">
@@ -618,7 +593,7 @@ Cette section permet de contrôler les trois scénarios avec les deux encodages 
 </table>
 
 
-Les six préparations conservent les 350 soumissions d'apprentissage et les 150 soumissions de test, sans valeur manquante. La plus large comporte 42 colonnes pour 350 soumissions d'apprentissage, ce qui justifie de privilégier des modèles dont la complexité est maîtrisée.
+Les six préparations conservent les 350 observations d'apprentissage et les 150 observations de test, sans valeur manquante. La plus large comporte 42 colonnes pour 350 observations d'apprentissage, ce qui justifie de privilégier des modèles dont la complexité est maîtrisée.
 
     Prochaine étape : le notebook 06 compare les modèles candidats sur les trois scénarios et vérifie leur généralisation avant de déterminer lesquels peuvent être retenus.
 

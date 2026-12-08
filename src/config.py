@@ -38,7 +38,7 @@ FICHIER_DICTIONNAIRE = DOSSIER_QUESTIONNAIRE / "dictionnaire_variables.csv"
 DOSSIER_MODELES = RACINE / "models"
 FICHIER_MODELE_NOTE = DOSSIER_MODELES / "modele_note_satisfaction.joblib"
 
-# Référence de l'explication : le notebook 07 enregistre les variables d'entrée des soumissions d'apprentissage (sans commentaire
+# Référence de l'explication : le notebook 07 enregistre les variables d'entrée des observations d'apprentissage (sans commentaire
 # libre), dont l'application a besoin pour expliquer une prédiction ; le fichier CSV brut n'est pas versionné.
 FICHIER_REFERENCE_EXPLICATION = DOSSIER_MODELES / "reference_explication.joblib"
 
@@ -412,7 +412,7 @@ ETIQUETTES_TRANCHES_AGE = [
     "65 ans et plus",
 ]
 
-# Tranches de récence de la dernière commande (jours écoulés entre la dernière commande et la soumission du questionnaire), pour décrire et comparer.
+# Tranches de récence de la dernière commande (jours écoulés entre la dernière commande et l'observation du questionnaire), pour décrire et comparer.
 # Le modèle garde le nombre de jours. Intervalles : [0, 30), [30, 90), [90, 180), [180, plus).
 # Bornes basses incluses, bornes hautes exclues : pd.cut(..., right=False) obligatoire.
 BORNES_TRANCHES_RECENCE_JOURS = [
@@ -456,7 +456,7 @@ SEUILS_VIGILANCE = {
 MOIS_COHERENCE_COMMANDE = 12
 
 # Écart entre la satisfaction globale et l'intention de réutilisation : écart minimal
-# (en points de l'échelle de 1 à 5) à partir duquel la soumission est un point de vigilance.
+# (en points de l'échelle de 1 à 5) à partir duquel l'observation est un point de vigilance.
 ECART_SATISFACTION_INTENTION = 3
 
 
@@ -594,9 +594,15 @@ ETIQUETTES_QUALIFICATION_CORRELATION = [
 ]
 
 # Effectif minimal d'un groupe pour que les constats comparent sa satisfaction à celle des autres groupes.
-# Un groupe plus petit reste affiché dans les tableaux, mais une différence calculée sur trop peu de soumissions
+# Un groupe plus petit reste affiché dans les tableaux, mais une différence calculée sur trop peu d'observations
 # est trop fragile pour être commentée.
 EFFECTIF_MINIMAL_COMPARAISON_GROUPES = 30
+
+# Tests d'association (notebook 04) : une association entre une variable candidate et la satisfaction globale est dite « distincte du
+# hasard » quand sa p-value, corrigée de la multiplicité des variables testées (méthode de Benjamini-Hochberg), est inférieure à ce
+# seuil. C'est une convention de lecture, pas une preuve : l'échantillon est constitué de volontaires, ce qui interdit de généraliser
+# le résultat à tous les utilisateurs.
+SEUIL_PROBABILITE_TEST = 0.05
 
 # Écart minimal (en part, entre 0 et 1) entre la part d'un thème dans les points forts et sa part dans les points faibles
 # pour dire qu'il est davantage cité d'un côté. En dessous, le thème est cité dans les deux de façon comparable.
@@ -616,7 +622,7 @@ COLONNE_SATISFACTION_ELEVEE = "satisfaction_elevee"
 PART_TEST = 0.30
 GRAINE_DECOUPAGE = 42
 
-# Scénarios emboîtés, comparés sur les mêmes soumissions et le même découpage :
+# Scénarios emboîtés, comparés sur les mêmes observations et le même découpage :
 # - A : profil et usage (ce que le répondant dit de lui et de son usage d'Amazon) ;
 # - B : A, les neuf critères de la grille, a_note_assistance et note_assistance (évaluations données en même temps que la
 #   satisfaction globale ; a_note_assistance dit seulement si la question facultative sur le service client a été remplie) ;
@@ -666,7 +672,7 @@ NOMS_COURTS_THEMES = {
     "Impact environnemental et social d'Amazon": "impact",
 }
 # Un indicateur de thème, en point fort ou en point faible, est gardé s'il vaut 1 dans au moins
-# EFFECTIF_MINIMAL_INDICATEUR_THEME soumissions sur EFFECTIF_REFERENCE_INDICATEUR_THEME (le jeu d'apprentissage) :
+# EFFECTIF_MINIMAL_INDICATEUR_THEME observations sur EFFECTIF_REFERENCE_INDICATEUR_THEME (le jeu d'apprentissage) :
 # en dessous, l'indicateur est considéré comme trop rare pour être retenu par la règle de sélection.
 # Sur un autre effectif (un pli de la validation croisée), le seuil garde la même proportion, arrondie au-dessus.
 EFFECTIF_MINIMAL_INDICATEUR_THEME = 10
@@ -677,14 +683,14 @@ EFFECTIF_REFERENCE_INDICATEUR_THEME = 350
 # 12. MODÉLISATION
 # ----------------------------------------------------------------------------------------
 
-# Validation croisée sur le jeu d'apprentissage. À chaque répétition, les soumissions sont réparties en NB_PLIS_VALIDATION plis
-# (stratifiés sur la note de satisfaction globale) : chaque soumission est prédite une fois, par un modèle entraîné sur les
+# Validation croisée sur le jeu d'apprentissage. À chaque répétition, les observations sont réparties en NB_PLIS_VALIDATION plis
+# (stratifiés sur la note de satisfaction globale) : chaque observation est prédite une fois, par un modèle entraîné sur les
 # autres plis. NB_REPETITIONS_VALIDATION répétitions, avec des plis différents, donnent la sensibilité des résultats au découpage.
 NB_PLIS_VALIDATION = 10
 NB_REPETITIONS_VALIDATION = 10
 
 # Règle qui fixe le nombre de répétitions (notebook 06) : le plus petit nombre pour lequel le hasard du découpage en plis ajoute
-# moins de SEUIL_HAUSSE_INCERTITUDE (2 %) à l'incertitude due au nombre limité de soumissions.
+# moins de SEUIL_HAUSSE_INCERTITUDE (2 %) à l'incertitude due au nombre limité d'observations.
 SEUIL_HAUSSE_INCERTITUDE = 0.02
 
 # Règle qui compare des alternatives (notebook 06) : le gain d'une alternative sur la configuration retenue est jugé d'après sa
@@ -695,6 +701,13 @@ NB_ERREURS_TYPES_MARGE = 2
 
 # Graine des plis (graine + numéro de la répétition) et des forêts : les résultats sont retrouvés à chaque exécution.
 GRAINE_MODELISATION = 42
+
+# Contrôle par cible permutée (notebook 06). La note de satisfaction globale des observations d'apprentissage est réattribuée au hasard
+# NB_PERMUTATIONS_CIBLE fois ; à chaque fois, le modèle retenu est évalué par la même validation croisée (une répétition). Le lien entre
+# les variables et la cible est détruit : si l'évaluation de départ vient bien de l'information des variables, aucune permutation ne doit
+# l'égaler. GRAINE_CIBLE_PERMUTEE fixe les mélanges : les résultats sont retrouvés à chaque exécution.
+NB_PERMUTATIONS_CIBLE = 100
+GRAINE_CIBLE_PERMUTEE = 42
 
 # Hyperparamètres des modèles, à valeur fixe :
 # - PENALITE : force de la pénalité. Pour Ridge et LogisticAT (alpha), plus la valeur est grande, plus les coefficients sont

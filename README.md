@@ -1,6 +1,6 @@
 # Satisfaction des utilisateurs d'Amazon France : prédire et expliquer la note de satisfaction globale
 
-Mini-projet 7 « Programmation avancée avec Python » (ISI/UVT), sujet 2. À partir d'un questionnaire (500 soumissions), le projet décrit
+Mini-projet 7 « Programmation avancée avec Python » (ISI/UVT), sujet 2. À partir d'un questionnaire (500 observations), le projet décrit
 la satisfaction des utilisateurs d'Amazon France, prédit la note de satisfaction globale (de 1 à 5) avec un modèle de régression
 logistique ordinale (LogisticAT), puis explique chaque prédiction avec la méthode SHAP. Une application Streamlit permet de saisir un profil
 et d'obtenir la note prédite et ses principales explications.
@@ -20,11 +20,15 @@ et d'obtenir la note prédite et ses principales explications.
 
 ## Résultats principaux
 
-- **Données.** 501 soumissions du questionnaire sont collectées et 500 sont conservées après nettoyage (une soumission en double est retirée).
+- **Données.** 501 observations du questionnaire sont collectées et 500 sont conservées après nettoyage (une observation en double est retirée).
   350 observations servent à l'apprentissage et 150 au test ; le jeu de test n'intervient qu'une seule fois, pour l'évaluation finale.
 - **Variables.** Trois scénarios sont comparés : A (profil et usages, 11 variables), B (A, grille d'évaluation et service client, 22 variables)
   et C (B, indicateurs de thèmes des commentaires, 46 variables avant sélection). Le scénario B est retenu : C n'améliore pas la MAE de façon établie
   (0,623 contre 0,646).
+- **Encodage.** Pour les deux variables ordinales (zone de résidence et fréquence d'utilisation), deux méthodes d'encodage ont été comparées : l'encodage
+  ordinal (valeurs numériques croissantes) et le one-hot (une colonne par modalité). Pour aucun des cinq modèles, le one-hot n'a apporté de meilleure
+  performance ; les cinq écarts sont non concluants. L'encodage ordinal est donc retenu, sans que cela permette de conclure à l'équivalence des deux
+  méthodes d'encodage. Les trois variables nominales (statut, abonnement et équipement) sont quant à elles encodées en one-hot.
 - **Modèles.** Pour la note de satisfaction globale (1 à 5) : Ridge, LogisticAT (régression logistique ordinale) et forêt peu profonde.
   Pour le niveau de satisfaction (élevée ou faible à modérée) : régression logistique pondérée et forêt peu profonde pondérée.
   Chaque objectif a sa référence, un « modèle » sans variable explicative qui sert de point de comparaison : pour la note, il prédit toujours la médiane des notes
@@ -38,7 +42,7 @@ et d'obtenir la note prédite et ses principales explications.
 
 | Étape | Choix |
 | --- | --- |
-| Données | questionnaire sur Amazon France, diffusé en ligne et par partage direct, participation volontaire : 501 soumissions collectées, 500 conservées après nettoyage |
+| Données | questionnaire sur Amazon France, diffusé en ligne et par partage direct, participation volontaire : 501 observations collectées, 500 conservées après nettoyage |
 | Découpage | 350 observations d'apprentissage et 150 de test, tirées une seule fois (graine 42), avec la même répartition des notes dans les deux jeux |
 | Choix des modèles et des réglages | validation croisée répétée sur les 350 observations d'apprentissage : 10 plis stratifiés, 10 répétitions |
 | Critères | MAE (erreur absolue moyenne, en points de note) pour la note de satisfaction globale ; exactitude équilibrée pour le niveau de satisfaction |
@@ -139,12 +143,12 @@ peut donc être légèrement favorisée (C n'est retenu pour aucun modèle). Les
 
 Six figures résument le projet ; chacune est suivie de sa lecture.
 
-**1. Répartition de la satisfaction globale (500 soumissions).**
+**1. Répartition de la satisfaction globale (500 observations).**
 
 ![Répartition de la note de satisfaction globale](reports/figures/repartition_satisfaction_globale.png)
 
-Les notes élevées dominent : 40,8 % des soumissions ont la note 5 (204) et 32,2 % la note 4 (161), soit 73,0 % de satisfaction élevée. Les notes 1 et 2 sont rares
-(23 et 31 soumissions) : les indicateurs par note sont donc très incertains pour les notes basses.
+Les notes élevées dominent : 40,8 % des observations ont la note 5 (204) et 32,2 % la note 4 (161), soit 73,0 % de satisfaction élevée. Les notes 1 et 2 sont rares
+(23 et 31 observations) : les indicateurs par note sont donc très incertains pour les notes basses.
 
 **2. Comparaison des modèles.**
 
@@ -303,7 +307,7 @@ ni aucun commentaire libre du questionnaire.
 | `src/` | fonctions utilisées par les notebooks et par l'application (collecte, nettoyage, préparation, modélisation, explicabilité, saisie) ; les choix et les seuils sont dans `config.py` |
 | `models/` | modèle retenu et référence de l'explication, enregistrés par les notebooks 06 et 07 |
 | `questionnaire/` | questionnaire, dictionnaire des variables et script de création du formulaire |
-| `data/` | `raw/soumissions_anonymisees.csv` : copie anonymisée des soumissions (le fichier brut reste local) ; `processed/` : fichiers produits par les notebooks (non versionnés) |
+| `data/` | `raw/soumissions_anonymisees.csv` : copie anonymisée des observations (le fichier brut reste local) ; `processed/` : fichiers produits par les notebooks (non versionnés) |
 | `scripts/` | `bilan_collecte.py` : affiche le bilan de la collecte d'un fichier CSV (ce n'est pas un test) |
 | `tests/` | tests `pytest` (`test_*.py`), un fichier par module de `src/` plus la cohérence des résultats, l'isolement du jeu de test et la cohérence du dépôt ; `conftest.py` : réglages communs |
 | `requirements.txt`, `requirements-dev.txt`, `pytest.ini` | bibliothèques de l'application et des notebooks ; en plus `pytest` et `nbconvert` ; configuration des tests |
@@ -327,13 +331,13 @@ La copie anonymisée suffit, à condition de la copier sous le nom attendu par l
 | Windows (PowerShell) | `Copy-Item data\raw\soumissions_anonymisees.csv data\raw\soumissions_brutes.csv` |
 | macOS ou Linux | `cp data/raw/soumissions_anonymisees.csv data/raw/soumissions_brutes.csv` |
 
-La copie anonymisée contient les mêmes 501 soumissions ; l'élément personnel d'un commentaire libre y est déjà remplacé par « [supprimé] ».
+La copie anonymisée contient les mêmes 501 observations ; l'élément personnel d'un commentaire libre y est déjà remplacé par « [supprimé] ».
 Rejouer les notebooks 01 à 05 avec cette copie ne change donc que deux résultats :
 
 - notebooks 02 et 03 : 0 élément personnel détecté puis masqué (au lieu de 1) ;
-- notebook 03 : 16 soumissions modifiées par le nettoyage (au lieu de 17).
+- notebook 03 : 16 observations modifiées par le nettoyage (au lieu de 17).
 
-Le reste est identique : 500 soumissions après nettoyage, 350 en apprentissage et 150 en test, et tous les résultats des notebooks 04 et 05.
+Le reste est identique : 500 observations après nettoyage, 350 en apprentissage et 150 en test, et tous les résultats des notebooks 04 et 05.
 Sur ces mêmes 150 observations de test, le modèle enregistré obtient la même MAE (0,620).
 
 ### Régénérer les fichiers Markdown et les figures
@@ -373,7 +377,7 @@ Le bilan final indique le nombre de tests réussis, ignorés et échoués ; la s
 | Fichier | Ce qu'il vérifie |
 | --- | --- |
 | `test_config.py` | cohérence de `src/config.py` et concordance avec le dictionnaire des variables |
-| `test_collecte.py`, `test_exploration_initiale.py`, `test_nettoyage.py` | collecte, exploration initiale et nettoyage des soumissions |
+| `test_collecte.py`, `test_exploration_initiale.py`, `test_nettoyage.py` | collecte, exploration initiale et nettoyage des observations |
 | `test_analyse_descriptive.py`, `test_preparation_ml.py` | analyse descriptive, préparation et découpage des données |
 | `test_modelisation.py`, `test_explicabilite.py` | modèles, validation croisée, surapprentissage, évaluation sur le test, explications SHAP |
 | `test_app.py` | application Streamlit (saisie, résultat, explication) et lanceurs |
@@ -402,7 +406,7 @@ Avec la copie anonymisée placée sous ce nom (voir [Sans le fichier brut](#sans
 
 ### Limites
 
-- **Échantillon.** Les 500 soumissions viennent d'un questionnaire diffusé par trois canaux : les réseaux sociaux, les groupes et communautés en ligne, et le partage direct auprès de personnes.
+- **Échantillon.** Les 500 observations viennent d'un questionnaire diffusé par trois canaux : les réseaux sociaux, les groupes et communautés en ligne, et le partage direct auprès de personnes.
   La participation était volontaire et aucun tirage aléatoire des répondants n'a été fait : l'échantillon repose sur le volontariat. Les résultats décrivent cet échantillon,
   pas l'ensemble des utilisateurs d'Amazon France.
 - **Associations, pas causes.** Les variables et la note viennent du même questionnaire, remplies au même moment : les modèles et les explications décrivent des associations, pas une satisfaction future ni des causes.
@@ -410,14 +414,14 @@ Avec la copie anonymisée placée sous ce nom (voir [Sans le fichier brut](#sans
 - **Le niveau « faible à modérée » est mal retrouvé** : rappel de 0,439 sur le jeu de test. Un modèle de classification du niveau n'a pas pu être retenu (surapprentissage) ; le niveau est déduit de la note prédite.
 - **Précision moyenne, pas individuelle.** La MAE de 0,620 est une moyenne : elle ne garantit pas la même précision pour chaque prédiction.
 - **Commentaires libres.** Le modèle final ne les utilise pas. La grille de thèmes du scénario C a été construite après lecture de tous les commentaires, y compris ceux du jeu de test : la comparaison de C avec B peut être légèrement favorisée.
-- **Analyse descriptive avant le découpage.** Le notebook 04 décrit les 500 soumissions, jeu de test compris ; le découpage intervient au notebook 05, et aucun réglage de modèle n'utilise le jeu de test (`tests/test_isolement_du_test.py`).
+- **Analyse descriptive avant le découpage.** Le notebook 04 décrit les 500 observations, jeu de test compris ; le découpage intervient au notebook 05, et aucun réglage de modèle n'utilise le jeu de test (`tests/test_isolement_du_test.py`).
 - **Décision méthodologique après coup.** Faire du signe de surapprentissage un critère d'exclusion a été décidé après l'examen initial des résultats (voir [Vérification du surapprentissage](#vérification-du-surapprentissage)).
 - **Hypothèses de LogisticAT et d'encodage.** L'effet d'une variable est supposé constant d'une note à l'autre ; les variables ordinales (zone de résidence, fréquence d'utilisation) sont codées par des nombres croissants, ce qui suppose une progression régulière.
 - **SHAP.** Les contributions sont estimées (20 permutations) ; la note prédite étant un entier, une contribution individuelle varie d'environ un dixième de point selon la graine. Les contributions de variables corrélées peuvent se répartir entre elles.
 
 ### Perspectives
 
-- Collecter davantage de soumissions, auprès de répondants plus variés que les volontaires touchés par ces trois canaux, pour agrandir le jeu de test et rendre les indicateurs des notes 1 à 3 plus fiables.
+- Collecter davantage d'observations, auprès de répondants plus variés que les volontaires touchés par ces trois canaux, pour agrandir le jeu de test et rendre les indicateurs des notes 1 à 3 plus fiables.
 - Prévoir le découpage en apprentissage et test avant toute analyse, y compris descriptive.
 - Disposer de mesures à deux dates (satisfaction, puis comportement ultérieur) pour étudier autre chose que des associations.
 - Compléter les commentaires libres par une analyse de texte plus riche que les mots-clés, avec une grille de thèmes fixée sur l'apprentissage seul.

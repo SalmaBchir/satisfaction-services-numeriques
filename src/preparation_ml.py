@@ -1,5 +1,5 @@
 """
-preparation_ml.py : prépare les soumissions nettoyées pour le machine learning (variables, découpage, transformations).
+preparation_ml.py : prépare les observations nettoyées pour le machine learning (variables, découpage, transformations).
 
 Les valeurs apprises (médianes, minimums et maximums, indicateurs de thèmes gardés) viennent des seules données
 d'ajustement : le jeu d'apprentissage, ou la partie d'apprentissage d'un pli de la validation croisée.
@@ -102,7 +102,7 @@ def construire_donnees(soumissions):
 # ----------------------------------------------------------------------------------------
 
 def separer_apprentissage_test(donnees):
-    """Sépare les soumissions en apprentissage et test, avec la même répartition des notes de satisfaction globale."""
+    """Sépare les observations en apprentissage et test, avec la même répartition des notes de satisfaction globale."""
     apprentissage, test = train_test_split(
         donnees, test_size=PART_TEST, random_state=GRAINE_DECOUPAGE, stratify=donnees[COLONNE_CIBLE]
     )
@@ -110,7 +110,7 @@ def separer_apprentissage_test(donnees):
 
 
 def repartition_notes_par_jeu(apprentissage, test):
-    """Compte les soumissions de chaque note de satisfaction globale dans chaque jeu."""
+    """Compte les observations de chaque note de satisfaction globale dans chaque jeu."""
     notes = list(range(ECHELLE_MIN, ECHELLE_MAX + 1))
     return pd.DataFrame(
         {
@@ -126,7 +126,7 @@ def repartition_notes_par_jeu(apprentissage, test):
 # ----------------------------------------------------------------------------------------
 
 def seuil_indicateur_theme(effectif):
-    """Donne le nombre minimal de 1 pour garder un indicateur parmi « effectif » soumissions (10 sur 350)."""
+    """Donne le nombre minimal de 1 pour garder un indicateur parmi « effectif » observations (10 sur 350)."""
     return math.ceil(EFFECTIF_MINIMAL_INDICATEUR_THEME * effectif / EFFECTIF_REFERENCE_INDICATEUR_THEME)
 
 
@@ -146,7 +146,7 @@ class SelectionIndicateursThemes(TransformerMixin, BaseEstimator):
 
 
 def compter_indicateurs_themes(apprentissage):
-    """Compte les soumissions d'apprentissage où chaque indicateur de thème vaut 1, et dit s'il est gardé."""
+    """Compte les observations d'apprentissage où chaque indicateur de thème vaut 1, et dit s'il est gardé."""
     gardes = SelectionIndicateursThemes().fit(apprentissage[list(INDICATEURS_THEMES)]).gardes_
     lignes = []
 

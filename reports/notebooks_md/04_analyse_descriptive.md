@@ -1,46 +1,33 @@
-<!-- Export de 04_analyse_descriptive.ipynb sans le code. Empreinte du notebook : 69b3f02bb20debd2. -->
+<!-- Export de 04_analyse_descriptive.ipynb sans le code. Empreinte du notebook : 467d7a694c369c6b. -->
 # 04 – Analyse descriptive
 
-**Service étudié :** Amazon France (site amazon.fr et application).
-
-**Projet :** prédire et expliquer la satisfaction des utilisateurs.
+**Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
 
 ## Objectif de ce notebook
 
-Analyser et décrire les données **nettoyées** afin d'en comprendre les caractéristiques et la structure.
-
-Ces observations serviront par la suite à orienter les choix de préparation des données et à retenir des approches de modélisation pertinentes.
-
-Tout est calculé à partir du DataFrame rendu par le nettoyage du notebook 03.
+Décrire les données **nettoyées** (le DataFrame rendu par le nettoyage du notebook 03) pour en comprendre les caractéristiques et la structure. Ces observations orientent les choix de préparation des données et de modélisation.
 
 Une corrélation ou un écart entre groupes **décrit l'échantillon** : ce n'est pas la preuve d'une cause.
 
 ## Démarche sur les variables
 
-- Trois colonnes sont exclues des variables explicatives : `satisfaction_globale` (variable cible), `horodateur` (métadonnée) et `intention_reutilisation` (conséquence de la satisfaction, étudiée séparément).
-- Toutes les autres variables sont étudiées comme candidates à la prédiction de la satisfaction globale, y compris les commentaires libres. Leur relation avec la satisfaction globale est examinée.
+Trois colonnes ne sont pas des variables explicatives : `satisfaction_globale` (variable cible), `horodateur` (métadonnée) et `intention_reutilisation` (conséquence de la satisfaction, étudiée séparément). Toutes les autres, commentaires libres compris, sont étudiées comme candidates à la prédiction de la satisfaction globale.
 
-Les variables sont réparties dans `config.py` en plusieurs catégories :
+`config.py` les répartit en cinq catégories :
 
-- **Profil du répondant** : `age`, `statut_professionnel`, `zone_residence`, `aisance_numerique`, `abonnement`.
-- **Habitudes d'usage** : `equipement_numerique`, `frequence_utilisation`, `nombre_commandes_12_mois`, `duree_session_minutes`, `nombre_problemes_12_mois` et récence de la dernière commande.
-- **Service client** : variables relatives à l'expérience avec le service client.
-- **Grille de satisfaction** : les neuf critères évalués dans le questionnaire.
-- **Commentaires libres** : réponses textuelles rédigées par les répondants.
+| Catégorie | Variables |
+|---|---|
+| Profil du répondant | `age`, `statut_professionnel`, `zone_residence`, `aisance_numerique`, `abonnement` |
+| Habitudes d'usage | `equipement_numerique`, `frequence_utilisation`, `nombre_commandes_12_mois`, `duree_session_minutes`, `nombre_problemes_12_mois` et récence de la dernière commande |
+| Service client | variables relatives à l'expérience avec le service client |
+| Grille de satisfaction | les neuf critères évalués dans le questionnaire |
+| Commentaires libres | réponses textuelles rédigées par les répondants |
 
-**Valeurs manquantes ou invalides**
-
-- Chaque indicateur, tableau ou graphique utilise les soumissions dont la valeur est **valide** pour la ou les variables concernées. Une corrélation entre deux variables utilise les soumissions où les deux sont valides ;
-- L'effectif valide utilisé (n) est affiché, et les parts sont calculées sur cet effectif : elles font 100 % ;
-- exception : pour les variables dérivées connues pour toutes les soumissions (`a_note_assistance`, situations des commentaires), la part est calculée sur toutes les soumissions, car l'absence de note du service client ou de commentaire est une information, pas une valeur manquante.
-
-
-
-
+**Valeurs manquantes ou invalides.** Chaque indicateur, tableau ou graphique utilise les observations dont la valeur est **valide** pour les variables concernées (une corrélation utilise celles où les deux variables sont valides). L'effectif valide (n) est affiché et les parts sont calculées sur cet effectif : elles font 100 %. Exception : pour les variables dérivées connues pour toutes les observations (`a_note_assistance`, situations des commentaires), la part est calculée sur toutes les observations, car l'absence de note du service client ou de commentaire est une information, pas une valeur manquante.
 
 | Section | Contenu |
 |:---:|---|
-| 1 | Analyser la répartition des réponses aux variables mesurées par une échelle de Likert|
+| 1 | Analyser la répartition des réponses aux variables mesurées par une échelle de Likert |
 | 2 | Analyser le profil des répondants |
 | 3 | Analyser l'usage d'Amazon par les répondants |
 | 4 | Analyser la répartition des notes de satisfaction globale |
@@ -61,9 +48,7 @@ Les variables sont réparties dans `config.py` en plusieurs catégories :
 
 ## 1. Analyser la répartition des réponses aux variables mesurées par une échelle de Likert
 
-Les variables présentées dans le tableau comprennent les neuf critères de la grille d'évaluation, ainsi que l'`aisance_numerique`, la `satisfaction_globale` (variable cible), l'`intention_reutilisation` et la `note_assistance`, car elles sont toutes évaluées sur une échelle de Likert de 1 à 5.
-
-La question relative à l'assistance `note_assistance` est facultative : elle demande de laisser la note vide si l'on n'a jamais contacté le service client.
+Le tableau réunit les variables évaluées sur une échelle de Likert de 1 à 5 : les neuf critères de la grille d'évaluation, `aisance_numerique`, `satisfaction_globale` (variable cible), `intention_reutilisation` et `note_assistance`. Cette dernière est facultative : la question demande de laisser la note vide si l'on n'a jamais contacté le service client.
 
 
 <div>
@@ -249,12 +234,11 @@ La question relative à l'assistance `note_assistance` est facultative : elle de
 
 ## 2. Analyser le profil des répondants
 
-Cette analyse permet de caractériser les répondants selon leur âge, leur statut professionnel, leur zone de résidence, leur aisance numérique et leur type d'abonnement. Elle permet également d'identifier les modalités peu représentées, dont les effectifs devront être pris en compte lors des comparaisons entre groupes et des choix de modélisation.
+Cette section caractérise les répondants (âge, statut professionnel, zone de résidence, aisance numérique, abonnement) et repère les modalités peu représentées, dont les effectifs devront être pris en compte dans les comparaisons entre groupes et les choix de modélisation.
 
 ### 2.1 Décrire les variables qualitatives du profil
 
 Le statut professionnel, la zone de résidence et l'abonnement sont décrits par l'effectif et la part de chaque modalité.
-
 
 
 <div>
@@ -295,11 +279,7 @@ Le statut professionnel, la zone de résidence et l'abonnement sont décrits par
 
 ### 2.2 Analyser la répartition des répondants par âge
 
-L'âge est décrit à l'aide de la moyenne, de la médiane, de l'écart-type, des quartiles et des valeurs minimale et maximale. Ces indicateurs permettent de connaître l'âge moyen, la répartition des âges et leur dispersion.
-
-L'asymétrie permet de repérer si la distribution des âges est étirée davantage vers les âges élevés ou les âges faibles.
-
-Les âges sont ensuite regroupés en tranches définies dans `config.py`. Les bornes basses sont incluses et les bornes hautes exclues.
+L'âge est décrit par la moyenne, la médiane, l'écart-type, les quartiles et les valeurs minimale et maximale, puis par son asymétrie : la distribution est-elle étirée vers les âges élevés ou faibles ? Les âges sont ensuite regroupés en tranches définies dans `config.py` (bornes basses incluses, bornes hautes exclues).
 
 
 <div>
@@ -406,11 +386,11 @@ Les âges sont ensuite regroupés en tranches définies dans `config.py`. Les bo
 
 ## 3. Analyser l'usage d'Amazon par les répondants
 
-Cette section décrit les habitudes d'utilisation d'Amazon des répondants (`VARIABLES_USAGE`, `config.py`) : l'équipement utilisé, la fréquence d'utilisation, le nombre de commandes et de problèmes déclarés au cours des 12 derniers mois, la durée des sessions et le temps écoulé depuis leur dernière commande.
+Cette section décrit les habitudes d'utilisation d'Amazon (`VARIABLES_USAGE`, `config.py`) : équipement utilisé, fréquence d'utilisation, nombre de commandes et de problèmes déclarés sur 12 mois, durée des sessions et temps écoulé depuis la dernière commande.
 
 ### 3.1 Décrire les variables qualitatives de l'usage
 
-L'équipement numérique et la fréquence d'utilisation sont décrits à l'aide de l'effectif et de la part de chaque modalité.
+L'équipement numérique et la fréquence d'utilisation sont décrits par l'effectif et la part de chaque modalité.
 
 
 <div>
@@ -447,11 +427,9 @@ L'équipement numérique et la fréquence d'utilisation sont décrits à l'aide 
 
 ### 3.2 Analyser les variables numériques de l'usage
 
-Le nombre de commandes, la durée des sessions et le nombre de problèmes déclarés au cours des 12 derniers mois sont décrits à l'aide de la moyenne, de la médiane, de l'écart-type, des quartiles et des valeurs minimale et maximale. Ces indicateurs permettent de connaître les valeurs habituelles, la dispersion et les écarts entre les répondants.
+Le nombre de commandes, la durée des sessions et le nombre de problèmes déclarés sur 12 mois sont décrits par la moyenne, la médiane, l'écart-type, les quartiles et les valeurs minimale et maximale.
 
-Le nombre de commandes et le nombre de problèmes sont des **comptages** : ils prennent des valeurs entières (0, 1, 2, etc.). La durée d'une session est une mesure exprimée en minutes. Ces différences expliquent leur classification en variables quantitatives discrètes pour les comptages et continue pour la durée.
-
-La colonne « Nombre de valeurs » peut être inférieure au nombre total de soumissions lorsque certaines réponses ont été neutralisées lors du nettoyage.
+Le nombre de commandes et le nombre de problèmes sont des **comptages** (valeurs entières : variables quantitatives discrètes) ; la durée d'une session est une mesure en minutes (variable quantitative continue). La colonne « Nombre de valeurs » peut être inférieure au nombre total d'observations lorsque certaines réponses ont été neutralisées lors du nettoyage.
 
 
 <div>
@@ -532,16 +510,9 @@ La colonne « Nombre de valeurs » peut être inférieure au nombre total de sou
 
 ### 3.3 Construire et décrire la récence de la dernière commande
 
+La récence est le nombre de jours entre la dernière commande et la date de soumission du questionnaire, sans tenir compte de l'heure. Elle est calculée à partir de `date_derniere_commande` et de `horodateur` : la variable obtenue, `recence_derniere_commande_jours` (`config.py`), vaut 0 si la commande date du jour de la soumission.
 
-La récence correspond au nombre de jours écoulés entre la dernière commande et la date de soumission du questionnaire. Elle est calculée à partir de `date_derniere_commande` et de `horodateur` (sans tenir compte de l'heure). La variable obtenue, `recence_derniere_commande_jours` (`config.py`), permet de mesurer depuis combien de temps chaque répondant n'a pas passé de commande. Une récence de 0 signifie que la commande a été passée le jour de la soumission.
-
-La distribution des récences est décrite à l'aide des valeurs centrales, des quartiles et de la valeur maximale afin de connaître les délais habituels depuis la dernière commande et leur dispersion.
-
-Les valeurs extrêmes, correspondant aux récences supérieures à Q3 + 1,5 fois l'écart interquartile, sont signalées mais conservées dans les données.
-
-Les récences sont ensuite regroupées en quatre tranches définies dans `config.py` (bornes basses incluses, bornes hautes exclues).
-
-La ligne « sans_tranche » du tableau regroupe les soumissions sans récence (valeur rendue manquante par le nettoyage).
+Sa distribution est décrite par les valeurs centrales, les quartiles et la valeur maximale. Les valeurs extrêmes (récence supérieure à Q3 + 1,5 fois l'écart interquartile) sont signalées mais conservées. Les récences sont ensuite regroupées en quatre tranches définies dans `config.py` (bornes basses incluses, bornes hautes exclues) ; la ligne « sans_tranche » regroupe les observations sans récence (valeur rendue manquante par le nettoyage).
 
 
 <div>
@@ -641,12 +612,7 @@ La ligne « sans_tranche » du tableau regroupe les soumissions sans récence (v
 
 ## 4. Analyser la répartition des notes de satisfaction globale
 
-Cette section permet de connaître la répartition des notes de satisfaction globale et de repérer les notes peu fréquentes.
-
-- La satisfaction globale est évaluée sur une échelle de 1 à 5.
-- Les notes sont également regroupées en deux niveaux :
-  - **Satisfaction élevée** : note supérieure ou égale à 4.
-  - **Satisfaction faible à modérée** : note inférieure à 4.
+Cette section donne la répartition des notes de satisfaction globale (échelle de 1 à 5) et repère les notes peu fréquentes. Les notes sont aussi regroupées en deux niveaux : **satisfaction élevée** (note supérieure ou égale à 4) et **satisfaction faible à modérée** (note inférieure à 4).
 
 
 <table border="1" class="dataframe">
@@ -736,24 +702,20 @@ Cette section permet de connaître la répartition des notes de satisfaction glo
 
 ## 5. Étudier le lien entre la satisfaction globale et la moyenne des neuf critères de la grille d'évaluation
 
-Cette section permet de vérifier si les répondants qui attribuent de bonnes notes aux neuf critères de la grille donnent également de bonnes notes à leur satisfaction globale.
+Cette section vérifie si les répondants qui attribuent de bonnes notes aux neuf critères de la grille donnent aussi une bonne note de satisfaction globale.
 
-La **corrélation de Spearman** permet de mesurer le sens et la force de ce lien. Sa valeur varie de -1 à +1 :
-- **Proche de +1** : les deux notes ont tendance à augmenter ensemble.
-- **Proche de -1** : lorsque l'une augmente, l'autre tend à diminuer.
-- **Proche de 0** : il existe peu ou pas de relation entre les deux classements.
+La **corrélation de Spearman** compare les rangs de deux séries de notes. Elle varie de -1 à +1 : proche de +1, les deux notes ont tendance à augmenter ensemble ; proche de -1, l'une augmente quand l'autre diminue ; proche de 0, il y a peu ou pas de relation. Sa force est qualifiée avec les seuils indicatifs de `config.py` (`SEUILS_QUALIFICATION_CORRELATION`), qui ne sont pas universels :
 
-La force de la corrélation est interprétée à l'aide de seuils indicatifs définis dans `config.py` (ils ne sont pas universels) :
-- Inférieure à 0,3 : faible.
-- De 0,3 à 0,5 : modérée.
-- De 0,5 à 0,7 : assez forte.
-- À partir de 0,7 : forte.
+| Valeur absolue de la corrélation | Force |
+|---|---|
+| Inférieure à 0,3 | faible |
+| De 0,3 à 0,5 | modérée |
+| De 0,5 à 0,7 | assez forte |
+| À partir de 0,7 | forte |
 
-La moyenne des neuf critères n'est calculée que pour les soumissions qui ont les neuf notes de la grille. Chaque critère reçoit le même poids dans ce calcul.
+La moyenne des neuf critères n'est calculée que pour les observations qui ont les neuf notes de la grille, chaque critère ayant le même poids. C'est un indicateur synthétique exploratoire : il résume les neuf notes en une seule valeur, mais ne prouve pas que les neuf critères mesurent une même dimension.
 
-Cette moyenne constitue un indicateur synthétique exploratoire. Elle permet de résumer les neuf notes en une seule valeur, mais ne prouve pas que les neuf critères mesurent une seule et même dimension.
-
-Le tableau et le graphique qui suivent montrent, pour chaque note de satisfaction globale (de 1 à 5), les valeurs habituelles de la moyenne des neuf critères de la grille : la médiane et les quartiles (Q1 et Q3) des répondants qui ont donné cette note.
+Le tableau et le graphique donnent, pour chaque note de satisfaction globale (de 1 à 5), la médiane et les quartiles (Q1 et Q3) de la moyenne des neuf critères chez les répondants qui ont donné cette note.
 
 
 <div>
@@ -845,8 +807,7 @@ Le tableau et le graphique qui suivent montrent, pour chaque note de satisfactio
 
 ## 6. Étudier les relations entre les neuf critères d'évaluation
 
-Cette section permet de vérifier si les neuf critères se ressemblent entre eux. Des critères très liés apportent presque la même information ; des critères peu liés décrivent des aspects différents du service.
-
+Cette section vérifie si les neuf critères se ressemblent entre eux : des critères très liés apportent presque la même information, des critères peu liés décrivent des aspects différents du service.
 
 
 <div>
@@ -999,21 +960,16 @@ Cette section permet de vérifier si les neuf critères se ressemblent entre eux
 
 ## 7. Comparer la satisfaction globale selon le profil des répondants
 
-Cette section permet de vérifier si la part de satisfaction élevée change d'un groupe de répondants à l'autre, selon les variables de profil (`VARIABLES_PROFIL`, `config.py`) : l'âge (en tranches), le statut professionnel, la zone de résidence, l'aisance numérique (une ligne par note de 1 à 5) et l'abonnement.
+Cette section vérifie si la part de satisfaction élevée change d'un groupe de répondants à l'autre selon les variables de profil (`VARIABLES_PROFIL`, `config.py`) : âge (en tranches), statut professionnel, zone de résidence, aisance numérique (une ligne par note de 1 à 5) et abonnement.
 
-Les comparaisons présentent chaque groupe avec :
+Chaque groupe est présenté avec :
 
 - l'**effectif du groupe** ;
 - la **médiane de la note de satisfaction globale** du groupe ;
-- la **part du groupe en satisfaction élevée** (notes de 4 à 5) et la **part du groupe en satisfaction faible à modérée** (notes de 1 à 3) : elles se calculent sur les soumissions du groupe et font 100 % ;
-- si le groupe est **comparable** (dernière colonne, « oui » ou « non »).
+- sa **part en satisfaction élevée** (notes de 4 à 5) et sa **part en satisfaction faible à modérée** (notes de 1 à 3), calculées sur les observations du groupe (elles font 100 %) ;
+- la mention « oui » ou « non » de la dernière colonne : le groupe est-il **comparable** ?
 
-Un groupe de moins de 30 soumissions (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES`, `config.py`) est trop petit : sa part de satisfaction élevée repose sur trop peu de soumissions pour être comparée à celle des autres groupes. Il reste dans le tableau, avec « non » dans la colonne « Groupe comparable ? », et sa barre est en bleu clair dans le graphique.
-
-Le trait pointillé du graphique indique la part de satisfaction élevée de l'ensemble des répondants.
-
-Un écart entre groupes est une **association observée dans l'échantillon**, pas une cause.
-
+Un groupe de moins de 30 observations (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES` = 30, `config.py`) est trop petit pour que sa part de satisfaction élevée soit comparée à celle des autres groupes. Il reste dans le tableau avec « non » dans la colonne « Groupe comparable ? », et sa barre est en bleu clair dans le graphique. Le trait pointillé indique la part de satisfaction élevée de l'ensemble des répondants.
 
 
 <table border="1" class="dataframe">
@@ -1215,22 +1171,18 @@ Un écart entre groupes est une **association observée dans l'échantillon**, p
 
 ## 8. Comparer la satisfaction globale selon l'usage
 
-Cette section permet de vérifier si la satisfaction globale change selon la façon dont les répondants utilisent Amazon (`VARIABLES_USAGE`, `config.py`).
+Cette section vérifie si la satisfaction globale change selon la façon d'utiliser Amazon (`VARIABLES_USAGE`, `config.py`). Deux mesures sont utilisées, selon la nature de la variable :
 
-Deux mesures sont utilisées, selon la nature de la variable :
+| Mesure | Variables concernées |
+|---|---|
+| Comparaison entre **groupes** | équipement numérique, fréquence d'utilisation, récence de la dernière commande regroupée en tranches |
+| Corrélation de Spearman | nombre de commandes, nombre de problèmes, durée d'une session, récence en nombre de jours |
 
-- l'équipement numérique, la fréquence d'utilisation et la récence de la dernière commande regroupée en tranches forment des **groupes** : la satisfaction globale est comparée entre ces groupes;
-- le nombre de commandes, le nombre de problèmes, la durée d'une session et la récence en nombre de jours sont des variables **quantitatives** : leur lien avec la satisfaction globale est mesuré par la corrélation de Spearman.
-- Seule la récence est aussi regroupée en tranches dans `config.py` : elle est donc étudiée des deux façons, en tranches (comparaison de groupes), puis en nombre de jours (corrélation de Spearman).
-
+La récence est la seule variable aussi regroupée en tranches dans `config.py` : elle est donc étudiée des deux façons.
 
 ### 8.1 Comparer la satisfaction globale selon l'équipement, la fréquence d'utilisation et la récence de la dernière commande
 
 La satisfaction globale est-elle différente selon l'équipement utilisé, la fréquence d'utilisation ou l'ancienneté de la dernière commande ?
-
-
-Un écart est une **association observée dans l'échantillon**, pas une cause.
-
 
 
 <table border="1" class="dataframe">
@@ -1357,9 +1309,7 @@ Un écart est une **association observée dans l'échantillon**, pas une cause.
 
 ### 8.2 Mesurer la corrélation de Spearman entre la satisfaction globale et les variables numériques de l'usage
 
-La corrélation de Spearman compare les rangs de deux séries de valeurs, de −1 à +1 ; sa force est qualifiée (faible, modérée, assez forte, forte) avec les seuils indicatifs 0,3, 0,5 et 0,7 (`SEUILS_QUALIFICATION_CORRELATION`, `config.py`).
-
-Pour la récence, le nombre de jours est utilisé (sans passer par les tranches) : une corrélation positive signifie que plus la dernière commande est ancienne, plus la satisfaction globale tend à être élevée.
+Les seuils de force sont ceux de `SEUILS_QUALIFICATION_CORRELATION` (0,3 ; 0,5 ; 0,7). Pour la récence, le nombre de jours est utilisé (sans passer par les tranches) : une corrélation positive signifie que plus la dernière commande est ancienne, plus la satisfaction globale tend à être élevée.
 
 
 <table border="1" class="dataframe">
@@ -1407,24 +1357,16 @@ Pour la récence, le nombre de jours est utilisé (sans passer par les tranches)
 
 ## 9. Comparer la satisfaction globale selon que la note du service client est renseignée ou non et analyser cette note
 
-Cette section permet de vérifier si la satisfaction globale diffère selon que la note du service client est renseignée ou non, puis de voir comment ce service est évalué.
+Cette section vérifie si la satisfaction globale diffère selon que la note du service client est renseignée ou non, puis examine comment ce service est évalué.
 
-La question sur le service client (`note_assistance`) est facultative : elle s'adresse aux répondants qui l'ont déjà contacté. Aucune question ne porte directement sur ce contact. Sa répartition figure déjà avec celle des autres questions notées de 1 à 5 ; elle est ici décrite à part.
+La question sur le service client (`note_assistance`) est facultative : elle s'adresse aux répondants qui l'ont déjà contacté, et aucune autre question ne porte sur ce contact. Sa répartition figure déjà avec celle des autres questions notées de 1 à 5 ; elle est ici décrite à part.
 
-Deux groupes sont distingués :
-
-- **note du service client renseignée** ;
-- **note du service client non renseignée**.
-
-Cette distinction définit la variable dérivée `a_note_assistance` (`config.py`) : 1 si la note du service client est renseignée, 0 sinon. Elle ne fait qu'approcher le contact avec le service client ; `note_assistance` dit comment il est évalué.
-
-Deux règles de lecture :
+La variable dérivée `a_note_assistance` (`config.py`) vaut 1 si la note du service client est renseignée, 0 sinon. Elle ne fait qu'approcher le contact avec le service client ; `note_assistance` dit comment il est évalué. Deux règles de lecture :
 
 - une note du service client non renseignée n'est **pas** une mauvaise note ;
-- la note du service client n'entre **pas** dans la moyenne des neuf critères : tous les répondants ne l'évaluent pas, ce n'est donc pas un dixième critère de la grille.
+- cette note n'entre **pas** dans la moyenne des neuf critères : tous les répondants ne l'évaluent pas, ce n'est donc pas un dixième critère de la grille.
 
-Une note du service client est **élevée** si elle est au moins égale à 4 (`SEUIL_SATISFACTION`, `config.py`), **faible à modérée** sinon.
-
+Une note du service client est **élevée** si elle est au moins égale à 4 (`SEUIL_SATISFACTION` = 4, `config.py`), **faible à modérée** sinon.
 
 ### 9.1 Compter les notes du service client renseignées et non renseignées
 
@@ -1454,12 +1396,7 @@ Une note du service client est **élevée** si elle est au moins égale à 4 (`S
 
 ### 9.2 Comparer la satisfaction globale selon que la note du service client est renseignée ou non
 
-La satisfaction globale diffère-t-elle entre ces deux groupes de répondants ?
-
-Le tableau et le graphique sont présentés comme pour le profil des répondants. Un groupe de moins de 30 soumissions (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES`, `config.py`) est trop petit pour être comparé.
-
-Un écart entre les deux groupes est une **association observée dans l'échantillon**, pas une cause : un répondant qui a noté le service client a pu rencontrer un problème particulier.
-
+La satisfaction globale diffère-t-elle entre ces deux groupes de répondants ? Le tableau et le graphique sont présentés comme pour le profil des répondants, avec le même effectif minimal de 30 observations (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES`). Un répondant qui a noté le service client a pu rencontrer un problème particulier : cela peut influencer l'écart observé.
 
 
 <table border="1" class="dataframe">
@@ -1505,8 +1442,7 @@ Un écart entre les deux groupes est une **association observée dans l'échanti
 
 ### 9.3 Décrire la note du service client quand elle est renseignée
 
-Cette note mesure la satisfaction **envers le service client**, à distinguer de la satisfaction globale envers Amazon. Les parts sont calculées sur les seules soumissions où cette note est renseignée.
-
+Cette note mesure la satisfaction **envers le service client**, à distinguer de la satisfaction globale envers Amazon. Les parts sont calculées sur les seules observations où elle est renseignée.
 
 
 <table border="1" class="dataframe">
@@ -1600,16 +1536,13 @@ Cette note mesure la satisfaction **envers le service client**, à distinguer de
 
 ## 10. Étudier l'intention de réutilisation et son lien avec la satisfaction globale
 
-Cette section permet de savoir dans quelle mesure les répondants disent vouloir continuer à commander sur Amazon France, et si cette intention va de pair avec leur satisfaction globale.
+Cette section mesure dans quelle mesure les répondants disent vouloir continuer à commander sur Amazon France, et si cette intention va de pair avec leur satisfaction globale.
 
-L'intention de réutilisation (`intention_reutilisation`) est mesurée en même temps que la satisfaction globale et en est généralement une **conséquence** : un répondant satisfait dit vouloir continuer à commander. L'utiliser pour expliquer la satisfaction reviendrait à expliquer la satisfaction par l'une de ses conséquences. Elle est donc **exclue des variables explicatives** (`COLONNES_EXCLUES`, `config.py` : `satisfaction_globale`, `horodateur` et `intention_reutilisation`), mais elle est décrite ici.
+L'intention de réutilisation (`intention_reutilisation`) est mesurée en même temps que la satisfaction globale et en est généralement une **conséquence** : l'utiliser pour expliquer la satisfaction reviendrait à l'expliquer par l'une de ses conséquences. Elle est donc **exclue des variables explicatives** (`COLONNES_EXCLUES`, `config.py`), mais décrite ici. Dans le questionnaire, seules les deux extrémités de l'échelle sont nommées : **1 = « Certainement pas »** et **5 = « Certainement »**.
 
-Dans le questionnaire, seules les deux extrémités de l'échelle sont nommées : **1 = « Certainement pas »** et **5 = « Certainement »**.
+Elle est regroupée en deux niveaux avec le même seuil que la satisfaction globale (`SEUIL_SATISFACTION` = 4) : **élevée** si elle est au moins égale à 4, **faible à modérée** sinon.
 
-La note d'intention de réutilisation est regroupée en deux niveaux avec le même seuil que la satisfaction globale, 4 (`SEUIL_SATISFACTION`, `config.py`) : **élevée** si elle est au moins égale à 4, **faible à modérée** sinon.
-
-Trois analyses suivent : la distribution de la note d'intention de réutilisation, la satisfaction globale selon cette note et la corrélation de Spearman entre les deux.
-
+Trois analyses suivent : la distribution de l'intention de réutilisation, la satisfaction globale selon cette note et la corrélation de Spearman entre les deux.
 
 ### 10.1 Décrire la distribution de la note d'intention de réutilisation
 
@@ -1701,12 +1634,7 @@ Trois analyses suivent : la distribution de la note d'intention de réutilisatio
 
 ### 10.2 Comparer la satisfaction globale selon la note d'intention de réutilisation
 
-Les répondants qui disent vouloir continuer à commander ont-ils une satisfaction globale plus élevée ?
-
-Le tableau contient une ligne par note d'intention de réutilisation (de 1 à 5), présentée comme pour le profil des répondants.
-
-Un écart entre notes d'intention est une **association observée dans l'échantillon**, pas une cause : l'intention et la satisfaction sont recueillies au même moment, dans le même questionnaire.
-
+Les répondants qui disent vouloir continuer à commander ont-ils une satisfaction globale plus élevée ? Le tableau contient une ligne par note d'intention de réutilisation (de 1 à 5), présentée comme pour le profil des répondants. L'intention et la satisfaction sont recueillies au même moment, dans le même questionnaire : un écart ne dit pas laquelle influence l'autre.
 
 
 <table border="1" class="dataframe">
@@ -1782,9 +1710,7 @@ Un écart entre notes d'intention est une **association observée dans l'échant
 
 ### 10.3 Mesurer la corrélation de Spearman entre la satisfaction globale et la note d'intention de réutilisation
 
-La corrélation de Spearman compare les rangs des deux séries de notes, de −1 à +1 ; sa force est qualifiée (faible, modérée, assez forte, forte) avec les seuils indicatifs 0,3, 0,5 et 0,7 (`SEUILS_QUALIFICATION_CORRELATION`, `config.py`).
-
-Une corrélation assez forte n'est pas surprenante : elle confirme que l'intention de réutilisation **accompagne** la satisfaction, ce qui justifie de ne pas l'utiliser pour l'expliquer.
+Les seuils de force sont ceux de `SEUILS_QUALIFICATION_CORRELATION` (0,3 ; 0,5 ; 0,7). Une corrélation assez forte n'est pas surprenante : elle confirme que l'intention de réutilisation **accompagne** la satisfaction, ce qui justifie de ne pas l'utiliser pour l'expliquer.
 
 
 <div>
@@ -1819,22 +1745,20 @@ Une corrélation assez forte n'est pas surprenante : elle confirme que l'intenti
 
 ## 11. Analyser les commentaires libres et leur apport à l'étude de la satisfaction globale
 
-Cette section permet de savoir qui écrit un commentaire, de quoi parlent les commentaires, si les thèmes repérés vont de pair avec une satisfaction globale plus ou moins élevée, et si ces thèmes sont déjà renseignés par une question du questionnaire.
+Cette section examine qui écrit un commentaire, de quoi parlent les commentaires, si les thèmes repérés vont de pair avec une satisfaction globale plus ou moins élevée, et si ces thèmes sont déjà renseignés par une question du questionnaire.
 
 Quatre précautions valent pour toute la section :
 
 - un commentaire peut aborder **plusieurs thèmes** : les effectifs de thèmes ne s'additionnent pas, et les parts ne font pas 100 % ;
 - un thème repéré par mot-clé n'est **pas forcément le sujet principal** du commentaire ;
-- un thème « non repéré » veut dire que le thème n'a pas été **détecté**, pas que le répondant n'a pas rencontré de problème ;
+- un thème « non repéré » n'a pas été **détecté** : cela ne prouve pas que le répondant n'a pas rencontré de problème ;
 - les parts sont calculées **séparément pour chaque question**, sur les commentaires renseignés de cette question (l'absence de commentaire est mesurée à part, avec la participation aux questions ouvertes).
 
-Les commentaires libres pourraient être des **variables candidates**, sous la forme d'indicateurs de thèmes dérivés (par exemple `point_fort_livraison` : thème repéré dans les points forts, `point_faible_livraison` : thème repéré dans les points faibles). Leur utilisation dans la modélisation se décide **après** cette analyse. Les commentaires et la satisfaction globale étant recueillis **dans le même questionnaire, au même moment**, un lien observé ne permet pas d'affirmer que les thèmes prédisent une satisfaction future.
-
+Les thèmes pourraient devenir des **variables candidates**, sous la forme d'indicateurs (par exemple `point_fort_livraison` : thème repéré dans les points forts ; `point_faible_livraison` : thème repéré dans les points faibles). Leur utilisation dans la modélisation se décide **après** cette analyse. Les commentaires et la satisfaction globale étant recueillis **au même moment**, un lien observé ne permet pas d'affirmer que les thèmes prédisent une satisfaction future.
 
 ### 11.1 Définir les douze thèmes des commentaires libres
 
-Cette section permet de définir les douze thèmes (`THEMES_COMMENTAIRES` : 12 thèmes, `config.py`) qui servent à repérer de quoi parlent les commentaires. Un commentaire aborde un thème lorsqu'un des mots-clés de ce thème figure dans son texte ; un même commentaire peut donc aborder plusieurs thèmes.
-
+Les douze thèmes (`THEMES_COMMENTAIRES` : 12 thèmes, `config.py`) servent à repérer de quoi parlent les commentaires. Un commentaire aborde un thème lorsqu'un des mots-clés de ce thème figure dans son texte : il peut donc aborder plusieurs thèmes.
 
 
 <table border="1" class="dataframe">
@@ -1960,11 +1884,7 @@ Cette section permet de définir les douze thèmes (`THEMES_COMMENTAIRES` : 12 t
 
 ### 11.3 Repérer les thèmes mentionnés et les comparer entre points forts et points faibles
 
-Les commentaires sont regroupés en **douze thèmes**, identifiés à l'aide de mots-clés définis dans `config.py`.
-
-Le premier tableau présente, pour chaque thème, le nombre et la part des commentaires qui l'abordent, parmi les points forts et parmi les points faibles.
-
-Le second tableau compare les parts obtenues pour chaque thème afin de déterminer s'il est davantage abordé dans les points forts ou dans les points faibles. Un écart inférieur à 10 points de pourcentage est considéré comme une différence faible.
+Le premier tableau donne, pour chaque thème, le nombre et la part des commentaires qui l'abordent, parmi les points forts et parmi les points faibles. Le second compare ces parts pour déterminer si le thème est davantage abordé dans les points forts ou dans les points faibles : un écart inférieur à 10 points de pourcentage est considéré comme une différence faible.
 
 
 <table border="1" class="dataframe">
@@ -2212,12 +2132,7 @@ Le second tableau compare les parts obtenues pour chaque thème afin de détermi
 
 ### 11.4 Examiner la relation entre les thèmes mentionnés et la satisfaction globale
 
-Cette section permet de savoir si les répondants dont le commentaire aborde un thème ont une satisfaction globale différente de ceux dont le commentaire ne l'aborde pas.
-
-Précautions de lecture :
-
-- seuls les répondants qui ont **écrit un commentaire** dans la colonne concernée sont comparés : ne pas écrire n'est pas ne pas parler du thème ;
-- un écart est une **association observée dans l'échantillon**, pas une cause : le commentaire et la satisfaction globale sont recueillis **au même moment**, dans le même questionnaire.
+Cette section compare la satisfaction globale des répondants dont le commentaire aborde un thème à celle des répondants dont le commentaire ne l'aborde pas. Seuls les répondants qui ont **écrit un commentaire** dans la colonne concernée sont comparés : ne pas écrire n'est pas ne pas parler du thème.
 
 Un thème cité dans peu de commentaires donne un groupe trop petit pour être comparé. Le tableau garde **toutes** les comparaisons et indique, dans la colonne « Groupe comparable ? », si le groupe compte au moins 30 commentaires (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES` = 30, `config.py`). Le graphique ne trace que les comparaisons dont **les deux groupes** sont comparables.
 
@@ -2685,12 +2600,10 @@ Un thème cité dans peu de commentaires donne un groupe trop petit pour être c
 
 ### 11.5 Examiner la complémentarité des commentaires avec les informations du questionnaire
 
-Cette section permet de savoir quels thèmes abordés dans les commentaires sont déjà renseignés par une question du questionnaire (note de 1 à 5, nombre de commandes, abonnement…), et lesquels seuls les commentaires apportent.
-
-Le tableau donne, pour chaque thème :
+Cette section repère les thèmes des commentaires déjà renseignés par une question du questionnaire (note de 1 à 5, nombre de commandes, abonnement…) et ceux que seuls les commentaires apportent. Le tableau donne, pour chaque thème :
 
 - le rappel de sa définition ;
-- la part des commentaires qui l'abordent, points forts et points faibles réunis : un commentaire compte pour un, qu'il soit dans les points forts ou dans les points faibles ;
+- la part des commentaires qui l'abordent, points forts et points faibles réunis (un commentaire compte pour un) ;
 - s'il est couvert par le questionnaire, en comparant la définition du thème aux questions posées : **Oui** si chaque aspect de la définition est mesuré par au moins une question (même mêlée à d'autres sujets), **Oui en partie** si au moins un aspect n'est mesuré par aucune question, **Non** si aucune question ne porte sur le thème ;
 - ce qui est couvert et par quelle question, puis ce qui ne l'est pas.
 
@@ -2799,16 +2712,16 @@ Le tableau donne, pour chaque thème :
 
 ## 12. Étudier les relations entre les variables candidates et la satisfaction globale
 
-Cette section permet de voir quelles variables candidates (`COLONNES_CANDIDATES`, `config.py`) sont associées à la satisfaction globale dans l'échantillon.
+Cette section repère les variables candidates (`COLONNES_CANDIDATES`, `config.py`) associées à la satisfaction globale dans l'échantillon. Chaque variable est examinée avec la mesure adaptée à sa nature :
 
-Chaque variable est examinée avec une mesure adaptée à sa nature :
+| Nature de la variable | Mesure |
+|---|---|
+| Quantitative (discrète ou continue, récence comprise), note de type Likert (ordinale) ou qualitative ordinale | Corrélation de Spearman avec la satisfaction globale (elle compare les rangs des valeurs, sans supposer une relation en ligne droite) |
+| Qualitative nominale (statut professionnel, abonnement, équipement) ou présence d'une note du service client (variable binaire dérivée) | Plus grand écart de part de satisfaction élevée entre deux groupes d'au moins 30 observations (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES`, `config.py`) |
 
-- une variable **quantitative** (discrète ou continue, y compris la récence), une **note de type Likert** (ordinale) ou une variable **qualitative ordinale** : la corrélation de Spearman avec la satisfaction globale (elle compare les rangs des valeurs, sans supposer une relation en ligne droite) ;
-- une variable **qualitative nominale** (statut professionnel, abonnement, équipement) ou la **présence d'une note du service client** (variable binaire dérivée) : le plus grand écart de part de satisfaction élevée entre deux groupes d'au moins 30 soumissions (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES`, `config.py`).
+La colonne « Type de variable » du tableau reprend les libellés de nature de `config.py` (`NATURES_VARIABLES` et `NATURES_VARIABLES_DERIVEES`) : quantitative discrète, quantitative continue, ordinale (Likert), qualitative nominale, qualitative ordinale. « (dérivée) » signale une variable construite à partir d'autres réponses : `a_note_assistance` (à partir de `note_assistance`) et `recence_derniere_commande_jours` (à partir de `date_derniere_commande` et de `horodateur`).
 
-La colonne « Type de variable » du tableau reprend les libellés de nature de `config.py` (`NATURES_VARIABLES` et `NATURES_VARIABLES_DERIVEES`) : quantitative discrète, quantitative continue, ordinale (Likert), qualitative nominale, qualitative ordinale. « (dérivée) » signale une variable construite à partir d'autres réponses.
-
-Les variables sont regroupées en quatre familles : profil, usage, évaluations de la grille et assistance :
+Les variables sont regroupées en quatre familles :
 
 | Famille | Variables |
 |---|---|
@@ -2817,12 +2730,11 @@ Les variables sont regroupées en quatre familles : profil, usage, évaluations 
 | évaluations de la grille | les neuf critères de la grille d'évaluation (`VARIABLES_GRILLE_EVALUATION`) : `facilite_utilisation`, `facilite_navigation`, `temps_reponse`, `disponibilite`, `design_interface`, `securite_percue`, `accessibilite`, `fiabilite`, `qualite_service` |
 | assistance | `note_assistance`, `a_note_assistance` |
 
-Deux de ces variables sont **dérivées** : `a_note_assistance`, construite à partir de `note_assistance`, et `recence_derniere_commande_jours`, construite à partir de `date_derniere_commande` et de `horodateur`. Les commentaires libres sont étudiés à part ; la variable cible, `horodateur` et `intention_reutilisation` n'ont pas leur place ici (`COLONNES_EXCLUES`).
+Les commentaires libres sont étudiés à part ; la variable cible, `horodateur` et `intention_reutilisation` n'ont pas leur place ici (`COLONNES_EXCLUES`).
 
-Quatre règles de lecture :
+Trois règles de lecture :
 
-- une corrélation ou un écart est une **association observée dans l'échantillon**, pas une cause ;
-- **aucune p-value n'est calculée** et **aucune variable n'est retenue ou écartée d'après un coefficient** : une variable peu liée à elle seule peut compter avec d'autres ;
+- **aucune variable n'est retenue ou écartée d'après un coefficient ni d'après une p-value** : une variable peu liée à elle seule peut compter avec d'autres ;
 - les qualificatifs de force (faible, modérée, assez forte, forte) reposent sur des seuils **indicatifs** : 0,3, 0,5 et 0,7 (`SEUILS_QUALIFICATION_CORRELATION`, `config.py`) ;
 - toutes les réponses sont recueillies **au même moment**, dans le même questionnaire : une association n'est pas une prédiction faite avant l'expérience. Le nombre de problèmes des 12 derniers mois et la présence d'une note du service client renvoient à des expériences passées, mais elles sont **déclarées de mémoire** au moment où le répondant évalue sa satisfaction.
 
@@ -3314,9 +3226,7 @@ Le tableau récapitulatif donne, pour chaque variable candidate :
 - la **mesure** utilisée (corrélation de Spearman, ou écart de satisfaction élevée entre groupes) ;
 - l'**association observée** : force et sens de la corrélation, ou plus grand écart entre deux groupes comparables.
 
-Une corrélation **non calculable** vient d'une variable constante (tous les répondants ont la même valeur) ou d'un effectif insuffisant. Les variables sont présentées dans l'ordre des groupes, **pas du plus fort au plus faible** : l'ordre n'est pas un classement de leur intérêt pour la modélisation.
-
-Le graphique trace les corrélations de Spearman (bleu : sens positif, rouge : sens négatif) ; les traits pointillés marquent les seuils indicatifs de force.
+Une corrélation **non calculable** vient d'une variable constante (tous les répondants ont la même valeur) ou d'un effectif insuffisant. Les variables sont présentées dans l'ordre des familles, **pas du plus fort au plus faible** : l'ordre n'est pas un classement de leur intérêt pour la modélisation. Le graphique trace les corrélations de Spearman (bleu : sens positif, rouge : sens négatif) ; les traits pointillés marquent les seuils indicatifs de force.
 
 
 <table border="1" class="dataframe">
@@ -3539,6 +3449,28 @@ Le graphique trace les corrélations de Spearman (bleu : sens positif, rouge : s
 ![png](04_analyse_descriptive_files/04_analyse_descriptive_83_0.png)
 
 
+
+### 12.3 Tester si l'association de chaque variable candidate avec la satisfaction globale se distingue du hasard
+
+Les mesures du tableau récapitulatif décrivent des associations **observées** dans l'échantillon. Elles ne disent pas si elles pourraient n'être qu'un effet du hasard du tirage des répondants. Cette section ajoute, pour chaque variable candidate, un test sur les mêmes observations et avec la même mesure :
+
+| Mesure de la relation | Test | Question posée |
+|---|---|---|
+| Corrélation de Spearman | Test de Spearman (bilatéral) | Une corrélation aussi éloignée de 0 pourrait-elle apparaître par hasard si la variable et la satisfaction globale étaient sans lien ? |
+| Plus grand écart de part de satisfaction élevée entre groupes | Test du khi-deux d'indépendance (sans correction de continuité), entre les groupes d'au moins 30 observations (`EFFECTIF_MINIMAL_COMPARAISON_GROUPES`) et le niveau de satisfaction : élevée à partir de 4 (`SEUIL_SATISFACTION`) | Des parts de satisfaction élevée aussi différentes d'un groupe à l'autre pourraient-elles apparaître par hasard ? |
+
+Chaque test donne une **p-value** : la probabilité d'observer une association au moins aussi marquée si la variable et la satisfaction globale étaient sans lien. Comme toutes les variables candidates sont testées ensemble, quelques p-values basses apparaissent par hasard : elles sont donc **corrigées** par la méthode de Benjamini-Hochberg (contrôle du taux de fausses découvertes). Une association est dite **distincte du hasard** quand sa p-value corrigée est inférieure à 0,05 (`SEUIL_PROBABILITE_TEST`, `config.py`), et **non distinguée du hasard** sinon.
+
+Quatre précautions de lecture :
+
+- « non distinguée du hasard » ne veut pas dire « sans association » : avec peu d'observations, une association réelle peut ne pas se voir ;
+- « distincte du hasard » ne veut dire ni « cause » ni « association importante » : la force reste celle de la corrélation ou de l'écart du tableau récapitulatif, et une corrélation faible peut se distinguer du hasard avec 500 observations ;
+- les répondants sont des volontaires : les tests portent sur cet échantillon et ne permettent pas de généraliser à tous les utilisateurs d'Amazon ;
+- aucune variable n'est retenue ou écartée d'après ces p-values.
+
+**Résultat.** 14 des 22 variables candidates ont une association distincte du hasard : les neuf critères de la grille d'évaluation, la note du service client (`note_assistance`), le nombre de problèmes des 12 derniers mois, le nombre de commandes des 12 derniers mois, la fréquence d'utilisation et la récence de la dernière commande. Les huit autres ne se distinguent pas du hasard : les cinq variables de profil (âge, statut professionnel, zone de résidence, aisance numérique, abonnement), l'équipement numérique, la durée de session et la présence d'une note du service client (`a_note_assistance`).
+
+Toutes les associations distinctes du hasard sont faibles à modérées (corrélation de Spearman de 0,10 à 0,49 en valeur absolue). Celles de la fréquence d'utilisation et de la récence de la dernière commande passent le seuil de justesse (p-values corrigées de 0,033 et 0,036) : elles sont à lire avec prudence. Ce test confirme que les neuf critères de la grille et la note du service client sont liés à la satisfaction globale, ce que la modélisation exploite ; il ne remplace ni la validation croisée ni le jeu de test pour juger de l'apport des variables à la prédiction.
 
 ## 13. Synthétiser les principaux constats
 

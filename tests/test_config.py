@@ -44,6 +44,7 @@ from src.config import (  # noqa: E402
     FORMAT_HORODATEUR,
     GRAINE_DECOUPAGE,
     GRAINE_EXPLICATION,
+    GRAINE_CIBLE_PERMUTEE,
     GRAINE_MODELISATION,
     MOIS_COHERENCE_COMMANDE,
     MOTIFS_DONNEES_PERSONNELLES,
@@ -59,6 +60,7 @@ from src.config import (  # noqa: E402
     NB_COLONNES_ATTENDU,
     NB_ERREURS_TYPES_MARGE,
     NB_PERMUTATIONS,
+    NB_PERMUTATIONS_CIBLE,
     NB_PLIS_REGLAGE,
     NB_PLIS_VALIDATION,
     GRILLES_PENALITE,
@@ -75,6 +77,7 @@ from src.config import (  # noqa: E402
     PREFIXES_INDICATEURS_THEMES,
     RACINE as RACINE_CONFIG,
     COMMENTAIRES_SANS_THEME,
+    SEUIL_PROBABILITE_TEST,
     SEUIL_SATISFACTION,
     SEUILS_QUALIFICATION_CORRELATION,
     SEUILS_VIGILANCE,
@@ -389,6 +392,9 @@ def test_parametres_analyse_descriptive():
     assert isinstance(ECART_MINIMAL_THEMES_FORTS_FAIBLES, float) and 0 < ECART_MINIMAL_THEMES_FORTS_FAIBLES < 1, (
         "L'écart minimal entre points forts et points faibles doit être une part strictement comprise entre 0 et 1."
     )
+    assert isinstance(SEUIL_PROBABILITE_TEST, float) and 0 < SEUIL_PROBABILITE_TEST < 1, (
+        "Le seuil de probabilité des tests d'association doit être une probabilité strictement comprise entre 0 et 1."
+    )
 
     print(
         f"OK : analyse descriptive ({len(THEMES_COMMENTAIRES)} thèmes de commentaires sans mot-clé en double, "
@@ -470,6 +476,8 @@ def test_parametres_modelisation():
         ("GRAINE_MODELISATION", GRAINE_MODELISATION),
         ("GRAINE_EXPLICATION", GRAINE_EXPLICATION),
         ("NB_PERMUTATIONS", NB_PERMUTATIONS),
+        ("NB_PERMUTATIONS_CIBLE", NB_PERMUTATIONS_CIBLE),
+        ("GRAINE_CIBLE_PERMUTEE", GRAINE_CIBLE_PERMUTEE),
     ):
         assert isinstance(valeur, int) and valeur >= 1, f"{nom} doit être un entier positif : {valeur}."
     assert NB_PLIS_VALIDATION >= 2 and NB_PLIS_REGLAGE >= 2, "Il faut au moins deux plis pour valider et pour régler."

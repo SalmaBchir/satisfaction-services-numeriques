@@ -3,7 +3,7 @@ modelisation.py : modèles de prédiction de la satisfaction, validation croisé
 
 Deux tâches : la note de satisfaction globale (1 à 5) et la satisfaction élevée ou non (cible binaire).
 Chaque modèle est un Pipeline : la préparation des variables (construire_preparation) est placée devant lui et s'ajuste de
-nouveau à chaque entraînement, sur les seules soumissions d'entraînement, avec le choix des indicateurs de thèmes.
+nouveau à chaque entraînement, sur les seules observations d'entraînement, avec le choix des indicateurs de thèmes.
 Les hyperparamètres ont des valeurs fixes ; un réglage par GridSearchCV reste possible pour comparer des alternatives.
 Le jeu de test n'intervient qu'une seule fois, dans ajuster_et_evaluer_sur_test.
 Les modèles retenus s'enregistrent avec tout ce qu'il faut pour les recharger (enregistrer_modele, charger_modele).
@@ -42,9 +42,11 @@ from src.config import (
     COLONNE_SATISFACTION_ELEVEE,
     ECHELLE_MAX,
     ECHELLE_MIN,
+    GRAINE_CIBLE_PERMUTEE,
     GRAINE_MODELISATION,
     NB_ARBRES,
     NB_ERREURS_TYPES_MARGE,
+    NB_PERMUTATIONS_CIBLE,
     NB_PLIS_REGLAGE,
     NB_PLIS_VALIDATION,
     NB_REPETITIONS_VALIDATION,
@@ -122,7 +124,7 @@ def construire_modeles(
 
     variables : variables d'entrée (scénario A, B ou C) ; encodage : « ordinal » ou « one_hot ».
     La référence n'utilise aucune variable. Les autres modèles sont des Pipeline : la préparation des variables, puis le
-    modèle ; la préparation s'ajuste de nouveau à chaque entraînement, sur les seules soumissions d'entraînement.
+    modèle ; la préparation s'ajuste de nouveau à chaque entraînement, sur les seules observations d'entraînement.
     Les réglages ont pour valeurs celles de config.py ; les passer en paramètres permet de comparer des alternatives.
     Pour la pénalité (Ridge, LogisticAT, régression logistique) et la profondeur des forêts, un nombre fixe la valeur du modèle,
     et une liste de valeurs fait régler le modèle par GridSearchCV, sur nb_plis_reglage plis de chaque entraînement, stratifiés sur la
@@ -199,10 +201,10 @@ def calculer_metriques(tache, valeurs_reelles, valeurs_predites):
 # ----------------------------------------------------------------------------------------
 
 def decouper_en_plis(apprentissage, nb_plis, repetition, stratifie=True):
-    """Répartit les soumissions d'apprentissage en plis, pour une répétition de la validation croisée.
+    """Répartit les observations d'apprentissage en plis, pour une répétition de la validation croisée.
 
     Les plis sont stratifiés sur la note de satisfaction globale (1 à 5) quand stratifie vaut True, et ne dépendent que de la
-    graine, du numéro de la répétition et des soumissions. Renvoie la liste des (positions d'entraînement, positions de validation).
+    graine, du numéro de la répétition et des observations. Renvoie la liste des (positions d'entraînement, positions de validation).
     """
     decoupage = StratifiedKFold if stratifie else KFold
     plis = decoupage(nb_plis, shuffle=True, random_state=GRAINE_MODELISATION + repetition)
@@ -219,13 +221,13 @@ def predire_par_validation_croisee(
     stratifie=True,
     n_jobs=None,
 ):
-    """Prédit chaque soumission d'apprentissage hors pli, à chaque répétition de la validation croisée.
+    """Prédit chaque observation d'apprentissage hors pli, à chaque répétition de la validation croisée.
 
     Les plis sont stratifiés sur la note de satisfaction globale (1 à 5) et ne dépendent que de la graine, du numéro de la
-    répétition et des soumissions : ils sont les mêmes pour tous les modèles et pour les deux tâches.
+    répétition et des observations : ils sont les mêmes pour tous les modèles et pour les deux tâches.
     Les valeurs par défaut sont celles de config.py ; stratifie=False, un autre nombre de plis ou de répétitions servent à
     comparer des alternatives (notebook 06). n_jobs répartit les plis sur plusieurs processeurs, sans changer les résultats.
-    Renvoie un tableau d'une ligne par répétition et d'une colonne par soumission d'apprentissage.
+    Renvoie un tableau d'une ligne par répétition et d'une colonne par observation d'apprentissage.
     """
     _verifier_tache(tache)
     entrees = apprentissage[variables]
@@ -243,7 +245,7 @@ def metriques_par_repetition(tache, apprentissage, predictions):
     """Calcule les métriques de chaque répétition, d'après les prédictions de predire_par_validation_croisee.
 
     Les plis d'une répétition sont regroupés : chaque métrique est calculée une fois, sur l'ensemble des prédictions hors pli de la
-    répétition (une par soumission), et non en faisant la moyenne des métriques de chaque pli. Les répétitions ne sont jamais
+    répétition (une par observation), et non en faisant la moyenne des métriques de chaque pli. Les répétitions ne sont jamais
     cumulées : la moyenne et l'écart-type se calculent sur leurs métriques.
     """
     cible = apprentissage[CIBLES[tache]]
@@ -283,7 +285,7 @@ def comparer_alternatives(tache, nom_modele, alternatives, apprentissage, variab
     """Mesure par validation croisée répétée un même modèle, réglé de plusieurs façons (jeu d'apprentissage seul).
 
     alternatives : libellé -> réglages qui remplacent ceux de config.py (noms de REGLAGES_MODELE et REGLAGES_VALIDATION).
-    Les alternatives sont mesurées sur les mêmes soumissions et avec les mêmes répétitions. Les plis ne dépendent que de la graine et
+    Les alternatives sont mesurées sur les mêmes observations et avec les mêmes répétitions. Les plis ne dépendent que de la graine et
     du numéro de la répétition : à nombre de plis égal et stratification égale, les découpages sont aussi les mêmes.
     Renvoie les métriques de chaque alternative à chaque répétition (index « alternative », « repetition »), la durée de chaque
     alternative en secondes, l'erreur-type de son critère (incertitude_sur_les_soumissions) et ses prédictions hors pli
@@ -310,8 +312,8 @@ def comparer_configurations(tache, configurations, apprentissage, n_jobs=None):
     """Mesure par validation croisée répétée plusieurs configurations (modèle, variables d'entrée, encodage) à réglages fixes.
 
     configurations : libellé -> (nom du modèle de construire_modeles, variables d'entrée, encodage). Les réglages sont ceux de
-    config.py. Les configurations sont mesurées sur les mêmes soumissions et les mêmes plis : leurs prédictions sont comparables
-    soumission par soumission. Renvoie les mêmes éléments que comparer_alternatives, qui servent à choisir_configuration.
+    config.py. Les configurations sont mesurées sur les mêmes observations et les mêmes plis : leurs prédictions sont comparables
+    observation par observation. Renvoie les mêmes éléments que comparer_alternatives, qui servent à choisir_configuration.
     """
     _verifier_tache(tache)
     metriques, durees, incertitudes, toutes_predictions = {}, {}, {}, {}
@@ -341,7 +343,7 @@ def resumer_alternatives(tache, apprentissage, metriques, durees, predictions, r
     Colonnes : moyenne et écart-type du critère sur les répétitions ; gain moyen par rapport à la configuration retenue (positif
     quand l'alternative fait mieux) ; marge d'incertitude du gain (vide pour la retenue) ; durée en secondes ; verdict.
     Marge : NB_ERREURS_TYPES_MARGE erreurs-types du gain, calculées sur les différences de résultat entre l'alternative et la
-    retenue, soumission par soumission (incertitude_du_gain).
+    retenue, observation par observation (incertitude_du_gain).
     Verdict, règle fixée avant les essais : VERDICT_MEILLEURE si le gain dépasse la marge, VERDICT_MOINS_BONNE si la perte la
     dépasse, VERDICT_NON_CONCLUANT sinon : l'écart ne se distingue pas de l'incertitude, ce qui ne prouve pas que les deux
     configurations se valent. La retenue reçoit VERDICT_RETENUE.
@@ -405,7 +407,7 @@ def resumer_test(tache, test, predictions, retenue):
 
     predictions : libellé -> prédictions du jeu de test (série indexée comme test), pour le modèle « retenu » et la référence.
     Mêmes colonnes que resumer_alternatives, sans l'écart-type entre répétitions ni la durée, avec l'erreur-type du critère sur
-    le jeu de test (incertitude_sur_les_soumissions). Le gain et sa marge sont calculés sur les mêmes soumissions de test : la
+    le jeu de test (incertitude_sur_les_soumissions). Le gain et sa marge sont calculés sur les mêmes observations de test : la
     marge est NB_ERREURS_TYPES_MARGE erreurs-types du gain apparié. La ligne de la référence dit si l'amélioration du modèle
     retenu est établie (VERDICT_MOINS_BONNE : la référence fait moins bien que le modèle) ou non (VERDICT_NON_CONCLUANT).
     """
@@ -426,7 +428,7 @@ def resumer_test(tache, test, predictions, retenue):
 def matrice_de_confusion_moyenne(tache, apprentissage, predictions):
     """Matrice de confusion moyenne sur les répétitions de la validation croisée : effectifs moyens (réel en ligne, prédit en colonne).
 
-    Chaque répétition donne une matrice, sur les prédictions hors pli de ses 350 soumissions ; les répétitions ne sont pas cumulées,
+    Chaque répétition donne une matrice, sur les prédictions hors pli de ses 350 observations ; les répétitions ne sont pas cumulées,
     leur moyenne sert à illustrer les erreurs. Classes : les notes de 1 à 5, ou 0 (faible à modérée) et 1 (élevée).
     """
     _verifier_tache(tache)
@@ -456,7 +458,7 @@ def niveau_deduit(notes):
 def metriques_par_classe(classes, valeurs_reelles, predictions):
     """Effectif, précision, rappel et F1 de chaque classe, moyens sur les répétitions, puis leur moyenne macro (ligne LIGNE_MACRO).
 
-    predictions : une ligne par répétition (une seule pour le jeu de test) et une colonne par soumission, comme
+    predictions : une ligne par répétition (une seule pour le jeu de test) et une colonne par observation, comme
     predire_par_validation_croisee. Chaque répétition donne ses indicateurs, calculés sur l'ensemble de ses prédictions ; les
     répétitions ne sont jamais cumulées, leur moyenne est renvoyée. Une classe jamais prédite a une précision de 0
     (zero_division=0), comme dans calculer_metriques. La moyenne macro est la moyenne non pondérée des classes : chacune pèse
@@ -475,7 +477,7 @@ def metriques_par_classe(classes, valeurs_reelles, predictions):
 
 
 def resultats_par_soumission(tache, apprentissage, predictions):
-    """Résultat de chaque soumission pour le critère de choix, moyenné sur les répétitions (une valeur par soumission).
+    """Résultat de chaque observation pour le critère de choix, moyenné sur les répétitions (une valeur par observation).
 
     Note : erreur absolue de la prédiction (plus petite = meilleure). Satisfaction élevée : part des répétitions où la prédiction
     est juste (plus grande = meilleure). La moyenne de ces valeurs est la MAE, ou l'exactitude, moyennée sur les répétitions.
@@ -488,14 +490,14 @@ def resultats_par_soumission(tache, apprentissage, predictions):
 
 
 def incertitude_du_gain(tache, apprentissage, gains):
-    """Erreur-type du gain d'une alternative sur la référence, d'après ses gains soumission par soumission (comparaison appariée).
+    """Erreur-type du gain d'une alternative sur la référence, d'après ses gains observation par observation (comparaison appariée).
 
-    gains : un gain par soumission (positif quand l'alternative fait mieux), de resultats_par_soumission.
-    Note : écart-type des gains divisé par la racine du nombre de soumissions. Satisfaction élevée : le gain de l'exactitude
+    gains : un gain par observation (positif quand l'alternative fait mieux), de resultats_par_soumission.
+    Note : écart-type des gains divisé par la racine du nombre d'observations. Satisfaction élevée : le gain de l'exactitude
     équilibrée est la moyenne des gains de rappel des deux classes ; son erreur-type est la moitié de la racine de la somme des
     variances des gains de chaque classe, divisées par leur effectif.
     Estimation indicative : les prédictions de validation croisée ne sont pas indépendantes, car les modèles partagent des
-    soumissions d'entraînement, ce qui tend à sous-estimer l'incertitude.
+    observations d'entraînement, ce qui tend à sous-estimer l'incertitude.
     """
     _verifier_tache(tache)
     if tache == TACHE_NOTE:
@@ -505,9 +507,9 @@ def incertitude_du_gain(tache, apprentissage, gains):
 
 
 def incertitude_sur_les_soumissions(tache, apprentissage, predictions):
-    """Erreur-type du critère de choix d'une alternative, due au nombre limité de soumissions (moyenne des répétitions).
+    """Erreur-type du critère de choix d'une alternative, due au nombre limité d'observations (moyenne des répétitions).
 
-    Note : écart-type des erreurs absolues divisé par la racine du nombre de soumissions (erreur-type d'une moyenne).
+    Note : écart-type des erreurs absolues divisé par la racine du nombre d'observations (erreur-type d'une moyenne).
     Satisfaction élevée : l'exactitude équilibrée est la moyenne des deux rappels (un par classe) ; son erreur-type est la
     moitié de la racine de la somme de leurs variances, p(1 - p) divisé par l'effectif de la classe.
     Elle caractérise un critère pris seul. Pour comparer deux alternatives, c'est l'incertitude de leur différence
@@ -555,7 +557,7 @@ def scores_par_valeur(tache, nom_modele, apprentissage, variables, encodage, **r
 # ----------------------------------------------------------------------------------------
 
 def _predire_un_pli(modele, entrees, cible, entrainement, validation):
-    """Ajuste une copie du modèle sur les soumissions d'entraînement d'un pli ; prédit ces soumissions, puis celles du pli."""
+    """Ajuste une copie du modèle sur les observations d'entraînement d'un pli ; prédit ces observations, puis celles du pli."""
     modele_du_pli = clone(modele).fit(entrees.iloc[entrainement], cible.iloc[entrainement])
     return modele_du_pli.predict(entrees.iloc[entrainement]), modele_du_pli.predict(entrees.iloc[validation])
 
@@ -563,12 +565,12 @@ def _predire_un_pli(modele, entrees, cible, entrainement, validation):
 def mesurer_surapprentissage(
     tache, modele, apprentissage, variables, nb_plis=NB_PLIS_VALIDATION, nb_repetitions=NB_REPETITIONS_VALIDATION, n_jobs=None
 ):
-    """Mesure le critère de choix d'un modèle sur les soumissions d'entraînement et sur celles de validation, à chaque répétition.
+    """Mesure le critère de choix d'un modèle sur les observations d'entraînement et sur celles de validation, à chaque répétition.
 
     Mêmes plis que predire_par_validation_croisee. Pour chaque pli, le modèle est ajusté sur les plis d'entraînement, puis prédit
-    ces soumissions d'entraînement et celles du pli de validation. À chaque répétition, le critère « apprentissage » est calculé
-    une fois sur les prédictions de toutes les soumissions d'entraînement des plis (une par soumission et par pli où elle sert à
-    l'entraînement), et le critère « validation » une fois sur les prédictions hors pli (une par soumission) : c'est celui de
+    ces observations d'entraînement et celles du pli de validation. À chaque répétition, le critère « apprentissage » est calculé
+    une fois sur les prédictions de toutes les observations d'entraînement des plis (une par observation et par pli où elle sert à
+    l'entraînement), et le critère « validation » une fois sur les prédictions hors pli (une par observation) : c'est celui de
     metriques_par_repetition. Aucun nouveau modèle, aucune nouvelle méthode de validation : seule la mesure sur l'entraînement
     s'ajoute. Renvoie un tableau d'une ligne par répétition (index « repetition ») et de deux colonnes, « apprentissage » et
     « validation » : la MAE pour la note, l'exactitude équilibrée pour le niveau de satisfaction.
@@ -639,6 +641,69 @@ def resumer_surapprentissage(tache, mesures, incertitudes, reference):
     )
     resume.loc[reference, "lecture"] = VERDICT_REFERENCE
     return resume
+
+
+# ----------------------------------------------------------------------------------------
+# 5 bis. CONTRÔLE PAR CIBLE PERMUTÉE
+# ----------------------------------------------------------------------------------------
+
+def controler_cible_permutee(
+    tache, modele, reference, apprentissage, variables, nb_permutations=NB_PERMUTATIONS_CIBLE, graine=GRAINE_CIBLE_PERMUTEE, n_jobs=None
+):
+    """Évalue un modèle et sa référence quand la cible est réattribuée au hasard : un contrôle de la procédure d'évaluation.
+
+    À chaque permutation, la note de satisfaction globale et le niveau de satisfaction des observations d'apprentissage sont
+    réattribués ensemble au hasard : le lien entre les variables et la cible est détruit, sans modifier les variables ni la
+    répartition des notes. Le modèle et la référence sont alors évalués par la validation croisée de predire_par_validation_croisee
+    (nombre de plis et stratification de config.py, une seule répétition par permutation, plis stratifiés sur la note mélangée).
+    Si l'évaluation de départ vient de l'information des variables, aucune permutation ne doit l'égaler ; un critère qui reste
+    bon sur une cible mélangée révèle une fuite dans la procédure (préparation, sélection ou découpage) ou un hasard favorable.
+    Ce contrôle ne détecte pas une variable qui serait elle-même une copie de la cible : cela relève du choix des variables.
+    Renvoie un tableau d'une ligne par permutation (index « permutation ») avec le critère de choix du modèle et celui de la
+    référence (colonnes « modele » et « reference ») : la MAE pour la note, l'exactitude équilibrée pour le niveau de satisfaction.
+    """
+    _verifier_tache(tache)
+    nom, _ = METRIQUES_CHOIX[tache]
+    colonnes_cibles = [COLONNE_CIBLE, COLONNE_SATISFACTION_ELEVEE]
+    tirage = np.random.default_rng(graine)
+    mesures = []
+
+    for _ in range(nb_permutations):
+        ordre = tirage.permutation(len(apprentissage))
+        melangees = apprentissage.copy()
+        melangees[colonnes_cibles] = apprentissage[colonnes_cibles].to_numpy()[ordre]
+        criteres = {}
+        for libelle, estimateur in (("modele", modele), ("reference", reference)):
+            predictions = predire_par_validation_croisee(tache, estimateur, melangees, variables, nb_repetitions=1, n_jobs=n_jobs)
+            criteres[libelle] = metriques_par_repetition(tache, melangees, predictions)[nom].iloc[0]
+        mesures.append(criteres)
+
+    return pd.DataFrame(mesures).rename_axis("permutation")
+
+
+def resumer_cible_permutee(tache, critere_reel, mesures):
+    """Résume controler_cible_permutee : le critère réel du modèle comparé à celui des cibles mélangées.
+
+    critere_reel : critère de choix du modèle sur la vraie cible (moyenne de la validation croisée répétée). Renvoie le nombre de
+    permutations, la moyenne, le minimum et le maximum du critère du modèle sur cibles mélangées, la moyenne de celui de la
+    référence, le nombre de permutations où le modèle fait au moins aussi bien que sur la vraie cible, et la probabilité empirique
+    (1 + ce nombre) / (1 + le nombre de permutations) : le « 1 + » compte la vraie cible comme une permutation possible, de sorte
+    que la probabilité n'est jamais nulle. Plus elle est petite, moins le critère réel s'explique par le hasard.
+    """
+    _verifier_tache(tache)
+    _, signe = METRIQUES_CHOIX[tache]
+    nb_permutations = len(mesures)
+    au_moins_aussi_bon = int((signe * (mesures["modele"] - critere_reel) >= 0).sum())
+    return {
+        "nb_permutations": nb_permutations,
+        "critere_reel": critere_reel,
+        "moyenne_modele": mesures["modele"].mean(),
+        "minimum_modele": mesures["modele"].min(),
+        "maximum_modele": mesures["modele"].max(),
+        "moyenne_reference": mesures["reference"].mean(),
+        "nb_au_moins_aussi_bon": au_moins_aussi_bon,
+        "probabilite_empirique": (1 + au_moins_aussi_bon) / (1 + nb_permutations),
+    }
 
 
 # ----------------------------------------------------------------------------------------

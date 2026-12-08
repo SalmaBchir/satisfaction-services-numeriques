@@ -26,9 +26,13 @@ from src.analyse_descriptive import (  # noqa: E402
     COLONNE_TRANCHE_RECENCE,
     COLONNES_COMPARAISON,
     COLONNES_RELATION_CANDIDATES,
+    COLONNES_TEST_RELATIONS,
     GROUPE_THEME_NON_REPERE,
     GROUPE_THEME_REPERE,
     GROUPES_VARIABLES_CANDIDATES,
+    LECTURE_DISTINCTE,
+    LECTURE_NON_DISTINCTE,
+    LECTURE_NON_TESTABLE,
     LECTURE_THEME_AUCUN,
     LECTURE_THEME_DEUX,
     LECTURE_THEME_FAIBLE,
@@ -74,6 +78,8 @@ from src.analyse_descriptive import (  # noqa: E402
     correlation_satisfaction_recence,
     correlation_spearman,
     correlations_satisfaction_usage,
+    corriger_benjamini_hochberg,
+    formater_p_value,
     indicateurs_intention_reutilisation,
     indicateurs_question_notee,
     indicateurs_recence,
@@ -107,6 +113,7 @@ from src.analyse_descriptive import (  # noqa: E402
     statistiques_numeriques,
     tableau_notes,
     tableau_qualitatives,
+    calculer_tests_relations_candidates,
     themes_commentaires,
     trouver_themes,
     valeurs_numeriques_valides,
@@ -2228,6 +2235,124 @@ def test_relation_variables_candidates():
     assert vide["variable"].tolist() == variables and (vide["effectif_exploitable"] == 0).all(), "Sans soumission : effectifs nuls."
 
     print("OK : relation des variables candidates (22 variables, mesures recalculées à la main, effectifs, variables constantes, groupes, effectif minimal).")
+
+
+def test_tests_d_association():
+    """Tests d'association : correction de Benjamini-Hochberg, p-values calculées à la main, lecture au seuil de config.py."""
+    # Benjamini-Hochberg : p = 0,01 ; 0,04 ; 0,03 ; 0,005 (m = 4). Rangées : 0,005 (rang 1), 0,01 (rang 2), 0,03 (rang 3), 0,04 (rang 4).
+    # p x m / rang = 0,02 ; 0,02 ; 0,04 ; 0,04, puis la plus petite valeur parmi celles du même rang et des rangs suivants (déjà croissantes).
+    donnees = [0.01, 0.04, 0.03, 0.005]
+    corrigees = corriger_benjamini_hochberg(donnees)
+    assert corrigees.round(10).tolist() == [0.02, 0.04, 0.04, 0.02], f"p-values corrigées, dans l'ordre d'origine : {corrigees.tolist()}."
+    assert donnees == [0.01, 0.04, 0.03, 0.005], "La liste donnée n'est pas modifiée."
+
+    # Les p-values manquantes restent manquantes et ne comptent pas parmi les tests (m reste 4).
+    avec_manquante = corriger_benjamini_hochberg([0.01, float("nan"), 0.04, 0.03, 0.005])
+    assert avec_manquante.isna().tolist() == [False, True, False, False, False], "Seule la p-value manquante reste manquante."
+    assert avec_manquante.dropna().round(10).tolist() == [0.02, 0.04, 0.04, 0.02], "Les autres p-values sont corrigées comme sans la manquante."
+
+    # Une p-value corrigée ne dépasse jamais celle d'un rang supérieur : 0,01 x 3 / 1 = 0,03 mais 0,011 x 3 / 2 = 0,0165, qui s'applique aux deux.
+    monotone = corriger_benjamini_hochberg([0.01, 0.011, 0.5])
+    assert monotone.round(10).tolist() == [0.0165, 0.0165, 0.5], f"Correction monotone : {monotone.tolist()}."
+
+    # Jamais au-dessus de 1, et deux p-values égales ont la même correction.
+    assert corriger_benjamini_hochberg([0.8, 0.9]).round(10).tolist() == [0.9, 0.9], "Plafond de 1 et monotonie."
+    assert corriger_benjamini_hochberg([1.0]).tolist() == [1.0], "Une seule p-value de 1 reste 1."
+    assert corriger_benjamini_hochberg([0.2, 0.2]).round(10).tolist() == [0.2, 0.2], "Deux p-values égales : même correction."
+    assert len(corriger_benjamini_hochberg([])) == 0, "Aucune p-value : rien à corriger, sans erreur."
+    assert corriger_benjamini_hochberg([float("nan"), float("nan")]).isna().all(), "Que des p-values manquantes : elles restent manquantes."
+
+    # Écriture des p-values : virgule décimale, trois décimales, « < 0,001 » en dessous, « — » si manquante.
+    assert formater_p_value(0.0415) == "0,042" and formater_p_value(0.5) == "0,500" and formater_p_value(1.0) == "1,000", "Trois décimales."
+    assert formater_p_value(0.001) == "0,001" and formater_p_value(0.00099) == "< 0,001" and formater_p_value(0.0) == "< 0,001", "Seuil de 0,001."
+    assert formater_p_value(float("nan")) == "—", "P-value manquante."
+
+    # Spearman : n = 6, rangs 1 à 6 contre 2 1 4 3 6 5 : écarts de rang de ±1, somme des carrés = 6,
+    # rho = 1 - 6 x 6 / (6 x 35) = 0,8286 ; t = rho x racine(4 / (1 - rho^2)) = 2,96 pour 4 degrés de liberté, p bilatérale = 0,0416.
+    notes = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, float("nan")])
+    valeurs = pd.Series([2.0, 1.0, 4.0, 3.0, 6.0, 5.0, 9.0])
+    exiger_proche(analyse_descriptive._p_value_spearman(notes, valeurs), 0.0416, "P-value de Spearman (couple incomplet exclu)", tolerance=5e-4)
+    assert analyse_descriptive._p_value_spearman(pd.Series([1.0, 2.0, 3.0, 4.0, 5.0]), pd.Series([1.0, 2.0, 3.0, 4.0, 5.0])) < 1e-9, (
+        "Mêmes rangs : la p-value est nulle."
+    )
+    assert pd.isna(analyse_descriptive._p_value_spearman(pd.Series([1.0, 2.0, 3.0, 4.0]), pd.Series([3.0] * 4))), "Variable constante : pas de test."
+    assert pd.isna(analyse_descriptive._p_value_spearman(pd.Series([1.0]), pd.Series([2.0]))), "Un seul couple : pas de test."
+
+    # Khi-deux : groupe A 40 observations dont 75 % de satisfaction élevée (30 élevées, 10 faibles à modérées), groupe B 60 observations
+    # dont 50 % (30 et 30). Effectifs attendus sous indépendance : 24 et 36 (élevées), 16 et 24 (faibles) ;
+    # khi-deux = 36/24 + 36/36 + 36/16 + 36/24 = 6,25, soit z = 2,5 : p = 0,0124 (1 degré de liberté, sans correction de continuité).
+    tableau = pd.DataFrame(
+        {
+            "variable": ["v"] * 3,
+            "modalite": ["A", "B", "C"],
+            "effectif": [40, 60, 10],
+            "part_elevee": [0.75, 0.5, 0.0],
+            "comparable": ["oui", "oui", "non"],
+        }
+    )
+    exiger_proche(analyse_descriptive._p_value_khi_deux(tableau), 0.0124193, "P-value du khi-deux (le groupe non comparable est ignoré)", tolerance=1e-6)
+    assert pd.isna(analyse_descriptive._p_value_khi_deux(tableau.iloc[[0, 2]])), "Un seul groupe comparable : pas de test."
+    identiques = tableau.assign(part_elevee=[1.0, 1.0, 1.0])
+    assert pd.isna(analyse_descriptive._p_value_khi_deux(identiques)), "Tous les répondants testés ont le même niveau : pas de test."
+    assert pd.isna(analyse_descriptive._p_value_khi_deux(tableau.iloc[0:0])), "Aucun groupe : pas de test."
+
+    # Tableau des variables candidates : même ordre que relation_variables_candidates, mêmes mesures et mêmes associations.
+    soumissions = jeu_relations()
+    tests = exiger_dataframe_inchange(calculer_tests_relations_candidates, soumissions, "calculer_tests_relations_candidates")
+    relation = relation_variables_candidates(soumissions)
+    assert tests.columns.tolist() == COLONNES_TEST_RELATIONS, f"Colonnes inattendues : {tests.columns.tolist()}."
+    assert tests["variable"].tolist() == relation["variable"].tolist() and tests["groupe"].tolist() == relation["groupe"].tolist(), (
+        "Une ligne par variable, dans l'ordre de relation_variables_candidates."
+    )
+    assert tests["mesure"].tolist() == relation["mesure"].tolist() and tests["association_observee"].tolist() == relation["association_observee"].tolist(), (
+        "Mêmes mesures et mêmes associations observées que le tableau des relations."
+    )
+    ligne = tests.set_index("variable")
+    assert ligne.loc["facilite_utilisation", "test"] == "test de Spearman" and ligne.loc["equipement_numerique", "test"] == "test du khi-deux", (
+        "Spearman pour les variables qui se classent, khi-deux pour les variables nominales."
+    )
+    assert ligne.loc["facilite_utilisation", "p_value"] < 1e-9 and ligne.loc["facilite_utilisation", "lecture"] == LECTURE_DISTINCTE, (
+        "Mêmes rangs que la satisfaction (5 observations) : association distincte du hasard."
+    )
+    assert ligne.loc["disponibilite", "lecture"] == LECTURE_DISTINCTE, "Rangs inversés : association distincte du hasard."
+    # Huit variables testables (m = 8) : une p-value nulle (note du service client), quatre quasi nulles (rangs identiques ou inversés),
+    # puis 0,0048 (rang 6), 0,0374 (rang 7) et 0,5046 (rang 8). p corrigée = p x 8 / rang : 0,0374 x 8 / 7 = 0,0427 ; la plus petite
+    # des valeurs des rangs 6 à 8 pour 0,0048 est 0,0048 x 8 / 6 = 0,0064.
+    assert ligne["p_value"].notna().sum() == 8, "Huit variables ont une p-value."
+    exiger_proche(ligne.loc["nombre_problemes_12_mois", "p_corrigee"], ligne.loc["nombre_problemes_12_mois", "p_value"] * 8 / 7, "Rang 7 sur 8")
+    exiger_proche(ligne.loc["frequence_utilisation", "p_corrigee"], ligne.loc["frequence_utilisation", "p_value"] * 8 / 6, "Rang 6 sur 8")
+    assert ligne.loc["nombre_problemes_12_mois", "lecture"] == LECTURE_DISTINCTE, "0,043 est sous le seuil de 0,05 : association distincte du hasard."
+    # rho = 0,4 sur 5 observations : t = 0,4 x racine(3 / (1 - 0,16)) = 0,756 pour 3 degrés de liberté, p bilatérale = 0,50.
+    exiger_proche(ligne.loc["nombre_commandes_12_mois", "p_value"], 0.5046, "P-value de rho = 0,4 sur 5 observations", tolerance=5e-4)
+    assert ligne.loc["nombre_commandes_12_mois", "lecture"] == LECTURE_NON_DISTINCTE, "Une p-value de 0,50 : association non distinguée du hasard."
+    # Variable constante (corrélation non calculable) ou groupes trop petits (effectif minimal de 30) : pas de test.
+    assert ligne.loc["zone_residence", "lecture"] == LECTURE_NON_TESTABLE and pd.isna(ligne.loc["zone_residence", "p_value"]), (
+        "Variable constante : non testable."
+    )
+    assert ligne.loc["equipement_numerique", "lecture"] == LECTURE_NON_TESTABLE, "Aucun groupe d'au moins 30 observations : non testable."
+
+    # Lecture au seuil de config.py : trois « les deux » très satisfaits contre trois « ordinateur » (effectif minimal ramené à 3).
+    # Élevées 3 et 1, faibles 0 et 2 ; attendus 2, 2, 1, 1 ; khi-deux = (1 + 1) / 2 + (1 + 1) / 1 = 3 ; p = 0,0833 (1 degré de liberté).
+    # L'âge est aussi testable (p = 0,41) : l'équipement est de rang 1 sur 2 tests, sa p-value corrigée vaut 0,0833 x 2 / 1 = 0,1665.
+    equipements = soumissions_de_test(
+        nombre=6,
+        equipement_numerique=[libelle("equipement_numerique", code) for code in ["les_deux"] * 3 + ["ordinateur"] * 3],
+        satisfaction_globale=["5", "5", "5", "1", "1", "5"],
+    )
+    with mock.patch.object(analyse_descriptive, "EFFECTIF_MINIMAL_COMPARAISON_GROUPES", 3):
+        petit_effectif = calculer_tests_relations_candidates(equipements).set_index("variable").loc["equipement_numerique"]
+        with mock.patch.object(analyse_descriptive, "SEUIL_PROBABILITE_TEST", 0.2):
+            lecture_large = calculer_tests_relations_candidates(equipements).set_index("variable").loc["equipement_numerique", "lecture"]
+    exiger_proche(petit_effectif["p_value"], 0.0833, "P-value du khi-deux sur trois contre trois", tolerance=5e-4)
+    exiger_proche(petit_effectif["p_corrigee"], petit_effectif["p_value"] * 2, "Rang 1 sur 2 tests : la p-value est doublée")
+    assert petit_effectif["lecture"] == LECTURE_NON_DISTINCTE, "0,167 dépasse le seuil de 0,05 : association non distinguée du hasard."
+    assert lecture_large == LECTURE_DISTINCTE, "Avec un seuil de 0,2, la même association se distingue du hasard : la lecture suit config.py."
+
+    # Aucune soumission : une ligne par variable, rien n'est testable, sans erreur.
+    vide = calculer_tests_relations_candidates(soumissions_vides())
+    assert len(vide) == 22 and (vide["lecture"] == LECTURE_NON_TESTABLE).all() and vide["p_value"].isna().all(), "Sans soumission : tout est non testable."
+
+    print("OK : tests d'association (correction de Benjamini-Hochberg, p-values de Spearman et du khi-deux calculées à la main, lecture au seuil).")
 
 
 # ----------------------------------------------------------------------------------------

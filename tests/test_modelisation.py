@@ -73,6 +73,7 @@ from src.modelisation import (  # noqa: E402
     comparer_alternatives,
     comparer_configurations,
     construire_modeles,
+    controler_cible_permutee,
     decouper_en_plis,
     enregistrer_modele,
     incertitude_du_gain,
@@ -85,6 +86,7 @@ from src.modelisation import (  # noqa: E402
     predire_par_validation_croisee,
     resultats_par_soumission,
     resumer_alternatives,
+    resumer_cible_permutee,
     resumer_surapprentissage,
     resumer_test,
     scores_par_valeur,
@@ -996,6 +998,73 @@ def test_evaluation_sur_test():
 # ----------------------------------------------------------------------------------------
 # 4. CSV RÉEL
 # ----------------------------------------------------------------------------------------
+
+def test_cible_permutee():
+    """Le contrôle mélange les cibles ensemble, sans toucher aux variables ; le résumé et la probabilité sont calculés à la main."""
+    donnees, variables = cent_donnees()
+    avant = donnees.copy()
+    modeles = construire_modeles(TACHE_NOTE, variables, "ordinal")
+    vues = []
+    reel = predire_par_validation_croisee
+
+    def espion(tache, estimateur, apprentissage, variables_utilisees, **options):
+        vues.append(apprentissage.copy())
+        return reel(tache, estimateur, apprentissage, variables_utilisees, **options)
+
+    # Deux appels par permutation (le modèle, puis la référence), sur les mêmes cibles mélangées.
+    with mock.patch("src.modelisation.predire_par_validation_croisee", side_effect=espion):
+        mesures = controler_cible_permutee(TACHE_NOTE, modeles["Ridge"], modeles["Référence"], donnees, variables, nb_permutations=4, graine=7)
+    assert len(vues) == 8 and all(vue.equals(vues[2 * i]) for i, vue in enumerate(vues[1::2])), "Modèle et référence : mêmes cibles mélangées."
+    assert donnees.equals(avant), "Le jeu d'apprentissage n'est jamais modifié."
+    melanges = vues[::2]
+    for vue in melanges:
+        assert vue[variables].equals(donnees[variables]), "Les variables ne sont pas touchées."
+        assert sorted(vue[COLONNE_CIBLE]) == sorted(donnees[COLONNE_CIBLE]), "La répartition des notes est conservée."
+        assert (vue[COLONNE_SATISFACTION_ELEVEE] == (vue[COLONNE_CIBLE] >= SEUIL_SATISFACTION).astype(int)).all(), "Note et niveau restent liés."
+        assert (vue[COLONNE_CIBLE] != donnees[COLONNE_CIBLE]).sum() > 40, "La cible est bien réattribuée au hasard."
+    assert len({tuple(vue[COLONNE_CIBLE]) for vue in melanges}) == 4, "Quatre permutations différentes."
+    assert list(mesures.columns) == ["modele", "reference"] and mesures.index.tolist() == [0, 1, 2, 3] and mesures.index.name == "permutation", "Tableau."
+
+    # Valeurs calculées à la main pour la référence (médiane arrondie des notes d'entraînement de chaque pli) sur la première permutation.
+    cible = melanges[0][COLONNE_CIBLE].to_numpy()
+    erreurs = []
+    for entrainement, validation in decouper_en_plis(melanges[0], NB_PLIS_VALIDATION, 0):
+        mediane = int(np.clip(np.floor(np.median(cible[entrainement]) + 0.5), 1, 5))
+        erreurs += list(np.abs(cible[validation] - mediane))
+    assert np.isclose(mesures.loc[0, "reference"], np.mean(erreurs)) and len(erreurs) == 100, "MAE de la référence sur cible mélangée."
+
+    # Même graine : mêmes résultats ; autre graine : autres mélanges ; en parallèle : mêmes résultats.
+    memes = controler_cible_permutee(TACHE_NOTE, modeles["Ridge"], modeles["Référence"], donnees, variables, nb_permutations=4, graine=7, n_jobs=2)
+    assert np.allclose(mesures, memes, atol=1e-12), "Mêmes résultats avec la même graine, en série ou en parallèle."
+    autres = controler_cible_permutee(TACHE_NOTE, modeles["Ridge"], modeles["Référence"], donnees, variables, nb_permutations=4, graine=8)
+    assert not np.allclose(mesures["modele"], autres["modele"]), "Une autre graine donne d'autres mélanges."
+
+    # Satisfaction élevée : le critère est l'exactitude équilibrée, comprise entre 0 et 1.
+    binaires = construire_modeles(TACHE_BINAIRE, variables, "ordinal")
+    mesures_binaires = controler_cible_permutee(TACHE_BINAIRE, binaires["Régression logistique pondérée"], binaires["Référence"], donnees, variables, nb_permutations=2)
+    assert mesures_binaires["modele"].between(0, 1).all() and np.allclose(mesures_binaires["reference"], 0.5), "Exactitude équilibrée de la référence : 0,5."
+    exiger_erreur(
+        lambda: controler_cible_permutee("autre", modeles["Ridge"], modeles["Référence"], donnees, variables, nb_permutations=1),
+        ValueError, "Tâche inconnue", "Tâche",
+    )
+
+    # Résumé, calculé à la main. Note : une MAE plus petite est meilleure ; 0,8 réel ; deux permutations au moins aussi bonnes (0,7 et 0,8).
+    permutees = pd.DataFrame({"modele": [0.9, 1.0, 0.7, 0.8], "reference": [1.0, 1.0, 1.0, 1.0]}).rename_axis("permutation")
+    resume = resumer_cible_permutee(TACHE_NOTE, 0.8, permutees)
+    assert resume["nb_permutations"] == 4 and resume["nb_au_moins_aussi_bon"] == 2, resume
+    assert np.isclose(resume["probabilite_empirique"], 3 / 5) and np.isclose(resume["moyenne_modele"], 0.85), resume
+    assert (resume["minimum_modele"], resume["maximum_modele"], resume["moyenne_reference"]) == (0.7, 1.0, 1.0), resume
+    # Satisfaction élevée : une exactitude équilibrée plus grande est meilleure ; 0,65 réel ; une permutation au moins aussi bonne (0,7).
+    permutees = pd.DataFrame({"modele": [0.5, 0.6, 0.7], "reference": [0.5, 0.5, 0.5]})
+    resume = resumer_cible_permutee(TACHE_BINAIRE, 0.65, permutees)
+    assert resume["nb_au_moins_aussi_bon"] == 1 and np.isclose(resume["probabilite_empirique"], 2 / 4), resume
+    # Aucune permutation aussi bonne : la probabilité vaut 1 / (1 + 100), jamais zéro.
+    cent = pd.DataFrame({"modele": [1.0] * 100, "reference": [1.0] * 100})
+    assert np.isclose(resumer_cible_permutee(TACHE_NOTE, 0.5, cent)["probabilite_empirique"], 1 / 101), "Minimum : 1 / 101."
+    exiger_erreur(lambda: resumer_cible_permutee("autre", 0.5, cent), ValueError, "Tâche inconnue", "Tâche")
+
+    print("OK : cible permutée (mélange conjoint note et niveau, variables intactes, résultats reproductibles, résumé calculé à la main).")
+
 
 # Totaux attendus pour l'export connu (501 soumissions avant nettoyage) : notes d'apprentissage de 1 à 5.
 TOTAUX_ATTENDUS = {501: {"notes_apprentissage": [16, 21, 57, 113, 143]}}

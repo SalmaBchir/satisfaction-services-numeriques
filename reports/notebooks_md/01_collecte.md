@@ -1,20 +1,14 @@
-<!-- Export de 01_collecte.ipynb sans le code. Empreinte du notebook : 491ad2c64a2679d5. -->
+<!-- Export de 01_collecte.ipynb sans le code. Empreinte du notebook : 9491fd19fafb7a1c. -->
 # 01 – Collecte et chargement des données brutes
 
-**Service étudié :** Amazon France (site amazon.fr et application).
-
-**Projet :** prédire et expliquer la satisfaction des utilisateurs.
+**Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
 
 ## Objectif de ce notebook
 
-Charger les données brutes du fichier CSV dans un DataFrame pandas.
-
-Effectuer les contrôles techniques nécessaires à cet import.
-
-Dresser le bilan de la collecte au regard des conditions définies au préalable : taille de la collecte, période de collecte, concordance des réponses avec le questionnaire diffusé et diversité des profils des répondants.
+Charger les données brutes du fichier CSV dans un DataFrame pandas et effectuer les contrôles techniques de cet import, puis dresser le bilan de la collecte au regard des conditions définies au préalable : taille de la collecte, période, concordance des réponses avec le questionnaire diffusé et diversité des profils des répondants.
 
 | Section | Contenu |
-|---|---|
+|:---:|---|
 | 0 | Préparer l'environnement |
 | 1 | Importer le fichier CSV des données brutes |
 | 2 | Dresser le bilan de la collecte |
@@ -29,13 +23,9 @@ Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame brut** non plus
 
 ## 1. Importer le fichier CSV des données brutes
 
-L'import comprend la lecture du CSV et la vérification de sa structure (nombre et ordre des colonnes et conformité des en-têtes par rapport au questionnaire diffusé).
+`src/collecte.py` lit le CSV, vérifie sa structure (nombre, ordre et conformité des en-têtes avec le questionnaire diffusé), renomme les colonnes du DataFrame avec des noms courts et convertit les variables temporelles au format datetime. En cas d'anomalie dans la structure du CSV, le chargement s'arrête avec un message précisant le problème.
 
-Les colonnes sont renommées dans le DataFrame avec des noms courts et les variables temporelles sont converties au format datetime.
-
-Ces opérations sont réalisées par `src/collecte.py` : ce notebook appelle les fonctions correspondantes et présente leurs résultats. En cas d'anomalie dans la structure du CSV, le chargement s'arrête avec un message précisant le problème.
-
-Le CSV est lu **entièrement en texte**, sans conversion automatique des types de données : toutes les colonnes du DataFrame sont d'abord des chaînes de caractères. Seules les cellules vides du CSV deviennent des valeurs manquantes (NaN) dans le DataFrame.
+Le CSV est lu **entièrement en texte**, sans conversion automatique des types : toutes les colonnes du DataFrame sont d'abord des chaînes de caractères, et seules les cellules vides du CSV deviennent des valeurs manquantes (NaN) dans le DataFrame.
 
 ### 1.1 Choisir le fichier CSV
 
@@ -242,21 +232,14 @@ Cette section compare les résultats de la collecte aux conditions définies ava
 
 ### 2.3 Vérifier la concordance des réponses avec le questionnaire diffusé
 
-Les réponses du DataFrame sont comparées aux choix proposés dans le questionnaire diffusé.
-
-Si des écarts sont constatés, cela peut signaler une modification du questionnaire en cours de collecte.
+Les réponses du DataFrame sont comparées aux choix proposés dans le questionnaire diffusé. Un écart peut signaler une modification du questionnaire en cours de collecte.
 
     Comparaison du DataFrame au questionnaire diffusé : aucune discordance
 
 
 ### 2.4 Vérifier la diversité des profils des répondants
 
-Deux conditions de répartition ont été définies avant la collecte :
-
-- Chaque groupe d'abonnement Amazon Prime doit représenter une proportion minimale de l'échantillon afin de permettre la comparaison entre abonnés et non-abonnés.
-- Les non-étudiants doivent représenter une proportion minimale de l'échantillon afin de ne pas limiter celui-ci au public étudiant.
-
-Cette section compare les proportions observées dans le DataFrame aux proportions minimales attendues, définies avant la collecte.
+Deux conditions de répartition ont été définies avant la collecte : chaque groupe d'abonnement Amazon Prime doit représenter une proportion minimale de l'échantillon (pour comparer abonnés et non-abonnés), et les non-étudiants aussi (pour ne pas limiter l'échantillon au public étudiant). Les proportions observées dans le DataFrame sont comparées à ces minimums, définis avant la collecte.
 
 
 <table border="1" class="dataframe">

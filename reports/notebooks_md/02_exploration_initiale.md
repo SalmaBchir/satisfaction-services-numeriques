@@ -1,36 +1,30 @@
-<!-- Export de 02_exploration_initiale.ipynb sans le code. Empreinte du notebook : 8f3432fce751b7ed. -->
+<!-- Export de 02_exploration_initiale.ipynb sans le code. Empreinte du notebook : 651da337ae0f32cd. -->
 # 02 – Exploration initiale des données brutes
 
-**Service étudié :** Amazon France (site amazon.fr et application).
-
-**Projet :** prédire et expliquer la satisfaction des utilisateurs.
+**Service étudié :** Amazon France (site amazon.fr et application). **Projet :** prédire et expliquer la satisfaction des utilisateurs.
 
 ## Objectif de ce notebook
 
-Explorer les données brutes recueillies et repérer les éventuelles anomalies et les points de vigilance, sans les modifier.
+Explorer les données brutes et repérer les anomalies et les points de vigilance, sans les modifier. Pour chaque cas, le notebook donne le nombre de lignes concernées, leur proportion dans la collecte et l'impact d'une exclusion théorique.
 
-Pour chaque cas identifié, le notebook présente le nombre de lignes concernées, leur proportion dans la collecte et l'impact d'une exclusion théorique.
-
-Les soumissions sont repérées par leur **index dans le DataFrame** (ligne du CSV = index + 2).
+Les observations sont repérées par leur **index dans le DataFrame** (ligne du CSV = index + 2).
 
 | Section | Contenu |
-|---|---|
+|:---:|---|
 | 1 | Classer les variables selon leur nature |
 | 2 | Repérer les anomalies |
 | 3 | Signaler les points de vigilance |
 | 4 | Repérer les données personnelles dans les commentaires |
 | 5 | Synthétiser les points repérés et mesurer l'impact des exclusions théoriques |
 
-Le **fichier CSV brut n'est jamais modifié**, et le **DataFrame** non plus : ce notebook ne corrige aucune valeur et ne supprime aucune soumission. Les fonctions de `src/exploration_initiale.py` travaillent sur des copies du DataFrame.
+Ce notebook ne corrige aucune valeur et ne supprime aucune observation : le **fichier CSV brut** et le **DataFrame** restent inchangés (les fonctions de `src/exploration_initiale.py` travaillent sur des copies).
 
     501 lignes et 26 colonnes dans le DataFrame.
 
 
 ## 1. Classer les variables selon leur nature
 
-Cette section **classe les variables selon leur nature** (quantitative, qualitative, ordinale, temporelle, textuelle). C'est un classement **technique**, qui indique comment lire et traiter chaque colonne : ce n'est **pas** une sélection des variables du modèle.
-
-La sélection vient plus tard, après l'analyse descriptive : une première sélection argumentée est établie puis évaluée lors des expériences de modélisation. Seules trois colonnes sont écartées des variables explicatives dès le départ (`COLONNES_EXCLUES`, `config.py`) : la variable à prédire `satisfaction_globale`, `horodateur` et `intention_reutilisation`.
+Cette section **classe les variables selon leur nature** (quantitative, qualitative, ordinale, temporelle, textuelle). C'est un classement **technique**, qui indique comment lire et traiter chaque colonne : ce n'est **pas** une sélection des variables du modèle. Seules trois colonnes sont écartées des variables explicatives dès le départ (`COLONNES_EXCLUES`, `config.py`) : la variable à prédire `satisfaction_globale`, `horodateur` et `intention_reutilisation`.
 
     Variables du DataFrame : 26
     Variable à prédire : satisfaction_globale
@@ -230,7 +224,7 @@ La sélection vient plus tard, après l'analyse descriptive : une première sél
 
 ## 2. Repérer les anomalies
 
-Une **anomalie** est une valeur ou une soumission qui contredit le questionnaire ou la logique des réponses (valeurs manquantes non autorisées, valeurs non convertibles, valeurs hors plage, incohérences entre colonnes, doublons probables).
+Une **anomalie** est une valeur ou une observation qui contredit le questionnaire ou la logique des réponses (valeurs manquantes non autorisées, valeurs non convertibles, valeurs hors plage, incohérences entre colonnes, doublons probables).
 
 ### 2.1 Repérer les valeurs manquantes non autorisées
 
@@ -295,7 +289,7 @@ Une valeur hors plage est une valeur numérique hors des plages autorisées par 
 
 ### 2.4 Rechercher les incohérences entre colonnes
 
-Une incohérence est une contradiction entre plusieurs colonnes d'une même soumission.
+Une incohérence est une contradiction entre plusieurs colonnes d'une même observation.
 
 
 <table border="1" class="dataframe">
@@ -338,7 +332,7 @@ Une incohérence est une contradiction entre plusieurs colonnes d'une même soum
 
 ### 2.5 Repérer les doublons probables
 
-Deux soumissions sont **identiques** si toutes les colonnes du DataFrame, à l'exception de l'horodateur, sont égales. Elles forment un **doublon probable** si, en plus, au moins un **commentaire libre** est renseigné : il s'agit probablement d'un envoi répété.
+Deux observations sont **identiques** si toutes les colonnes du DataFrame, à l'exception de l'horodateur, sont égales. Elles forment un **doublon probable** si, en plus, au moins un **commentaire libre** est renseigné : il s'agit probablement d'un envoi répété.
 
     Doublons probables : 2 soumissions sur 501 (0,4 %), réparties en 1 ensemble de soumissions identiques.
       Ensemble 1 : soumissions 34, 35 (index du DataFrame)
@@ -452,21 +446,15 @@ Un **point de vigilance** est théoriquement possible mais rare ou inhabituel. I
 
 ### 3.2 Repérer les grands écarts entre la satisfaction globale et l'intention de réutilisation
 
-Une soumission est signalée lorsque la satisfaction globale et l'intention de réutilisation présentent un écart important.
-
-Cette différence n'est pas nécessairement incohérente : une personne peut être satisfaite d'Amazon France sans prévoir d'y commander à nouveau, ou inversement.
-
-Il pourrait aussi s'agir d'une faute de frappe ou d'une échelle comprise à l'envers.
+Une observation est signalée lorsque la satisfaction globale et l'intention de réutilisation présentent un écart important. Ce n'est pas nécessairement incohérent : on peut être satisfait d'Amazon France sans prévoir d'y commander à nouveau, ou inversement. Il peut aussi s'agir d'une faute de frappe ou d'une échelle comprise à l'envers.
 
     Lignes dont l'écart entre la note de satisfaction globale et l'intention de réutilisation est d'au moins 3 points : 4 sur 501 (0,8 %).
     Index dans le DataFrame : 67, 129, 153, 412
 
 
-### 3.3 Repérer les soumissions aux neuf notes de la grille identiques
+### 3.3 Repérer les observations aux neuf notes de la grille identiques
 
-Une soumission est signalée lorsque les **neuf notes de la grille d'évaluation sont identiques**.
-
-Ce profil peut traduire un manque d'attention, mais aussi correspondre à une réponse sincère. Il s'agit d'un point de vigilance, et non d'une erreur.
+Une observation est signalée lorsque les **neuf notes de la grille d'évaluation sont identiques**. Ce profil peut traduire un manque d'attention comme une réponse sincère : c'est un point de vigilance, et non une erreur.
 
     Soumissions dont les neuf notes de la grille sont identiques : 24 sur 501 (4,8 %).
     Index dans le DataFrame : 19, 26, 95, 97, 108, 129, 147, 164, 199, 213 … (+14)
@@ -474,7 +462,7 @@ Ce profil peut traduire un manque d'attention, mais aussi correspondre à une r�
 
 ## 4. Repérer les données personnelles dans les commentaires
 
-Les commentaires libres sont analysés à la recherche de trois types d'éléments : adresses e-mail, numéros de téléphone et liens web. Ce notebook indique leur **nombre**, leur **type** et la **soumission** concernée, mais n'affiche jamais le texte détecté.
+Les commentaires libres sont analysés à la recherche de trois types d'éléments : adresses e-mail, numéros de téléphone et liens web. Ce notebook indique leur **nombre**, leur **type** et l'**observation** concernée, mais n'affiche jamais le texte détecté.
 
 
 <table border="1" class="dataframe">
@@ -540,7 +528,7 @@ Les commentaires libres sont analysés à la recherche de trois types d'élémen
 
 ## 5. Synthétiser les points repérés et mesurer l'impact des exclusions théoriques
 
-La synthèse rassemble les points repérés par l'exploration. Chacun est classé selon sa nature (anomalie, point de vigilance ou donnée personnelle) et accompagné du nombre de soumissions concernées et de leur part du total.
+Chaque point repéré est classé selon sa nature (anomalie, point de vigilance ou donnée personnelle) et accompagné du nombre d'observations concernées et de leur part du total.
 
 ### 5.1 Récapituler les points repérés
 
@@ -714,7 +702,7 @@ Une soumission présentant plusieurs points n'est comptée qu'une fois (données
 
 ### 5.2 Mesurer l'impact de l'exclusion théorique de chaque point
 
-Pour chaque point, les colonnes de satisfaction globale (de 1 à 5) indiquent le nombre de soumissions qui seraient retirées et, entre parenthèses, leur part des soumissions ayant cette note de satisfaction globale.
+Pour chaque point, les colonnes de satisfaction globale (de 1 à 5) indiquent le nombre d'observations qui seraient retirées et, entre parenthèses, leur part des observations ayant cette note de satisfaction globale.
 
 
 <div>

@@ -1,11 +1,11 @@
 """
-nettoyage.py : nettoyage des soumissions du questionnaire, à partir des points repérés par exploration_initiale.py.
+nettoyage.py : nettoyage des observations du questionnaire, à partir des points repérés par exploration_initiale.py.
 
 Les règles sont fixes : elles ne dépendent que du questionnaire, jamais d'une statistique calculée sur les données.
 Elles sont décidées d'après l'exploration, avant toute modification, et appliquées sur une copie du DataFrame.
 Le DataFrame reçu et le CSV brut ne sont jamais modifiés.
 
-Le nettoyage retire le moins possible de soumissions : une valeur contradictoire est neutralisée (rendue manquante)
+Le nettoyage retire le moins possible d'observations : une valeur contradictoire est neutralisée (rendue manquante)
 plutôt que corrigée, et seul un doublon probable est retiré. Chaque modification est notée dans un journal.
 """
 
@@ -190,7 +190,7 @@ def _masquer_elements_personnels(texte):
 
 
 def _lister_valeurs_non_traitables(soumissions):
-    """Repère les soumissions concernées par des valeurs pour lesquelles le nettoyage n'a aucune règle.
+    """Repère les observations concernées par des valeurs pour lesquelles le nettoyage n'a aucune règle.
 
     Une date non convertible est une valeur manquante (NaT) dans le DataFrame : elle est comptée avec les manquantes.
     """
@@ -221,7 +221,7 @@ def _exiger_donnees_traitables(points):
 
 
 def _compter_notes(soumissions):
-    """Compte les soumissions de chaque note de satisfaction globale, de 1 à 5."""
+    """Compte les observations de chaque note de satisfaction globale, de 1 à 5."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     notes = numeriques[COLONNE_CIBLE].dropna().astype(int)
     echelle = pd.RangeIndex(ECHELLE_MIN, ECHELLE_MAX + 1, name="note")
@@ -241,7 +241,7 @@ def _compter_niveaux_satisfaction(notes):
 # ----------------------------------------------------------------------------------------
 
 def reperer_points(soumissions):
-    """Repère, dans le DataFrame reçu, les soumissions concernées par chaque point du nettoyage.
+    """Repère, dans le DataFrame reçu, les observations concernées par chaque point du nettoyage.
 
     Les dates doivent avoir été converties au préalable. Les index sont ceux du DataFrame reçu.
     """
@@ -260,7 +260,7 @@ def reperer_points(soumissions):
 
 
 def resumer_decisions(soumissions):
-    """Présente chaque point traité par le nettoyage avec la décision prise, sa justification et le nombre de soumissions concernées."""
+    """Présente chaque point traité par le nettoyage avec la décision prise, sa justification et le nombre d'observations concernées."""
     points = reperer_points(soumissions)
 
     return pd.DataFrame(
@@ -274,7 +274,7 @@ def resumer_decisions(soumissions):
 
 
 def resumer_points_sans_regle(soumissions):
-    """Présente les points pour lesquels le nettoyage n'a aucune règle, avec le nombre de soumissions concernées."""
+    """Présente les points pour lesquels le nettoyage n'a aucune règle, avec le nombre d'observations concernées."""
     points = reperer_points(soumissions)
 
     return pd.DataFrame(
@@ -293,7 +293,7 @@ def nettoyer_soumissions(soumissions):
     """Applique les règles de nettoyage et renvoie le DataFrame nettoyé et le journal des modifications.
 
     Les dates doivent avoir été converties au préalable. Les index du DataFrame reçu sont conservés.
-    Le journal contient une ligne par soumission retirée, par valeur neutralisée et par élément masqué.
+    Le journal contient une ligne par observation retirée, par valeur neutralisée et par élément masqué.
     Il ne contient jamais le texte d'une donnée personnelle.
     """
     points = reperer_points(soumissions)
@@ -308,7 +308,7 @@ def nettoyer_soumissions(soumissions):
         for index in retirees
     ]
 
-    # Une soumission retirée n'est pas modifiée : seules les soumissions conservées le sont.
+    # Une observation retirée n'est pas modifiée : seules les observations conservées le sont.
     for regle, colonnes in COLONNES_NEUTRALISEES.items():
         for index in points[regle]:
             if index in retirees:
@@ -348,10 +348,10 @@ def ajouter_part_du_total(nombres, total):
 
 
 def variation_apres_nettoyage(avant, apres):
-    """Calcule, pour chaque ligne, la variation en pourcentage de son nombre de soumissions entre avant et après nettoyage.
+    """Calcule, pour chaque ligne, la variation en pourcentage de son nombre d'observations entre avant et après nettoyage.
 
-    avant et apres : nombre de soumissions de chaque ligne (même index). La variation est écrite avec son signe,
-    par exemple « -0,5 % » ; une ligne qui ne change pas vaut « 0,0 % », y compris quand elle n'avait aucune soumission.
+    avant et apres : nombre d'observations de chaque ligne (même index). La variation est écrite avec son signe,
+    par exemple « -0,5 % » ; une ligne qui ne change pas vaut « 0,0 % », y compris quand elle n'avait aucune observation.
     """
     variations = {}
 
@@ -364,10 +364,10 @@ def variation_apres_nettoyage(avant, apres):
 
 
 def bilan_nettoyage(soumissions, nettoyees, journal):
-    """Calcule le bilan du nettoyage : soumissions retirées ou modifiées, valeurs neutralisées et distribution de la satisfaction globale.
+    """Calcule le bilan du nettoyage : observations retirées ou modifiées, valeurs neutralisées et distribution de la satisfaction globale.
 
     soumissions : le DataFrame avant nettoyage ; nettoyees et journal : les résultats de nettoyer_soumissions().
-    soumissions_modifiees : soumissions conservées dont au moins une valeur est neutralisée ou un élément masqué.
+    soumissions_modifiees : observations conservées dont au moins une valeur est neutralisée ou un élément masqué.
     """
     neutralisations = journal[journal["action"] == ACTION_NEUTRALISATION]
     modifications = journal[journal["action"] != ACTION_RETRAIT]

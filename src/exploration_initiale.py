@@ -1,5 +1,5 @@
 """
-exploration_initiale.py : analyse exploratoire initiale des soumissions du questionnaire.
+exploration_initiale.py : analyse exploratoire initiale des observations du questionnaire.
 
 Ce module décrit le DataFrame préparé par collecte.py.
 Il repère les anomalies, les points de vigilance et les données personnelles,
@@ -57,7 +57,7 @@ LIBELLE_ECART_SATISFACTION_INTENTION = (
     "et l'intention de réutilisation"
 )
 
-# Anomalie dont l'exclusion théorique conserve une soumission de chaque ensemble de soumissions identiques.
+# Anomalie dont l'exclusion théorique conserve une observation de chaque ensemble d'observations identiques.
 POINT_DOUBLON_PROBABLE = (
     "Soumissions identiques avec au moins un commentaire libre renseigné "
     "(doublon probable)"
@@ -110,7 +110,7 @@ def _extraire_valeurs_valides(numeriques, colonne):
 
 
 def _part(nombre, total):
-    """Calcule une part, égale à 0 quand il n'y a aucune soumission."""
+    """Calcule une part, égale à 0 quand il n'y a aucune observation."""
     return nombre / total if total else 0.0
 
 
@@ -264,13 +264,13 @@ def detecter_valeurs_a_examiner(soumissions):
 # ----------------------------------------------------------------------------------------
 
 def detecter_incoherences(soumissions):
-    """Recherche les incohérences entre les variables d'une même soumission.
+    """Recherche les incohérences entre les variables d'une même observation.
 
     Les dates doivent avoir été converties au préalable.
 
-    Trois règles portent sur la colonne date_derniere_commande du DataFrame : la date postérieure à la soumission, et les deux
+    Trois règles portent sur la colonne date_derniere_commande du DataFrame : la date postérieure à l'observation, et les deux
     contradictions avec le nombre de commandes. Le nettoyage neutralise cette date ; la récence de la dernière commande
-    (recence_derniere_commande_jours, calculée à l'analyse descriptive) est alors manquante pour ces soumissions.
+    (recence_derniere_commande_jours, calculée à l'analyse descriptive) est alors manquante pour ces observations.
     """
     _exiger_dates_converties(soumissions)
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
@@ -306,7 +306,7 @@ def detecter_incoherences(soumissions):
 
 
 def detecter_ecarts_satisfaction_intention(soumissions):
-    """Repère les soumissions dont la satisfaction globale et l'intention de réutilisation sont très différentes.
+    """Repère les observations dont la satisfaction globale et l'intention de réutilisation sont très différentes.
 
     Seules les notes valides sont comparées. Ce n'est pas une incohérence : les deux réponses peuvent être sincères.
     """
@@ -323,7 +323,7 @@ def detecter_ecarts_satisfaction_intention(soumissions):
 
 
 def detecter_soumissions_uniformes(soumissions):
-    """Repère les soumissions dont les neuf notes de la grille d'évaluation sont identiques."""
+    """Repère les observations dont les neuf notes de la grille d'évaluation sont identiques."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     grille = numeriques[VARIABLES_GRILLE_EVALUATION]
 
@@ -333,7 +333,7 @@ def detecter_soumissions_uniformes(soumissions):
 
 
 def detecter_doublons(soumissions):
-    """Repère les doublons probables : des soumissions identiques (hors horodateur) avec un commentaire renseigné."""
+    """Repère les doublons probables : des observations identiques (hors horodateur) avec un commentaire renseigné."""
     colonnes = [colonne for colonne in soumissions.columns if colonne != "horodateur"]
 
     groupes = [
@@ -519,9 +519,9 @@ def synthese_anomalies(soumissions, anomalies_dates):
 
 
 def compter_soumissions_distinctes(soumissions, synthese):
-    """Compte les soumissions présentant au moins une anomalie, au moins un point de vigilance, puis l'un ou l'autre.
+    """Compte les observations présentant au moins une anomalie, au moins un point de vigilance, puis l'un ou l'autre.
 
-    Une soumission présentant plusieurs points n'est comptée qu'une fois par ligne du tableau.
+    Une observation présentant plusieurs points n'est comptée qu'une fois par ligne du tableau.
     Les données personnelles ne sont pas comptées.
     """
     anomalies, vigilance = set(), set()
@@ -550,7 +550,7 @@ def compter_soumissions_distinctes(soumissions, synthese):
 
 
 def lister_doublons_a_retirer(soumissions):
-    """Liste les soumissions retirées parmi les doublons probables : toutes sauf la première de chaque ensemble."""
+    """Liste les observations retirées parmi les doublons probables : toutes sauf la première de chaque ensemble."""
     return [
         index
         for ensemble in detecter_doublons(soumissions)
@@ -559,10 +559,10 @@ def lister_doublons_a_retirer(soumissions):
 
 
 def _lister_exclusions_par_point(soumissions, synthese):
-    """Liste les soumissions retirées par l'exclusion théorique de chaque point : anomalies d'abord, puis points de vigilance.
+    """Liste les observations retirées par l'exclusion théorique de chaque point : anomalies d'abord, puis points de vigilance.
 
     Les données personnelles ne sont pas concernées (elles sont masquées, non exclues).
-    Un point qui ne concerne aucune soumission n'est pas listé.
+    Un point qui ne concerne aucune observation n'est pas listé.
     """
     exclusions = {NATURE_ANOMALIE: [], NATURE_VIGILANCE: []}
 
@@ -573,7 +573,7 @@ def _lister_exclusions_par_point(soumissions, synthese):
             if nature not in exclusions:
                 continue
 
-            # Doublon probable : on conserve une soumission de chaque ensemble et on retire les autres.
+            # Doublon probable : on conserve une observation de chaque ensemble et on retire les autres.
             if point == POINT_DOUBLON_PROBABLE:
                 indices = lister_doublons_a_retirer(soumissions)
 
@@ -591,11 +591,11 @@ def mesurer_distribution_par_point(soumissions, synthese):
     """Mesure l'effet de l'exclusion théorique de chaque point repéré, pris isolément, sur la satisfaction globale.
 
     Renvoie deux tableaux :
-    - le nombre de soumissions de chaque note de satisfaction globale avant toute exclusion ;
-    - une ligne par point concernant au moins une soumission : sa nature, le nombre de soumissions retirées
-      et le nombre de soumissions retirées pour chaque note de satisfaction globale (note_1 à note_5).
+    - le nombre d'observations de chaque note de satisfaction globale avant toute exclusion ;
+    - une ligne par point concernant au moins une observation : sa nature, le nombre d'observations retirées
+      et le nombre d'observations retirées pour chaque note de satisfaction globale (note_1 à note_5).
 
-    Seules les notes valides sont comptées. Pour les doublons probables, une soumission de chaque ensemble est conservée.
+    Seules les notes valides sont comptées. Pour les doublons probables, une observation de chaque ensemble est conservée.
     """
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     notes = _extraire_valeurs_valides(numeriques, COLONNE_CIBLE).astype(int)

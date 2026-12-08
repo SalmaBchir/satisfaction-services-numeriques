@@ -1,5 +1,5 @@
 """
-analyse_descriptive.py : description des soumissions nettoyées (notes, profil et usage des répondants, corrélations,
+analyse_descriptive.py : description des observations nettoyées (notes, profil et usage des répondants, corrélations,
 service client, intention de réutilisation, commentaires libres).
 
 Toutes les fonctions reçoivent le DataFrame rendu par nettoyage.nettoyer_soumissions et ne le modifient jamais.
@@ -18,14 +18,14 @@ date_derniere_commande et de l'horodateur, et une autre mesure la relation de ch
 jamais à retenir ou à écarter une variable d'après un coefficient seul.
 
 Valeurs manquantes ou invalides : une seule politique pour tous les tableaux, graphiques et calculs.
-- Aucune valeur n'est imputée ni remplacée par 0, et aucune soumission n'est retirée : l'imputation relève de la préparation des données.
+- Aucune valeur n'est imputée ni remplacée par 0, et aucune observation n'est retirée : l'imputation relève de la préparation des données.
 - Une valeur invalide (non convertible, hors plage, décimale quand un entier est attendu) est traitée comme une valeur manquante :
   elle est exclue des calculs (le nettoyage s'arrête s'il en reste, donc un DataFrame nettoyé n'en contient aucune).
-- Chaque indicateur se calcule sur les soumissions qui ont une valeur valide pour la ou les variables concernées : le nombre de valeurs valides (n)
+- Chaque indicateur se calcule sur les observations qui ont une valeur valide pour la ou les variables concernées : le nombre de valeurs valides (n)
   est la base des parts, et les valeurs manquantes sont comptées à part, jamais comme une modalité ni comme 0 (leur part est « non applicable »).
-- Pour deux variables étudiées ensemble, seules les soumissions où les deux valeurs sont valides sont utilisées.
-- Exception voulue : une variable dérivée qui est renseignée pour toutes les soumissions (a_note_assistance, situations de commentaires) a toutes
-  les soumissions pour base, car l'absence de note du service client ou de commentaire est une information, pas une valeur manquante.
+- Pour deux variables étudiées ensemble, seules les observations où les deux valeurs sont valides sont utilisées.
+- Exception voulue : une variable dérivée qui est renseignée pour toutes les observations (a_note_assistance, situations de commentaires) a toutes
+  les observations pour base, car l'absence de note du service client ou de commentaire est une information, pas une valeur manquante.
 
 Les commentaires libres ne sont jamais renvoyés tels quels : seuls des effectifs et des parts le sont.
 Les thèmes, les seuils de qualification et l'écart minimal entre points forts et points faibles
@@ -40,6 +40,7 @@ from math import sqrt
 from numbers import Integral
 
 import pandas as pd
+from scipy.stats import chi2_contingency, spearmanr
 
 from src.collecte import (
     convertir_reponses_en_codes,
@@ -66,6 +67,7 @@ from src.config import (
     NATURES_VARIABLES,
     NATURES_VARIABLES_DERIVEES,
     ORDRE_ORDINAL,
+    SEUIL_PROBABILITE_TEST,
     SEUIL_SATISFACTION,
     SEUILS_QUALIFICATION_CORRELATION,
     THEMES_COMMENTAIRES,
@@ -119,7 +121,7 @@ SITUATIONS_SERVICE_CLIENT = [
 COLONNE_INTENTION = "intention_reutilisation"
 
 # Tableau commun à toutes les comparaisons de la satisfaction globale entre groupes de répondants.
-# variable : ce qui définit les groupes ; modalite : un groupe ; effectif : soumissions du groupe dont la satisfaction globale
+# variable : ce qui définit les groupes ; modalite : un groupe ; effectif : observations du groupe dont la satisfaction globale
 # est valide ; mediane, part_elevee, part_faible_a_moderee : calculées sur elles ; comparable : « oui » si le groupe atteint
 # l'effectif minimal de config.py.
 COLONNES_COMPARAISON = [
@@ -237,7 +239,7 @@ COLONNES_RELATION_CANDIDATES = [
 # ----------------------------------------------------------------------------------------
 
 def _serie_tranches_age(soumissions):
-    """Classe l'âge de chaque soumission dans les tranches de config.py ; les âges invalides n'ont pas de tranche."""
+    """Classe l'âge de chaque observation dans les tranches de config.py ; les âges invalides n'ont pas de tranche."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     ages = numeriques["age"]
     hors_bornes, non_entiers = _classer_valeurs(ages, "age")
@@ -255,16 +257,16 @@ def valeurs_numeriques_valides(soumissions, variables=VARIABLES_QUANTITATIVES):
     """Garde les valeurs valides des variables quantitatives : renseignées, dans les limites et entières si un entier est attendu.
 
     Une valeur manquante, non convertible, hors plage ou décimale (quand un entier est attendu) devient manquante : c'est la même
-    règle que pour les notes de 1 à 5. Le DataFrame renvoyé est indexé comme les soumissions et ne les modifie pas.
+    règle que pour les notes de 1 à 5. Le DataFrame renvoyé est indexé comme les observations et ne les modifie pas.
     """
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     return pd.DataFrame({variable: _extraire_valeurs_valides(numeriques, variable) for variable in variables}, index=soumissions.index)
 
 
 def _repartition_en_tranches(tranches, etiquettes):
-    """Compte les soumissions de chaque tranche, avec la part parmi celles qui ont une tranche et une ligne « sans_tranche » à part.
+    """Compte les observations de chaque tranche, avec la part parmi celles qui ont une tranche et une ligne « sans_tranche » à part.
 
-    tranches : la tranche de chaque soumission (manquante si la valeur est manquante ou invalide). La part se calcule sur les soumissions
+    tranches : la tranche de chaque observation (manquante si la valeur est manquante ou invalide). La part se calcule sur les observations
     qui ont une tranche ; « sans_tranche » compte les autres et n'a pas de part (manquante) : ce n'est pas une modalité de la distribution.
     """
     effectifs = [int((tranches == etiquette).sum()) for etiquette in etiquettes]
@@ -280,23 +282,23 @@ def _repartition_en_tranches(tranches, etiquettes):
 
 
 def _notes_valides(soumissions, colonne):
-    """Garde les notes valides d'une colonne, indexées comme les soumissions reçues (une note invalide ou absente est manquante)."""
+    """Garde les notes valides d'une colonne, indexées comme les observations reçues (une note invalide ou absente est manquante)."""
     numeriques, _ = convertir_colonnes_numeriques(soumissions)
     return _extraire_valeurs_valides(numeriques, colonne).reindex(soumissions.index)
 
 
 def _notes_satisfaction(soumissions):
-    """Garde les notes valides de satisfaction globale, indexées comme les soumissions reçues."""
+    """Garde les notes valides de satisfaction globale, indexées comme les observations reçues."""
     return _notes_valides(soumissions, COLONNE_CIBLE)
 
 
 def _notes_service_client(soumissions):
-    """Garde les notes valides du service client, indexées comme les soumissions reçues."""
+    """Garde les notes valides du service client, indexées comme les observations reçues."""
     return _notes_valides(soumissions, COLONNE_SERVICE_CLIENT)
 
 
 def _notes_intention(soumissions):
-    """Garde les notes valides de l'intention de réutilisation, indexées comme les soumissions reçues."""
+    """Garde les notes valides de l'intention de réutilisation, indexées comme les observations reçues."""
     return _notes_valides(soumissions, COLONNE_INTENTION)
 
 
@@ -317,7 +319,7 @@ def _repartition_notes(notes):
 
 
 def _accord(nombre, mot):
-    """Écrit un nombre suivi d'un nom, au pluriel à partir de deux (« 1 soumission », « 2 soumissions »)."""
+    """Écrit un nombre suivi d'un nom, au pluriel à partir de deux (« 1 observation », « 2 observations »)."""
     return f"{nombre} {mot}{'s' if nombre > 1 else ''}"
 
 
@@ -368,9 +370,9 @@ def _modalites_attendues(variable):
 def _lignes_satisfaction_par_groupe(notes, variable, groupes):
     """Résume la satisfaction globale de chaque groupe d'une variable, sous la forme de COLONNES_COMPARAISON.
 
-    notes : notes valides de satisfaction globale, indexées comme les soumissions ; groupes : liste de couples
-    (modalité, masque booléen indexé comme les soumissions). L'effectif d'un groupe compte les soumissions du groupe dont la
-    satisfaction globale est valide ; un groupe sans soumission a une médiane et des parts manquantes.
+    notes : notes valides de satisfaction globale, indexées comme les observations ; groupes : liste de couples
+    (modalité, masque booléen indexé comme les observations). L'effectif d'un groupe compte les observations du groupe dont la
+    satisfaction globale est valide ; un groupe sans observation a une médiane et des parts manquantes.
     Renvoie une ligne par groupe : un écart entre groupes est une association observée dans l'échantillon, jamais une cause.
     """
     lignes = []
@@ -396,7 +398,7 @@ def _lignes_satisfaction_par_groupe(notes, variable, groupes):
 
 
 def _themes_par_commentaire(soumissions, colonne):
-    """Repère les thèmes de chaque commentaire renseigné d'une colonne : une liste de thèmes par commentaire, indexée comme les soumissions."""
+    """Repère les thèmes de chaque commentaire renseigné d'une colonne : une liste de thèmes par commentaire, indexée comme les observations."""
     textes = _commentaires_renseignes(soumissions, colonne)
     return pd.Series([trouver_themes(texte) for texte in textes], index=textes.index, dtype=object)
 
@@ -504,18 +506,18 @@ def statistiques_numeriques(soumissions):
 
 
 def repartition_tranches_age(soumissions):
-    """Répartit les soumissions selon les tranches d'âge définies dans config.py.
+    """Répartit les observations selon les tranches d'âge définies dans config.py.
 
     Regroupe dans « sans_tranche » les âges manquants, non convertibles, non entiers ou hors limites. Les parts se calculent sur les
-    soumissions qui ont un âge valide ; « sans_tranche » n'a pas de part (voir _repartition_en_tranches).
+    observations qui ont un âge valide ; « sans_tranche » n'a pas de part (voir _repartition_en_tranches).
     """
     return _repartition_en_tranches(_serie_tranches_age(soumissions), ETIQUETTES_TRANCHES_AGE)
 
 
 def repartition_question_notee(soumissions, colonne):
-    """Compte les soumissions de chaque note de 1 à 5 d'une question notée, avec son niveau et sa part.
+    """Compte les observations de chaque note de 1 à 5 d'une question notée, avec son niveau et sa part.
 
-    La part se calcule sur les seules soumissions dont la note est valide ; une note manquante n'est comptée nulle part.
+    La part se calcule sur les seules observations dont la note est valide ; une note manquante n'est comptée nulle part.
     Les notes rares restent affichées avec leur effectif.
     """
     return _repartition_notes(_notes_valides(soumissions, colonne))
@@ -557,7 +559,7 @@ def niveau_satisfaction(note):
 
 
 def repartition_satisfaction_globale(soumissions):
-    """Compte les soumissions de chaque note de satisfaction globale, de 1 à 5, avec son niveau et sa part."""
+    """Compte les observations de chaque note de satisfaction globale, de 1 à 5, avec son niveau et sa part."""
     return repartition_question_notee(soumissions, COLONNE_CIBLE)
 
 
@@ -580,7 +582,7 @@ def qualifier_correlation(rho):
 
 
 def correlation_spearman(premiere, seconde):
-    """Calcule la corrélation de Spearman de deux séries sur les soumissions où les deux valeurs sont présentes.
+    """Calcule la corrélation de Spearman de deux séries sur les observations où les deux valeurs sont présentes.
 
     On garde les couples complets, on classe chaque série (rang moyen en cas d'ex æquo), puis on calcule la corrélation
     de Pearson des rangs. Renvoie la corrélation (manquante si elle n'est pas calculable) et le nombre de couples utilisés.
@@ -605,7 +607,7 @@ def correlation_spearman(premiere, seconde):
 
 
 def moyenne_criteres(soumissions):
-    """Calcule la moyenne des neuf critères de la grille pour chaque soumission.
+    """Calcule la moyenne des neuf critères de la grille pour chaque observation.
 
     La moyenne est manquante dès qu'une des neuf notes est manquante ou invalide : elle n'est jamais calculée sur moins de neuf notes.
     """
@@ -655,7 +657,7 @@ def moyenne_criteres_par_note(soumissions):
 def matrice_spearman_criteres(soumissions):
     """Calcule la matrice des corrélations de Spearman entre les neuf critères de la grille, deux à deux.
 
-    Chaque corrélation utilise les soumissions où les deux notes sont présentes (voir correlation_spearman).
+    Chaque corrélation utilise les observations où les deux notes sont présentes (voir correlation_spearman).
     """
     notes = valeurs_numeriques_valides(soumissions, VARIABLES_GRILLE_EVALUATION)
     criteres = list(notes.columns)
@@ -699,7 +701,7 @@ def resumer_matrice_spearman(matrice):
 # ----------------------------------------------------------------------------------------
 
 def _groupes_profil(soumissions):
-    """Associe à chaque variable de profil la modalité de chaque soumission et la liste ordonnée des modalités.
+    """Associe à chaque variable de profil la modalité de chaque observation et la liste ordonnée des modalités.
 
     Dans l'ordre de VARIABLES_PROFIL (config.py) : l'âge entre par ses tranches (COLONNE_TRANCHE_AGE), l'aisance numérique par ses
     notes de 1 à 5, les variables qualitatives par leurs modalités.
@@ -718,7 +720,7 @@ def _groupes_profil(soumissions):
 
 
 def _groupes_usage(soumissions):
-    """Associe à chaque variable d'usage qui forme des groupes la modalité de chaque soumission et la liste ordonnée des modalités.
+    """Associe à chaque variable d'usage qui forme des groupes la modalité de chaque observation et la liste ordonnée des modalités.
 
     Dans l'ordre de VARIABLES_USAGE (config.py) : les variables qualitatives par leurs modalités, la récence de la dernière commande par
     ses tranches (COLONNE_TRANCHE_RECENCE). Le nombre de commandes, le nombre de problèmes et la durée d'une session n'ont pas de tranches
@@ -803,11 +805,11 @@ def plus_grand_ecart_groupes(tableau):
 # ----------------------------------------------------------------------------------------
 
 def situations_note_service_client(soumissions):
-    """Compte les soumissions qui ont une note du service client et celles qui n'en ont pas, avec leur part de toutes les soumissions.
+    """Compte les observations qui ont une note du service client et celles qui n'en ont pas, avec leur part de toutes les observations.
 
     La question est facultative : elle demande de laisser la note vide si l'on n'a jamais contacté le service client. Une note
     non renseignée n'est donc pas une mauvaise note. Après le nettoyage, une note non renseignée est une note manquante ;
-    avant, elle peut aussi être invalide. Les deux effectifs s'additionnent au nombre de soumissions.
+    avant, elle peut aussi être invalide. Les deux effectifs s'additionnent au nombre d'observations.
     """
     nombre = len(soumissions)
     renseignees = int(_notes_service_client(soumissions).notna().sum())
@@ -823,9 +825,9 @@ def situations_note_service_client(soumissions):
 
 
 def repartition_service_client(soumissions):
-    """Compte les soumissions de chaque note du service client, de 1 à 5, avec son niveau et sa part.
+    """Compte les observations de chaque note du service client, de 1 à 5, avec son niveau et sa part.
 
-    La part se calcule sur les seules soumissions qui ont une note valide du service client, et non sur toutes les soumissions.
+    La part se calcule sur les seules observations qui ont une note valide du service client, et non sur toutes les observations.
     """
     return repartition_question_notee(soumissions, COLONNE_SERVICE_CLIENT)
 
@@ -862,9 +864,9 @@ def satisfaction_selon_a_note_assistance(soumissions):
 # ----------------------------------------------------------------------------------------
 
 def repartition_intention_reutilisation(soumissions):
-    """Compte les soumissions de chaque note d'intention de réutilisation, de 1 à 5, avec son niveau et sa part.
+    """Compte les observations de chaque note d'intention de réutilisation, de 1 à 5, avec son niveau et sa part.
 
-    La part se calcule sur les seules soumissions dont la note d'intention de réutilisation est valide.
+    La part se calcule sur les seules observations dont la note d'intention de réutilisation est valide.
     """
     return repartition_question_notee(soumissions, COLONNE_INTENTION)
 
@@ -936,9 +938,9 @@ def _commentaires_renseignes(soumissions, colonne):
 
 
 def situations_commentaires(soumissions):
-    """Classe chaque soumission selon qu'elle a un commentaire sur les points forts, sur les points faibles, sur les deux ou aucun.
+    """Classe chaque observation selon qu'elle a un commentaire sur les points forts, sur les points faibles, sur les deux ou aucun.
 
-    Les quatre situations s'excluent : leurs effectifs s'additionnent au nombre de soumissions.
+    Les quatre situations s'excluent : leurs effectifs s'additionnent au nombre d'observations.
     """
     avec_forts = soumissions.index.isin(_commentaires_renseignes(soumissions, POINTS_FORTS).index)
     avec_faibles = soumissions.index.isin(_commentaires_renseignes(soumissions, POINTS_FAIBLES).index)
@@ -961,9 +963,9 @@ def situations_commentaires(soumissions):
 
 
 def commentaires_par_question(soumissions):
-    """Compte les commentaires renseignés de chaque question ouverte, avec leur part de toutes les soumissions.
+    """Compte les commentaires renseignés de chaque question ouverte, avec leur part de toutes les observations.
 
-    Les effectifs des deux questions diffèrent : on ne les additionne pas, une soumission pouvant répondre aux deux.
+    Les effectifs des deux questions diffèrent : on ne les additionne pas, une observation pouvant répondre aux deux.
     """
     nombre = len(soumissions)
     effectifs = [len(_commentaires_renseignes(soumissions, colonne)) for colonne in VARIABLES_TEXTUELLES]
@@ -1046,8 +1048,8 @@ def satisfaction_selon_theme(soumissions):
     """Compare la satisfaction globale selon qu'un thème est repéré ou non dans le commentaire, pour chaque thème et chaque question.
 
     Le tableau suit COLONNES_COMPARAISON ; la variable est « thème (points forts) » ou « thème (points faibles) » et la modalité
-    est GROUPE_THEME_REPERE ou GROUPE_THEME_NON_REPERE. La comparaison ne porte que sur les soumissions qui ont écrit un commentaire
-    dans la colonne concernée : une soumission sans commentaire n'est dans aucun des deux groupes, car ne pas écrire n'est pas ne pas
+    est GROUPE_THEME_REPERE ou GROUPE_THEME_NON_REPERE. La comparaison ne porte que sur les observations qui ont écrit un commentaire
+    dans la colonne concernée : une observation sans commentaire n'est dans aucun des deux groupes, car ne pas écrire n'est pas ne pas
     parler du thème. Un thème « non repéré » ne veut pas dire que le répondant ne l'a pas vécu : le thème n'a pas été détecté.
     Un écart est une association observée, jamais une cause : le commentaire et la satisfaction sont recueillis en même temps.
     """
@@ -1113,11 +1115,11 @@ def commentaires_sans_theme(soumissions):
 # ----------------------------------------------------------------------------------------
 
 def recence_derniere_commande(soumissions):
-    """Calcule, pour chaque soumission, le nombre de jours entre la dernière commande et la soumission du questionnaire.
+    """Calcule, pour chaque observation, le nombre de jours entre la dernière commande et l'observation du questionnaire.
 
     C'est la variable dérivée recence_derniere_commande_jours (config.py) : date de soumission du questionnaire (horodateur, sans l'heure) moins date
-    de la dernière commande, en jours entiers. La série est indexée comme les soumissions ; elle est manquante quand l'une des deux
-    dates est manquante. Une date de commande postérieure à la soumission donne un nombre négatif : il n'est pas corrigé ici, les
+    de la dernière commande, en jours entiers. La série est indexée comme les observations ; elle est manquante quand l'une des deux
+    dates est manquante. Une date de commande postérieure à l'observation donne un nombre négatif : il n'est pas corrigé ici, les
     fonctions de description le comptent à part et l'écartent des calculs (le nettoyage neutralise déjà ces dates).
     """
     reponse = soumissions["horodateur"].dt.normalize()
@@ -1128,13 +1130,13 @@ def recence_derniere_commande(soumissions):
 
 
 def _recences_valides(soumissions):
-    """Garde les récences valides (zéro jour ou plus), indexées comme les soumissions ; une récence négative ou manquante est manquante."""
+    """Garde les récences valides (zéro jour ou plus), indexées comme les observations ; une récence négative ou manquante est manquante."""
     jours = recence_derniere_commande(soumissions)
     return jours.where(jours >= 0)
 
 
 def _serie_tranches_recence(soumissions):
-    """Classe la récence de chaque soumission dans les tranches de config.py ; une récence manquante ou négative n'a pas de tranche."""
+    """Classe la récence de chaque observation dans les tranches de config.py ; une récence manquante ou négative n'a pas de tranche."""
     return pd.cut(
         _recences_valides(soumissions),
         bins=BORNES_TRANCHES_RECENCE_JOURS,
@@ -1144,10 +1146,10 @@ def _serie_tranches_recence(soumissions):
 
 
 def indicateurs_recence(soumissions):
-    """Résume la récence de la dernière commande : effectifs, valeurs centrales, dates postérieures à la soumission et valeurs extrêmes.
+    """Résume la récence de la dernière commande : effectifs, valeurs centrales, dates postérieures à l'observation et valeurs extrêmes.
 
-    n : récences valides (zéro jour ou plus) ; manquantes : soumissions sans récence (une des deux dates manque) ; posterieures :
-    soumissions dont la dernière commande est datée après la soumission (récence négative, écartée du reste). Une valeur extrême dépasse
+    n : récences valides (zéro jour ou plus) ; manquantes : observations sans récence (une des deux dates manque) ; posterieures :
+    observations dont la dernière commande est datée après l'observation (récence négative, écartée du reste). Une valeur extrême dépasse
     Q3 + 1,5 fois l'écart interquartile (règle de Tukey) : elle est signalée, jamais supprimée. Sans récence valide, les indicateurs
     de position sont manquants.
     """
@@ -1172,9 +1174,9 @@ def indicateurs_recence(soumissions):
 
 
 def repartition_tranches_recence(soumissions):
-    """Répartit les soumissions selon les tranches de récence de config.py, avec une ligne « sans_tranche » pour les récences invalides.
+    """Répartit les observations selon les tranches de récence de config.py, avec une ligne « sans_tranche » pour les récences invalides.
 
-    Les parts se calculent sur les soumissions qui ont une récence valide ; « sans_tranche » n'a pas de part (voir _repartition_en_tranches).
+    Les parts se calculent sur les observations qui ont une récence valide ; « sans_tranche » n'a pas de part (voir _repartition_en_tranches).
     """
     return _repartition_en_tranches(_serie_tranches_recence(soumissions), ETIQUETTES_TRANCHES_RECENCE)
 
@@ -1219,7 +1221,7 @@ def _nature_candidate(variable):
 def _valeurs_ordonnees_candidate(soumissions, variable):
     """Donne les valeurs d'une variable candidate qui se classent : une note, un nombre, la récence ou le rang d'une modalité ordonnée.
 
-    La série est indexée comme les soumissions ; une valeur invalide, manquante ou une modalité inconnue est manquante.
+    La série est indexée comme les observations ; une valeur invalide, manquante ou une modalité inconnue est manquante.
     """
     if variable == COLONNE_RECENCE_DERNIERE_COMMANDE:
         return _recences_valides(soumissions)
@@ -1316,12 +1318,12 @@ def relation_variables_candidates(soumissions):
     """Mesure la relation de chaque variable candidate avec la satisfaction globale, une ligne par variable (GROUPES_VARIABLES_CANDIDATES).
 
     Les variables quantitatives (y compris la récence de la dernière commande), les notes de type Likert et les variables qualitatives
-    ordinales se classent : la mesure est la corrélation de Spearman avec la satisfaction globale (soumissions où les deux valeurs sont
+    ordinales se classent : la mesure est la corrélation de Spearman avec la satisfaction globale (observations où les deux valeurs sont
     valides). Les variables qualitatives nominales et a_note_assistance n'ont pas de sens de variation : la mesure est le plus grand écart de part de satisfaction
-    élevée entre deux groupes d'au moins l'effectif minimal de config.py. « effectif_exploitable » compte les soumissions où la
+    élevée entre deux groupes d'au moins l'effectif minimal de config.py. « effectif_exploitable » compte les observations où la
     variable et la satisfaction globale sont valides ; « valeurs_manquantes » celles où la variable n'a pas de valeur valide.
 
-    Ce sont des associations observées dans l'échantillon, pas des causes : aucun seuil de p-value n'est calculé, et aucune variable
+    Ce sont des associations observées dans l'échantillon, pas des causes : ce tableau ne calcule aucune p-value (calculer_tests_relations_candidates le fait à part), et aucune variable
     n'est retenue ou écartée d'après ce tableau seul.
     Les commentaires libres sont étudiés à part, par thèmes (satisfaction_selon_theme).
     """
@@ -1347,10 +1349,132 @@ def relation_variables_candidates(soumissions):
     return pd.DataFrame(lignes, columns=COLONNES_RELATION_CANDIDATES)
 
 
+# Tests d'association (calculer_tests_relations_candidates).
+TEST_SPEARMAN = "test de Spearman"
+TEST_KHI_DEUX = "test du khi-deux"
+LECTURE_DISTINCTE = "Association distincte du hasard"
+LECTURE_NON_DISTINCTE = "Association non distinguée du hasard"
+LECTURE_NON_TESTABLE = "Non testable"
+COLONNES_TEST_RELATIONS = [
+    "groupe", "variable", "mesure", "test", "effectif_exploitable", "association_observee", "p_value", "p_corrigee", "lecture",
+]
+
+
+def corriger_benjamini_hochberg(p_values):
+    """Corrige des p-values de la multiplicité des tests par la méthode de Benjamini-Hochberg (taux de fausses découvertes).
+
+    Les p-values manquantes restent manquantes et ne comptent pas parmi les tests. Pour m p-values valides rangées de la plus petite à
+    la plus grande, celle de rang k devient la plus petite valeur de p x m / rang parmi les rangs k à m, sans jamais dépasser 1.
+    Renvoie une série de même longueur et dans le même ordre que p_values.
+    """
+    p_values = pd.Series(list(p_values), dtype="float64")
+    valides = p_values.dropna().sort_values()
+    rangs = pd.Series(range(1, len(valides) + 1), index=valides.index, dtype="float64")
+    ajustees = (valides * len(valides) / rangs)[::-1].cummin()[::-1].clip(upper=1.0)
+    corrigees = p_values.copy()
+    corrigees.loc[ajustees.index] = ajustees
+    return corrigees
+
+
+def formater_p_value(p_value):
+    """Écrit une p-value avec la virgule décimale et trois décimales (« 0,042 »), « < 0,001 » en dessous, et « — » si elle est manquante."""
+    if pd.isna(p_value):
+        return "—"
+
+    if p_value < 0.001:
+        return "< 0,001"
+
+    return formater_decimal(p_value, 3)
+
+
+def _p_value_spearman(notes, valeurs):
+    """Calcule la p-value du test de Spearman (bilatéral) entre les notes de satisfaction et une variable, sur les couples complets.
+
+    Manquante si la corrélation n'est pas calculable (variable constante, moins de deux couples).
+    """
+    couples = pd.concat([notes, valeurs], axis=1).dropna()
+    rho, _ = correlation_spearman(couples.iloc[:, 0], couples.iloc[:, 1])
+
+    if pd.isna(rho):
+        return float("nan")
+
+    return float(spearmanr(couples.iloc[:, 0], couples.iloc[:, 1]).pvalue)
+
+
+def _p_value_khi_deux(tableau):
+    """Calcule la p-value du test du khi-deux d'indépendance entre les groupes comparables d'une variable et la satisfaction élevée.
+
+    tableau : lignes de la variable dans COLONNES_COMPARAISON. Seuls les groupes d'au moins l'effectif minimal de config.py sont
+    testés, comme dans la comparaison des parts. Manquante s'il y a moins de deux groupes comparables, ou si tous les répondants testés
+    ont le même niveau de satisfaction. Sans correction de continuité : les groupes comptent au moins l'effectif minimal.
+    """
+    comparables = tableau[tableau["comparable"] == "oui"]
+
+    if len(comparables) < 2:
+        return float("nan")
+
+    eleves = (comparables["part_elevee"] * comparables["effectif"]).round()
+    faibles = comparables["effectif"] - eleves
+
+    if eleves.sum() == 0 or faibles.sum() == 0:
+        return float("nan")
+
+    return float(chi2_contingency([eleves.tolist(), faibles.tolist()], correction=False).pvalue)
+
+
+def calculer_tests_relations_candidates(soumissions):
+    """Teste, pour chaque variable candidate, si son association avec la satisfaction globale se distingue du hasard.
+
+    Mêmes variables et mêmes mesures que relation_variables_candidates : le test de Spearman (bilatéral) pour les variables qui se
+    classent, le test du khi-deux entre les groupes comparables et la satisfaction élevée pour les variables sans ordre. Les p-values
+    sont corrigées de la multiplicité (Benjamini-Hochberg) sur l'ensemble des variables testables ; la lecture compare la p-value
+    corrigée au seuil SEUIL_PROBABILITE_TEST de config.py. Une association « non distinguée du hasard » n'est pas une absence d'association :
+    l'effectif peut être trop petit pour la voir. Une association « distincte du hasard » n'est ni une cause ni forcément importante :
+    sur un échantillon de volontaires, elle ne se généralise pas à tous les utilisateurs.
+    Une ligne par variable, colonnes COLONNES_TEST_RELATIONS.
+    """
+    relation = relation_variables_candidates(soumissions)
+    notes = _notes_satisfaction(soumissions)
+    comparaison_groupes = pd.concat([satisfaction_selon_profil(soumissions), satisfaction_selon_usage(soumissions)], ignore_index=True)
+    comparaison_note_assistance = satisfaction_selon_a_note_assistance(soumissions)
+    lignes = []
+
+    for _, ligne in relation.iterrows():
+        variable = ligne["variable"]
+
+        if ligne["mesure"] == MESURE_SPEARMAN:
+            test = TEST_SPEARMAN
+            p_value = _p_value_spearman(notes, _valeurs_ordonnees_candidate(soumissions, variable))
+        else:
+            test = TEST_KHI_DEUX
+            tableau = comparaison_note_assistance if variable == COLONNE_A_NOTE_ASSISTANCE else comparaison_groupes[comparaison_groupes["variable"] == variable]
+            p_value = _p_value_khi_deux(tableau)
+
+        lignes.append(
+            {
+                "groupe": ligne["groupe"],
+                "variable": variable,
+                "mesure": ligne["mesure"],
+                "test": test,
+                "effectif_exploitable": ligne["effectif_exploitable"],
+                "association_observee": ligne["association_observee"],
+                "p_value": p_value,
+            }
+        )
+
+    tableau = pd.DataFrame(lignes, columns=COLONNES_TEST_RELATIONS[:7])
+    tableau["p_corrigee"] = corriger_benjamini_hochberg(tableau["p_value"])
+    tableau["lecture"] = [
+        LECTURE_NON_TESTABLE if pd.isna(p) else LECTURE_DISTINCTE if p < SEUIL_PROBABILITE_TEST else LECTURE_NON_DISTINCTE
+        for p in tableau["p_corrigee"]
+    ]
+    return tableau[COLONNES_TEST_RELATIONS]
+
+
 def satisfaction_selon_notes_evaluations(soumissions):
     """Compare la satisfaction globale selon chaque note de 1 à 5 de chaque variable d'évaluation (VARIABLES_NOTEES_EVALUATIONS).
 
-    Le tableau suit COLONNES_COMPARAISON : une variable, puis une ligne par note comme modalité. Un groupe est formé des soumissions qui
+    Le tableau suit COLONNES_COMPARAISON : une variable, puis une ligne par note comme modalité. Un groupe est formé des observations qui
     ont donné cette note à la variable ; son effectif compte celles dont la satisfaction globale est valide. Un écart entre notes est une
     association observée dans l'échantillon, jamais une cause : la satisfaction et les notes sont recueillies au même moment.
     """
@@ -1394,7 +1518,7 @@ def _constat_correlation(resultat, quantite, lecture_positive, lecture_negative,
     """Écrit le constat d'une corrélation de Spearman avec la satisfaction globale (voir _correlation_avec_satisfaction).
 
     quantite : la mesure comparée, avec son article ; lecture_positive et lecture_negative : le sens de la relation, en une
-    proposition ; couples : ce que doit avoir une soumission pour entrer dans le calcul (« les dix notes »).
+    proposition ; couples : ce que doit avoir une observation pour entrer dans le calcul (« les dix notes »).
     """
     if pd.isna(resultat["rho"]):
         return (
